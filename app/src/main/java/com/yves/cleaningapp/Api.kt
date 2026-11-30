@@ -173,6 +173,10 @@ class Api(private val basisUrl: String, private val token: String) {
         }
     }
 
+    suspend fun pushToken(push: String) {
+        vraag(mapOf("action" to "pushToken", "push" to push))
+    }
+
     suspend fun gebruikerZetten(id: String, status: String) {
         vraag(mapOf("action" to "gebruikerZetten", "doel" to id, "status" to status))
     }

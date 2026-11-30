@@ -17,9 +17,12 @@ var TAB_INSTELLINGEN = 'Instellingen';
 var KOP_MELDINGEN = ['ID', 'Tijd', 'LocatieID', 'Locatie', 'Soort', 'Probleem', 'Opmerking',
   'Naam', 'InternNr', 'Telefoon', 'Status', 'OpgelostDoor', 'OpgelostOp'];
 var KOP_LOCATIES = ['ID', 'Gebouw', 'Verdieping', 'Ruimte', 'Plaats', 'Nummer', 'Naam', 'Aangemaakt'];
-var KOP_GEBRUIKERS = ['Token', 'Naam', 'Email', 'Status', 'Rol', 'Aangevraagd', 'LaatstGezien'];
+var KOP_GEBRUIKERS = ['Token', 'Naam', 'Email', 'Status', 'Rol', 'Aangevraagd', 'LaatstGezien', 'PushToken'];
 
 var PROBLEMEN = ['Zeep op', 'Handdoekrol op', 'WC-papier op', 'Vuil', 'Iets anders'];
+
+/** Firebase-project voor directe pushmeldingen (leeg = uit). */
+var FIREBASE_PROJECT = 'cleaning-melding-app';
 
 /* ---------- Menu in de Google Sheet ---------- */
 
@@ -80,6 +83,8 @@ function api_(p) {
         return json_({ ok: true, data: locatieVerwijderen_(p.id) });
       case 'gebruikers':
         return json_({ ok: true, data: gebruikers_() });
+      case 'pushToken':
+        return json_({ ok: true, data: pushTokenBewaren_(p.token, p.push) });
       case 'gebruikerZetten':
         return json_({ ok: true, data: gebruikerZetten_(p.doel, p.status, gebruiker) });
       default:
@@ -114,7 +119,10 @@ function aanvragen_(p) {
     var wachtend = t.rijen.filter(function (r) { return r[3] === 'Wacht'; }).length;
     if (!isBeheerder && wachtend >= 50) throw new Error('Te veel open aanvragen. Probeer later opnieuw.');
     t.sh.appendRow([tekst_(token), tekst_(naam), tekst_(email), isBeheerder ? 'Actief' : 'Wacht',
-      isBeheerder ? 'Beheerder' : 'Gebruiker', new Date(), '']);
+      isBeheerder ? 'Beheerder' : 'Gebruiker', new Date(), '', '']);
+    if (!isBeheerder) {
+      try { stuurPush_('Nieuwe toegangsaanvraag', naam + ' vraagt toegang tot de app', 0); } catch (e) { console.log(e); }
+    }
     return status_(token);
   });
 }
@@ -227,6 +235,7 @@ function verstuurMelding(d) {
   if (probleem === 'Iets anders' && !opmerking) throw new Error('Beschrijf kort wat er aan de hand is.');
 
   var dubbel = false;
+  var nieuwId = 0;
   metSlot_(function () {
     // Hetzelfde probleem staat al open op deze plaats? Dan geen tweede melding.
     if (soort === 'Probleem' && probleem !== 'Iets anders') {
@@ -236,6 +245,7 @@ function verstuurMelding(d) {
       if (dubbel) return;
     }
     var id = Date.now();
+    nieuwId = id;
     tab_(TAB_MELDINGEN).appendRow([
       id, new Date(), loc.id, loc.naam, soort, probleem, tekst_(opmerking),
       tekst_(schoon_(d.naam).slice(0, 80)), tekst_(schoon_(d.nr).slice(0, 30)),
@@ -243,7 +253,65 @@ function verstuurMelding(d) {
     ]);
     Utilities.sleep(5);
   });
+  if (!dubbel && soort === 'Probleem') {
+    try { stuurPush_(probleem, loc.naam + (opmerking ? ' – ' + opmerking : ''), nieuwId); } catch (e) { console.log(e); }
+  }
   return { dubbel: dubbel };
+}
+
+/* ---------- Directe pushmeldingen (Firebase Cloud Messaging) ---------- */
+
+function pushTokenBewaren_(token, push) {
+  push = schoon_(push).slice(0, 400);
+  return metSlot_(function () {
+    var t = rijen_(TAB_GEBRUIKERS);
+    if (t.sh.getRange(1, 8).getValue() !== 'PushToken') t.sh.getRange(1, 8).setValue('PushToken').setFontWeight('bold');
+    for (var i = 0; i < t.rijen.length; i++) {
+      if (String(t.rijen[i][0]) === String(token)) {
+        t.sh.getRange(i + 2, 8).setValue(tekst_(push));
+        return true;
+      }
+    }
+    return false;
+  });
+}
+
+function stuurPush_(titel, tekst, id) {
+  if (!FIREBASE_PROJECT) return;
+  var tokens = rijen_(TAB_GEBRUIKERS).rijen
+    .filter(function (r) { return r[3] === 'Actief' && r[7]; })
+    .map(function (r) { return String(r[7]); });
+  if (!tokens.length) return;
+  var url = 'https://fcm.googleapis.com/v1/projects/' + FIREBASE_PROJECT + '/messages:send';
+  var kop = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': FIREBASE_PROJECT };
+  var verzoeken = tokens.map(function (tk) {
+    return {
+      url: url, method: 'post', contentType: 'application/json', headers: kop, muteHttpExceptions: true,
+      payload: JSON.stringify({ message: {
+        token: tk,
+        data: { id: String(id || 0), titel: String(titel), tekst: String(tekst) },
+        android: { priority: 'HIGH', ttl: '86400s' }
+      } })
+    };
+  });
+  UrlFetchApp.fetchAll(verzoeken).forEach(function (a) {
+    if (a.getResponseCode() !== 200) console.log('Push mislukt: ' + a.getContentText());
+  });
+}
+
+/** Handmatig uitvoeren in Apps Script om de pushmeldingen te testen. */
+function testPush() {
+  stuurPush_('Test', 'Pushmeldingen werken!', 0);
+}
+
+/** Controleert of de Sheet berichten mag sturen via Firebase (zie het uitvoeringslogboek). */
+function controleerFirebase() {
+  var a = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + FIREBASE_PROJECT + '/messages:send', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': FIREBASE_PROJECT },
+    payload: JSON.stringify({ message: { token: 'test', data: { test: '1' } } })
+  });
+  console.log(a.getResponseCode() + ' ' + a.getContentText());
 }
 
 function scanPagina_(locId) {

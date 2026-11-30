@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "239333679999",
+    "project_id": "cleaning-melding-app",
+    "storage_bucket": "cleaning-melding-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:239333679999:android:1fd782ac9a24839b34f04a",
+        "android_client_info": {
+          "package_name": "be.cleaning.meldingen"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAPqb-_8X9sLr_kefD8o7OdOEfSlieiyRA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -50,9 +50,15 @@ class MeldingWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 }
 
 object Notificaties {
-    private const val KANAAL = "meldingen"
+    const val KANAAL = "meldingen"
 
     fun toon(context: Context, nieuw: List<Melding>) {
+        val titel = if (nieuw.size == 1) nieuw[0].probleem.ifBlank { "Nieuwe melding" } else "${nieuw.size} nieuwe meldingen"
+        val tekst = nieuw.take(6).joinToString("\n") { "${it.probleem} – ${it.locatie}" }
+        toon(context, titel, tekst, 1)
+    }
+
+    fun toon(context: Context, titel: String, tekst: String, nummer: Int) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
@@ -63,17 +69,16 @@ object Notificaties {
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val titel = if (nieuw.size == 1) nieuw[0].probleem.ifBlank { "Nieuwe melding" } else "${nieuw.size} nieuwe meldingen"
-        val tekst = nieuw.take(6).joinToString("\n") { "${it.probleem} – ${it.locatie}" }
         val n = NotificationCompat.Builder(context, KANAAL)
             .setSmallIcon(R.drawable.ic_notificatie)
             .setColor(0xFF0F766E.toInt())
             .setContentTitle(titel)
             .setContentText(tekst)
             .setStyle(NotificationCompat.BigTextStyle().bigText(tekst))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(tikActie)
             .setAutoCancel(true)
             .build()
-        nm.notify(1, n)
+        nm.notify(nummer, n)
     }
 }

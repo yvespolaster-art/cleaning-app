@@ -72,8 +72,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun zetToegang(s: String) {
+        val wasActief = toegang == "Actief"
         toegang = s
         prefs.toegang = s
+        if (s == "Actief" && !wasActief) Push.registreer(context)
     }
 
     /* ---------- Opstarten, login ---------- */
@@ -81,6 +83,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun opstart() {
         viewModelScope.launch { update = Updater.zoek() }
         if (prefs.url.isNotBlank() && toegang != "Actief") controleerStatus()
+        if (toegang == "Actief") Push.registreer(context)
     }
 
     fun controleerStatus() = doe {
