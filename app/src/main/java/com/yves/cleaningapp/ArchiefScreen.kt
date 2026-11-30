@@ -27,14 +27,21 @@ fun ArchiefScreen(vm: AppViewModel) {
 
     val sinds = when (periode) {
         0 -> startVanMaand(0)
-        1 -> startVanMaand(2)
+        1 -> startVanMaand(1)
         else -> 0L
     }
+    val tot = if (periode == 1) startVanMaand(0) else Long.MAX_VALUE
     LaunchedEffect(periode) { vm.laadArchief(sinds) }
+    val maandNaam = remember(periode) {
+        val c = java.util.Calendar.getInstance()
+        if (periode == 1) c.add(java.util.Calendar.MONTH, -1)
+        java.text.SimpleDateFormat("MMMM yyyy", java.util.Locale.forLanguageTag("nl-BE")).format(c.time)
+            .replaceFirstChar { it.uppercase() }
+    }
 
     val q = zoek.trim()
     val lijst = vm.archief.filter { m ->
-        (soort == 0 || (soort == 1) == m.isPositief) &&
+        m.tijd < tot && (soort == 0 || (soort == 1) == m.isPositief) &&
             (q.isEmpty() || listOf(m.locatie, m.naam, m.internNr, m.probleem, m.opmerking, m.telefoon)
                 .any { it.contains(q, ignoreCase = true) })
     }
@@ -58,7 +65,7 @@ fun ArchiefScreen(vm: AppViewModel) {
         }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Deze maand", "3 maanden", "Alles").forEachIndexed { i, t ->
+                listOf("Deze maand", "Vorige maand", "Alles").forEachIndexed { i, t ->
                     FilterChip(selected = periode == i, onClick = { periode = i }, label = { Text(t) })
                 }
                 Spacer(Modifier.width(8.dp))
@@ -68,11 +75,24 @@ fun ArchiefScreen(vm: AppViewModel) {
             }
         }
         item {
-            Text(
-                "$blij tevreden · ${lijst.size - blij} problemen" +
-                    (gemiddeld?.let { " · gem. opgelost in $it min" } ?: ""),
-                fontSize = 13.sp,
-            )
+            Kaart {
+                Text(if (periode == 2) "Alle meldingen" else maandNaam, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Gezicht(true)
+                    Text(" $blij tevreden", fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(14.dp))
+                    Gezicht(false)
+                    Text(" ${lijst.size - blij} problemen", fontWeight = FontWeight.SemiBold)
+                }
+                gemiddeld?.let { Text("Gemiddeld opgelost in $it min", fontSize = 13.sp, color = Grijs) }
+                if (periode == 0) {
+                    Text(
+                        "Elke maand begint het archief opnieuw op 0. Oudere meldingen blijven bewaard in de Google Sheet " +
+                            "en vind je terug via 'Vorige maand' of 'Alles'.",
+                        fontSize = 12.sp, color = Grijs,
+                    )
+                }
+            }
         }
         item {
             OutlinedButton(onClick = { vm.exportArchief(lijst) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {

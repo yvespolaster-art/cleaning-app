@@ -25,6 +25,13 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 
 val versies = listOf(
     Versie(
+        "1.6", "30 november 2026", listOf(
+            "Logo van de maker in \"Over de app\"",
+            "Archief begint elke maand opnieuw op 0, met maandoverzicht (alles blijft bewaard in de Google Sheet)",
+            "Filter \"Vorige maand\" in het archief",
+        ),
+    ),
+    Versie(
         "1.5", "30 november 2026", listOf(
             "Nieuw scherm \"Over de app\" met versie, makers en wijzigingen per versie",
         ),
@@ -89,6 +96,8 @@ fun OverScherm(vm: AppViewModel, terug: () -> Unit) {
                     Text("Cleaning app", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Text("Versie 1.${Updater.huidigeVersie}", color = Grijs, fontSize = 14.sp)
                     Spacer(Modifier.height(12.dp))
+                    MakerLogo()
+                    Spacer(Modifier.height(8.dp))
                     Text("Ontwikkeld door Yves Polaster", fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     Text("In samenwerking met Sodexo en Duracell", color = Grijs, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(12.dp))
@@ -120,5 +129,23 @@ fun OverScherm(vm: AppViewModel, terug: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
             )
         }
+    }
+}
+
+/** Logo van de maker: "YP" in een cirkel met een glinster, in de kleuren van de app. */
+@Composable
+fun MakerLogo() {
+    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(60.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(androidx.compose.ui.graphics.Color(0xFF17202A)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("YP", color = androidx.compose.ui.graphics.Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        }
+        Text(
+            "✦", color = androidx.compose.ui.graphics.Color(0xFF99F6E4), fontSize = 16.sp,
+            modifier = Modifier.align(Alignment.TopEnd),
+        )
     }
 }
