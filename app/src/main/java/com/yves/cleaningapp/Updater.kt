@@ -3,12 +3,9 @@ package com.yves.cleaningapp
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.Settings
-import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -45,39 +42,12 @@ object Updater {
         }
     }
 
-    /** Mag deze app andere apps (updates) installeren? */
-    fun magInstalleren(context: Context) = context.packageManager.canRequestPackageInstalls()
-
-    fun openToestemming(context: Context) {
-        val i = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(i)
-    }
-
-    suspend fun downloadEnInstalleer(context: Context, update: Update) {
-        val bestand = withContext(Dispatchers.IO) {
-            val map = File(context.cacheDir, "updates").apply { mkdirs() }
-            map.listFiles()?.forEach { it.delete() }
-            val doel = File(map, "cleaning-${update.versie}.apk")
-            var url = URL(update.apkUrl)
-            var c = url.openConnection() as HttpURLConnection
-            var stappen = 0
-            while (c.responseCode in 300..399 && stappen < 6) {
-                val volgende = c.getHeaderField("Location") ?: break
-                c.disconnect()
-                url = URL(url, volgende)
-                c = url.openConnection() as HttpURLConnection
-                stappen++
-            }
-            if (c.responseCode != 200) throw ApiFout("Download mislukt (${c.responseCode})")
-            c.inputStream.use { inp -> doel.outputStream().use { inp.copyTo(it) } }
-            c.disconnect()
-            doel
+    /** Opent de download van de nieuwe versie in de browser; daarna installeer je zelf het bestand. */
+    fun openDownload(context: Context, update: Update) {
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse(update.apkUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(i)
+        } catch (_: Exception) {
         }
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", bestand)
-        val i = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(i)
     }
 }

@@ -26,6 +26,7 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 val versies = listOf(
     Versie(
         "1.${BuildConfig.VERSION_CODE}", "30 november 2026", listOf(
+            "Updates worden nu via de browser gedownload, zodat Google Play Protect de app niet meer blokkeert",
             "Juiste versienummers en volgorde in 'Wat is er nieuw'",
         ),
     ),

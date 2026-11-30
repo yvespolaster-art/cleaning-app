@@ -333,21 +333,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun installeerUpdate() {
         val u = update ?: return
-        if (!Updater.magInstalleren(context)) {
-            bericht = "Sta eerst 'Apps installeren' toe voor Cleaning en tik dan opnieuw op Installeren"
-            Updater.openToestemming(context)
-            return
-        }
-        viewModelScope.launch {
-            updateBezig = true
-            try {
-                Updater.downloadEnInstalleer(context, u)
-            } catch (e: Exception) {
-                fout = "Update mislukt: ${e.message}"
-            } finally {
-                updateBezig = false
-            }
-        }
+        Updater.openDownload(context, u)
+        bericht = "De nieuwe versie wordt gedownload. Tik daarna op het bestand om te installeren."
     }
 }
 
