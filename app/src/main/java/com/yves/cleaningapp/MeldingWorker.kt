@@ -27,6 +27,8 @@ class MeldingWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         if (!prefs.meldingenAan || prefs.toegang != "Actief" || prefs.url.isBlank()) return Result.success()
         return try {
             val openLijst = prefs.api().meldingen(alleenOpen = true, sinds = 0)
+            WidgetData.bewaar(applicationContext, openLijst)
+            WidgetData.bijwerken(applicationContext)
             val nieuw = openLijst.filter { it.id > prefs.laatstGezien }
             if (nieuw.isNotEmpty()) {
                 Notificaties.toon(applicationContext, nieuw)
@@ -71,7 +73,7 @@ object Notificaties {
         )
         val n = NotificationCompat.Builder(context, KANAAL)
             .setSmallIcon(R.drawable.ic_notificatie)
-            .setColor(0xFF0F766E.toInt())
+            .setColor(0xFF0B6E78.toInt())
             .setContentTitle(titel)
             .setContentText(tekst)
             .setStyle(NotificationCompat.BigTextStyle().bigText(tekst))

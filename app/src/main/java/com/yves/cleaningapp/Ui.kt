@@ -34,7 +34,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-val Teal = Color(0xFF0F766E)
+val Teal = Color(0xFF0B6E78)
 val Groen = Color(0xFF22A06B)
 val Oranje = Color(0xFFE8590C)
 val Rood = Color(0xFFB42318)
@@ -143,7 +143,7 @@ private fun UpdateBalk(u: Updater.Update, bezig: Boolean, installeer: () -> Unit
 fun Kop(titel: String, bezig: Boolean = false, onVernieuw: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Cleaning · Duracell", fontSize = 13.sp, color = Grijs, fontWeight = FontWeight.Medium)
+            Text("Cleaning Melding · Duracell", fontSize = 13.sp, color = Grijs, fontWeight = FontWeight.Medium)
             Text(titel, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         }
         if (bezig) {
@@ -214,6 +214,15 @@ fun groet(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
     in 12..17 -> "Goedendag"
     in 18..22 -> "Goedenavond"
     else -> "Goedenacht"
+}
+
+/** "Cleaning" in donker en "Melding" in teal, zoals in het logo. */
+@Composable
+fun Woordmerk(grootte: androidx.compose.ui.unit.TextUnit = 26.sp) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Cleaning ", fontSize = grootte, fontWeight = FontWeight.Bold, color = Color(0xFF12292B))
+        Text("Melding", fontSize = grootte, fontWeight = FontWeight.Medium, color = Teal)
+    }
 }
 
 /** Vuilbakje met bevestiging. */

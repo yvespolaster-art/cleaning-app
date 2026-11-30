@@ -30,6 +30,8 @@ val versies = listOf(
             "Wachtwoord onthouden via de wachtwoordmanager van je gsm",
             "Knop 'Wachtwoord vergeten?'",
             "E-mailadres bevestigen via een link, voor extra veiligheid",
+            "Widget voor je beginscherm: open meldingen met groen vinkje (opgelost) en ? (details), grootte aanpasbaar",
+            "Nieuw logo en nieuwe naam: Cleaning Melding",
         ),
     ),
     Versie(
@@ -94,14 +96,9 @@ fun OverScherm(vm: AppViewModel, terug: () -> Unit) {
         item {
             Kaart {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        Modifier.size(84.dp).clip(RoundedCornerShape(20.dp)).background(Teal),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Image(painterResource(R.drawable.ic_logo_voorgrond), contentDescription = null, modifier = Modifier.size(84.dp))
-                    }
+                    Image(painterResource(R.drawable.ic_logo_volledig), contentDescription = "Logo Cleaning Melding", modifier = Modifier.size(84.dp))
                     Spacer(Modifier.height(10.dp))
-                    Text("Cleaning app", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Woordmerk()
                     Text("Versie 1.${Updater.huidigeVersie}", color = Grijs, fontSize = 14.sp)
                     Spacer(Modifier.height(12.dp))
                     MakerLogo()

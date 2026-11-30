@@ -43,6 +43,7 @@ class PushService : FirebaseMessagingService() {
             prefs.laatstGezien = id
         }
         Notificaties.toon(applicationContext, titel, tekst, if (id > 0) (id % Int.MAX_VALUE).toInt() else 2)
+        if (id > 0) scope.launch { WidgetData.bijwerken(applicationContext) }
     }
 }
 

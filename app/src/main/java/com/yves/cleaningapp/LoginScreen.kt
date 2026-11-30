@@ -40,13 +40,8 @@ fun LoginScreen(vm: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Spacer(Modifier.height(16.dp))
-        Box(
-            Modifier.size(84.dp).clip(RoundedCornerShape(20.dp)).background(Teal),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(painterResource(R.drawable.ic_logo_voorgrond), contentDescription = null, modifier = Modifier.size(84.dp))
-        }
-        Text("Cleaning · Duracell", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Image(painterResource(R.drawable.ic_logo_volledig), contentDescription = "Logo Cleaning Melding", modifier = Modifier.size(88.dp))
+        Woordmerk()
 
         when {
             vm.bevestigMail -> MailBevestigen(vm)

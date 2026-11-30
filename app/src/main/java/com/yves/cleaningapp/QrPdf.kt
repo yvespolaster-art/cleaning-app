@@ -32,7 +32,7 @@ object QrPdf {
 
     private const val A4_B = 595
     private const val A4_H = 842
-    private val TEAL = Color.rgb(15, 118, 110)
+    private val TEAL = Color.rgb(11, 110, 120)
     private val GRIJS = Color.rgb(86, 96, 107)
 
     fun qr(tekst: String, grootte: Int = 600): Bitmap {

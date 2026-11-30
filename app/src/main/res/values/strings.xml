@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Cleaning</string>
+    <string name="app_name">Cleaning Melding</string>
+    <string name="widget_beschrijving">Open cleaning-meldingen met een vinkje om op te lossen</string>
 </resources>

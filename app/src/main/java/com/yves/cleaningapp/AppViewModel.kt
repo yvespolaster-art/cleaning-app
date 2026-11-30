@@ -212,6 +212,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val start = startVanVandaag()
         val lijst = prefs.api().meldingen(alleenOpen = true, sinds = start)
         openMeldingen = lijst.filter { it.isOpen }.sortedByDescending { it.tijd }
+        WidgetData.bewaar(context, openMeldingen)
+        WidgetData.bijwerken(context)
         vandaag = lijst.filter { it.tijd >= start }.sortedByDescending { it.tijd }
         lijst.maxOfOrNull { it.id }?.let { if (it > prefs.laatstGezien) prefs.laatstGezien = it }
     }

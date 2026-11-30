@@ -1,4 +1,4 @@
-# Cleaning app – Duracell
+# Cleaning Melding – Duracell
 
 Android-app voor cleaning-meldingen via QR-codes aan WC's en wasbakken.
 
