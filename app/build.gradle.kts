@@ -1,0 +1,72 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Op GitHub krijgt elke build automatisch een hoger versienummer.
+val buildNummer = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+val githubRepo = System.getenv("GITHUB_REPOSITORY") ?: ""
+val webAppUrl = System.getenv("WEB_APP_URL") ?: ""
+val keystoreBestand = System.getenv("KEYSTORE_FILE")
+
+android {
+    namespace = "com.yves.cleaningapp"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.yves.cleaningapp"
+        minSdk = 29
+        targetSdk = 35
+        versionCode = buildNummer
+        versionName = "1.$buildNummer"
+        buildConfigField("String", "GITHUB_REPO", "\"$githubRepo\"")
+        buildConfigField("String", "WEB_APP_URL", "\"$webAppUrl\"")
+    }
+
+    signingConfigs {
+        create("release") {
+            if (keystoreBestand != null) {
+                storeFile = file(keystoreBestand)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = if (keystoreBestand != null) signingConfigs.getByName("release")
+            else signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    implementation(composeBom)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("com.google.zxing:core:3.5.3")
+}

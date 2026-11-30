@@ -1,0 +1,226 @@
+package com.yves.cleaningapp
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SentimentDissatisfied
+import androidx.compose.material.icons.filled.SentimentSatisfied
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+val Teal = Color(0xFF0F766E)
+val Groen = Color(0xFF22A06B)
+val Oranje = Color(0xFFE8590C)
+val Rood = Color(0xFFB42318)
+val Grijs = Color(0xFF56606B)
+val Achtergrond = Color(0xFFF5F6F7)
+
+@Composable
+fun CleaningTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = Teal,
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFCCFBF1),
+            onPrimaryContainer = Color(0xFF134E4A),
+            secondaryContainer = Color(0xFFCCFBF1),
+            onSecondaryContainer = Color(0xFF134E4A),
+            background = Achtergrond,
+            surface = Color.White,
+        ),
+        content = content,
+    )
+}
+
+private data class Tab(val label: String, val icoon: ImageVector)
+
+private val tabs = listOf(
+    Tab("Meldingen", Icons.Filled.Notifications),
+    Tab("Archief", Icons.Outlined.Inventory2),
+    Tab("QR-codes", Icons.Outlined.QrCode2),
+    Tab("Instellingen", Icons.Outlined.Settings),
+)
+
+@Composable
+fun App(vm: AppViewModel = viewModel()) {
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) { vm.opstart() }
+    LaunchedEffect(vm.fout) {
+        vm.fout?.let { snackbar.showSnackbar(it, withDismissAction = true); vm.fout = null }
+    }
+    LaunchedEffect(vm.bericht) {
+        vm.bericht?.let { snackbar.showSnackbar(it); vm.bericht = null }
+    }
+
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+
+    Scaffold(
+        containerColor = Achtergrond,
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (vm.toegang == "Actief") {
+                NavigationBar(containerColor = Color.White) {
+                    tabs.forEachIndexed { i, t ->
+                        NavigationBarItem(
+                            selected = tab == i,
+                            onClick = { tab = i },
+                            icon = { Icon(t.icoon, contentDescription = null) },
+                            label = { Text(t.label, fontSize = 11.sp) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize()) {
+            vm.update?.let { UpdateBalk(it, vm.updateBezig, vm::installeerUpdate) }
+            Box(Modifier.weight(1f)) {
+                if (vm.toegang != "Actief") {
+                    LoginScreen(vm)
+                } else {
+                    when (tab) {
+                        0 -> MeldingenScreen(vm)
+                        1 -> ArchiefScreen(vm)
+                        2 -> LocatiesScreen(vm)
+                        else -> InstellingenScreen(vm)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateBalk(u: Updater.Update, bezig: Boolean, installeer: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Color(0xFFCCFBF1)).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = Teal)
+        Spacer(Modifier.width(10.dp))
+        Text("Nieuwe versie 1.${u.versie} beschikbaar", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        if (bezig) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+        else Button(onClick = installeer, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Installeren") }
+    }
+}
+
+/* ---------- Gedeelde bouwstenen ---------- */
+
+@Composable
+fun Kop(titel: String, bezig: Boolean = false, onVernieuw: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Cleaning · Duracell", fontSize = 13.sp, color = Grijs, fontWeight = FontWeight.Medium)
+            Text(titel, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        }
+        if (bezig) {
+            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+        } else if (onVernieuw != null) {
+            IconButton(onClick = onVernieuw) { Icon(Icons.Filled.Refresh, contentDescription = "Vernieuwen") }
+        }
+    }
+}
+
+@Composable
+fun Kaart(
+    modifier: Modifier = Modifier,
+    kleur: Color = Color.White,
+    inhoud: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = kleur, shadowElevation = 1.dp) {
+        Column(
+            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            content = inhoud,
+        )
+    }
+}
+
+@Composable
+fun SectieTitel(tekst: String) {
+    Text(
+        tekst.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Grijs,
+        letterSpacing = 0.5.sp, modifier = Modifier.padding(top = 8.dp),
+    )
+}
+
+@Composable
+fun Gezicht(blij: Boolean, grootte: Dp = 22.dp) {
+    Icon(
+        if (blij) Icons.Filled.SentimentSatisfied else Icons.Filled.SentimentDissatisfied,
+        contentDescription = if (blij) "Tevreden" else "Probleem",
+        tint = if (blij) Groen else Oranje,
+        modifier = Modifier.size(grootte),
+    )
+}
+
+/* ---------- Hulpfuncties ---------- */
+
+private val nl: Locale = Locale.forLanguageTag("nl-BE")
+
+fun tijdTekst(ms: Long): String {
+    if (ms <= 0) return ""
+    val vandaag = ms >= startVanVandaag()
+    return SimpleDateFormat(if (vandaag) "HH:mm" else "d MMM HH:mm", nl).format(Date(ms))
+}
+
+fun datumTekst(ms: Long): String = SimpleDateFormat("EEEE d MMMM", nl).format(Date(ms))
+
+fun geledenTekst(ms: Long): String {
+    val min = (System.currentTimeMillis() - ms) / 60_000
+    return when {
+        min < 1 -> "net nu"
+        min < 60 -> "$min min geleden"
+        min < 24 * 60 -> "${min / 60} u geleden"
+        else -> "${min / (24 * 60)} d geleden"
+    }
+}
+
+fun startVanVandaag(): Long = Calendar.getInstance().apply {
+    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+}.timeInMillis
+
+fun startVanMaand(maandenTerug: Int): Long = Calendar.getInstance().apply {
+    add(Calendar.MONTH, -maandenTerug)
+    set(Calendar.DAY_OF_MONTH, 1)
+    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+}.timeInMillis
+
+fun bel(context: Context, nummer: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(nummer.trim()))))
+    } catch (_: ActivityNotFoundException) {
+    }
+}
+
+fun openLink(context: Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: ActivityNotFoundException) {
+    }
+}

@@ -1,0 +1,242 @@
+package com.yves.cleaningapp
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.URLEncoder
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+
+    val prefs = Prefs(app)
+    private val context get() = getApplication<Application>()
+
+    // Login
+    var toegang by mutableStateOf(prefs.toegang)
+        private set
+    var rol by mutableStateOf("")
+        private set
+
+    // Gegevens
+    var openMeldingen by mutableStateOf(listOf<Melding>())
+        private set
+    var vandaag by mutableStateOf(listOf<Melding>())
+        private set
+    var archief by mutableStateOf(listOf<Melding>())
+        private set
+    var locaties by mutableStateOf(listOf<Locatie>())
+        private set
+    var gebruikers by mutableStateOf(listOf<Gebruiker>())
+        private set
+    var sheetUrl by mutableStateOf(prefs.sheetUrl)
+        private set
+
+    // Updates
+    var update by mutableStateOf<Updater.Update?>(null)
+        private set
+    var updateBezig by mutableStateOf(false)
+        private set
+
+    // Algemeen
+    var bezig by mutableStateOf(false)
+        private set
+    var fout by mutableStateOf<String?>(null)
+    var bericht by mutableStateOf<String?>(null)
+
+    private fun doe(taak: suspend () -> Unit) {
+        viewModelScope.launch {
+            bezig = true
+            try {
+                taak()
+            } catch (e: ApiFout) {
+                if (e.code == "GEEN_TOEGANG") {
+                    zetToegang("Onbekend")
+                    controleerStatus()
+                }
+                fout = e.message
+            } catch (e: Exception) {
+                fout = when (e) {
+                    is java.net.UnknownHostException, is java.net.SocketTimeoutException ->
+                        "Geen internet of Google reageert niet. Probeer opnieuw."
+                    else -> e.message ?: "Er ging iets mis"
+                }
+            } finally {
+                bezig = false
+            }
+        }
+    }
+
+    private fun zetToegang(s: String) {
+        toegang = s
+        prefs.toegang = s
+    }
+
+    /* ---------- Opstarten, login ---------- */
+
+    fun opstart() {
+        viewModelScope.launch { update = Updater.zoek() }
+        if (prefs.url.isNotBlank() && toegang != "Actief") controleerStatus()
+    }
+
+    fun controleerStatus() = doe {
+        val s = prefs.api().status()
+        rol = s.rol
+        zetToegang(s.status)
+    }
+
+    fun aanvragen(naam: String, email: String, code: String, url: String) = doe {
+        if (naam.isBlank()) throw ApiFout("Vul je naam in")
+        if (url.isNotBlank()) prefs.url = url
+        prefs.naam = naam
+        prefs.email = email
+        val s = prefs.api().aanvragen(naam.trim(), email.trim(), code.trim())
+        rol = s.rol
+        zetToegang(s.status)
+        if (s.status == "Actief") bericht = "Welkom, ${s.naam}!"
+    }
+
+    fun uitloggen() {
+        prefs.nieuwToken()
+        zetToegang("Onbekend")
+        openMeldingen = emptyList(); vandaag = emptyList(); archief = emptyList(); gebruikers = emptyList()
+    }
+
+    /* ---------- Meldingen ---------- */
+
+    fun laadMeldingen() = doe { vernieuwMeldingen() }
+
+    private suspend fun vernieuwMeldingen() {
+        val start = startVanVandaag()
+        val lijst = prefs.api().meldingen(alleenOpen = true, sinds = start)
+        openMeldingen = lijst.filter { it.isOpen }.sortedByDescending { it.tijd }
+        vandaag = lijst.filter { it.tijd >= start }.sortedByDescending { it.tijd }
+        lijst.maxOfOrNull { it.id }?.let { if (it > prefs.laatstGezien) prefs.laatstGezien = it }
+    }
+
+    fun oplossen(m: Melding) = doe {
+        openMeldingen = openMeldingen - m
+        prefs.api().oplossen(m.id)
+        vernieuwMeldingen()
+    }
+
+    fun laadArchief(sinds: Long) = doe {
+        archief = prefs.api().meldingen(alleenOpen = false, sinds = sinds).sortedByDescending { it.tijd }
+    }
+
+    fun exportArchief(lijst: List<Melding>) = doe {
+        if (lijst.isEmpty()) throw ApiFout("Er zijn geen meldingen om te exporteren")
+        val uri = withContext(Dispatchers.IO) {
+            QrPdf.bewaar(context, QrPdf.archief(lijst, "Archief cleaning – Duracell"), "Archief cleaning")
+        }
+        bericht = "PDF opgeslagen in Downloads"
+        QrPdf.open(context, uri)
+    }
+
+    /* ---------- Locaties / QR ---------- */
+
+    fun laadLocaties() = doe { locaties = prefs.api().locaties() }
+
+    fun scanLink(id: String): String {
+        val basis = prefs.url.trim()
+        return basis + (if (basis.contains("?")) "&" else "?") + "loc=" + URLEncoder.encode(id, "UTF-8")
+    }
+
+    fun locatieOpslaan(
+        id: String?, gebouw: String, verdieping: String, ruimte: String, plaats: String,
+        nummer: String, metPdf: Boolean, klaar: () -> Unit,
+    ) = doe {
+        val naam = maakNaam(gebouw, verdieping, ruimte, plaats, nummer)
+        val l = prefs.api().locatieOpslaan(id, gebouw, verdieping, ruimte, plaats, nummer, naam)
+        locaties = prefs.api().locaties()
+        klaar()
+        bericht = if (id == null) "QR-code toegevoegd" else "QR-code gewijzigd"
+        if (metPdf) maakQrPdf(listOf(l), groot = true)
+    }
+
+    fun locatieVerwijderen(l: Locatie) = doe {
+        prefs.api().locatieVerwijderen(l.id)
+        locaties = locaties - l
+        bericht = "QR-code verwijderd"
+    }
+
+    fun qrPdf(lijst: List<Locatie>, groot: Boolean) = doe { maakQrPdf(lijst, groot) }
+
+    private suspend fun maakQrPdf(lijst: List<Locatie>, groot: Boolean) {
+        if (lijst.isEmpty()) throw ApiFout("Er zijn nog geen QR-codes")
+        val items = lijst.map { it.naam to scanLink(it.id) }
+        val uri = withContext(Dispatchers.IO) {
+            QrPdf.bewaar(
+                context, QrPdf.stickers(items, groot),
+                if (lijst.size == 1) "QR ${lijst[0].naam}" else "Alle QR-codes",
+            )
+        }
+        bericht = "PDF opgeslagen in Downloads"
+        QrPdf.open(context, uri)
+    }
+
+    /* ---------- Gebruikers ---------- */
+
+    fun laadGebruikers() = doe { gebruikers = prefs.api().gebruikers() }
+
+    fun gebruikerZetten(g: Gebruiker, status: String) = doe {
+        prefs.api().gebruikerZetten(g.id, status)
+        gebruikers = prefs.api().gebruikers()
+        bericht = when (status) {
+            "Actief" -> "${g.naam} heeft nu toegang"
+            "Geweigerd" -> "Aanvraag van ${g.naam} geweigerd"
+            else -> "${g.naam} verwijderd"
+        }
+    }
+
+    /* ---------- Instellingen ---------- */
+
+    fun testVerbinding() = doe {
+        val s = prefs.api().ping()
+        prefs.sheetUrl = s
+        sheetUrl = s
+        bericht = "Verbinding met de Google Sheet is in orde"
+    }
+
+    fun zetUrl(url: String) {
+        prefs.url = url
+    }
+
+    /* ---------- Updates ---------- */
+
+    fun zoekUpdate(handmatig: Boolean) {
+        viewModelScope.launch {
+            update = Updater.zoek()
+            if (handmatig && update == null) bericht = "Je hebt de nieuwste versie (1.${Updater.huidigeVersie})"
+        }
+    }
+
+    fun installeerUpdate() {
+        val u = update ?: return
+        if (!Updater.magInstalleren(context)) {
+            bericht = "Sta eerst 'Apps installeren' toe voor Cleaning en tik dan opnieuw op Installeren"
+            Updater.openToestemming(context)
+            return
+        }
+        viewModelScope.launch {
+            updateBezig = true
+            try {
+                Updater.downloadEnInstalleer(context, u)
+            } catch (e: Exception) {
+                fout = "Update mislukt: ${e.message}"
+            } finally {
+                updateBezig = false
+            }
+        }
+    }
+}
+
+fun maakNaam(gebouw: String, verdieping: String, ruimte: String, plaats: String, nummer: String): String =
+    listOf(ruimte, gebouw, verdieping, listOf(plaats, nummer).filter { it.isNotBlank() }.joinToString(" "))
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+        .joinToString(" · ")

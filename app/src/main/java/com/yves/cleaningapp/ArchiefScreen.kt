@@ -1,0 +1,122 @@
+package com.yves.cleaningapp
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ArchiefScreen(vm: AppViewModel) {
+    var zoek by rememberSaveable { mutableStateOf("") }
+    var periode by rememberSaveable { mutableIntStateOf(0) }
+    var soort by rememberSaveable { mutableIntStateOf(0) }
+
+    val sinds = when (periode) {
+        0 -> startVanMaand(0)
+        1 -> startVanMaand(2)
+        else -> 0L
+    }
+    LaunchedEffect(periode) { vm.laadArchief(sinds) }
+
+    val q = zoek.trim()
+    val lijst = vm.archief.filter { m ->
+        (soort == 0 || (soort == 1) == m.isPositief) &&
+            (q.isEmpty() || listOf(m.locatie, m.naam, m.internNr, m.probleem, m.opmerking, m.telefoon)
+                .any { it.contains(q, ignoreCase = true) })
+    }
+    val blij = lijst.count { it.isPositief }
+    val opgelost = lijst.filter { it.status == "Opgelost" && it.opgelostOp > it.tijd }
+    val gemiddeld = if (opgelost.isEmpty()) null else opgelost.map { it.opgelostOp - it.tijd }.average().toLong() / 60_000
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item { Kop("Archief", vm.bezig) { vm.laadArchief(sinds) } }
+        item {
+            OutlinedTextField(
+                zoek, { zoek = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                placeholder = { Text("Zoek op locatie, naam of nr") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                shape = RoundedCornerShape(12.dp),
+            )
+        }
+        item {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Deze maand", "3 maanden", "Alles").forEachIndexed { i, t ->
+                    FilterChip(selected = periode == i, onClick = { periode = i }, label = { Text(t) })
+                }
+                Spacer(Modifier.width(8.dp))
+                listOf("Alle", "Tevreden", "Problemen").forEachIndexed { i, t ->
+                    FilterChip(selected = soort == i, onClick = { soort = i }, label = { Text(t) })
+                }
+            }
+        }
+        item {
+            Text(
+                "$blij tevreden · ${lijst.size - blij} problemen" +
+                    (gemiddeld?.let { " · gem. opgelost in $it min" } ?: ""),
+                fontSize = 13.sp,
+            )
+        }
+        item {
+            OutlinedButton(onClick = { vm.exportArchief(lijst) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Exporteren als PDF")
+            }
+        }
+        if (lijst.isEmpty() && !vm.bezig) {
+            item { Text("Geen meldingen gevonden.", color = Grijs, modifier = Modifier.padding(16.dp)) }
+        }
+        var vorigeDag = ""
+        lijst.forEach { m ->
+            val dag = datumTekst(m.tijd)
+            if (dag != vorigeDag) {
+                vorigeDag = dag
+                item(key = "d_${m.id}") { SectieTitel(dag) }
+            }
+            item(key = m.id) { ArchiefRij(m) }
+        }
+    }
+}
+
+@Composable
+private fun ArchiefRij(m: Melding) {
+    Kaart {
+        Row(verticalAlignment = Alignment.Top) {
+            Gezicht(m.isPositief, 24.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(if (m.isPositief) "Alles in orde" else m.probleem, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(m.locatie, fontSize = 13.sp)
+                val wie = listOf(m.naam, if (m.internNr.isNotBlank()) "nr ${m.internNr}" else "", m.telefoon)
+                    .filter { it.isNotBlank() }.joinToString(" · ")
+                val regel = listOf(tijdTekst(m.tijd), wie.ifBlank { "Anoniem" }).joinToString(" · ")
+                Text(regel, fontSize = 12.sp, color = Grijs)
+                if (m.opmerking.isNotBlank()) Text("\"${m.opmerking}\"", fontSize = 13.sp, color = Grijs)
+                if (m.status == "Opgelost") {
+                    val duur = (m.opgelostOp - m.tijd) / 60_000
+                    Text("Opgelost door ${m.opgelostDoor} na $duur min", fontSize = 12.sp, color = Teal)
+                } else if (m.isOpen) {
+                    Text("Nog open", fontSize = 12.sp, color = Oranje)
+                }
+            }
+        }
+    }
+}

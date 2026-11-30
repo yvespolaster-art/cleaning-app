@@ -1,0 +1,179 @@
+package com.yves.cleaningapp
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+data class Melding(
+    val id: Long,
+    val tijd: Long,
+    val locatieId: String,
+    val locatie: String,
+    val soort: String,
+    val probleem: String,
+    val opmerking: String,
+    val naam: String,
+    val internNr: String,
+    val telefoon: String,
+    val status: String,
+    val opgelostDoor: String,
+    val opgelostOp: Long,
+) {
+    val isPositief: Boolean get() = soort == "Blij"
+    val isOpen: Boolean get() = status == "Open"
+}
+
+data class Locatie(
+    val id: String,
+    val gebouw: String,
+    val verdieping: String,
+    val ruimte: String,
+    val plaats: String,
+    val nummer: String,
+    val naam: String,
+)
+
+data class Gebruiker(
+    val id: String,
+    val naam: String,
+    val email: String,
+    val status: String,
+    val rol: String,
+    val aangevraagd: Long,
+    val laatstGezien: Long,
+)
+
+data class LoginStatus(val status: String, val rol: String, val naam: String)
+
+class ApiFout(bericht: String, val code: String = "") : Exception(bericht)
+
+/** Praat met het Google Apps Script achter de Google Sheet. */
+class Api(private val basisUrl: String, private val token: String) {
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+    private suspend fun vraag(params: Map<String, String>): JSONObject = withContext(Dispatchers.IO) {
+        if (basisUrl.isBlank()) throw ApiFout("De link naar de Google Sheet (web-app) ontbreekt.")
+        val alle = params + ("token" to token)
+        val query = alle.entries.joinToString("&") { "${enc(it.key)}=${enc(it.value)}" }
+        val scheiding = if (basisUrl.contains("?")) "&" else "?"
+        val verbinding = openVerbinding(URL(basisUrl.trim() + scheiding + query))
+        val code = verbinding.responseCode
+        val tekst = try {
+            (if (code in 200..299) verbinding.inputStream else verbinding.errorStream)
+                ?.bufferedReader()?.use { it.readText() } ?: ""
+        } finally {
+            verbinding.disconnect()
+        }
+        if (code !in 200..299) throw ApiFout("Google gaf een fout ($code). Probeer later opnieuw.")
+        val json = try {
+            JSONObject(tekst)
+        } catch (e: Exception) {
+            throw ApiFout("Onverwacht antwoord. Klopt de web-app-link en staat de toegang op 'Iedereen'?")
+        }
+        if (!json.optBoolean("ok")) {
+            throw ApiFout(json.optString("error", "Onbekende fout"), json.optString("code", ""))
+        }
+        json
+    }
+
+    /** Google stuurt eerst door naar een andere link; die volgen we zelf. */
+    private fun openVerbinding(start: URL): HttpURLConnection {
+        var url = start
+        repeat(6) {
+            val c = url.openConnection() as HttpURLConnection
+            c.connectTimeout = 15_000
+            c.readTimeout = 30_000
+            c.instanceFollowRedirects = false
+            val code = c.responseCode
+            val volgende = c.getHeaderField("Location")
+            if (code in 300..399 && volgende != null) {
+                c.disconnect()
+                url = URL(url, volgende)
+            } else {
+                return c
+            }
+        }
+        throw ApiFout("Te veel doorverwijzingen")
+    }
+
+    private fun JSONObject.tekst(k: String): String = if (isNull(k)) "" else optString(k, "")
+
+    private fun melding(o: JSONObject) = Melding(
+        id = o.optLong("id"), tijd = o.optLong("tijd"), locatieId = o.tekst("locatieId"),
+        locatie = o.tekst("locatie"), soort = o.tekst("soort"), probleem = o.tekst("probleem"),
+        opmerking = o.tekst("opmerking"), naam = o.tekst("naam"), internNr = o.tekst("internNr"),
+        telefoon = o.tekst("telefoon"), status = o.tekst("status"),
+        opgelostDoor = o.tekst("opgelostDoor"), opgelostOp = o.optLong("opgelostOp"),
+    )
+
+    private fun locatie(o: JSONObject) = Locatie(
+        id = o.tekst("id"), gebouw = o.tekst("gebouw"), verdieping = o.tekst("verdieping"),
+        ruimte = o.tekst("ruimte"), plaats = o.tekst("plaats"), nummer = o.tekst("nummer"),
+        naam = o.tekst("naam"),
+    )
+
+    private fun loginStatus(o: JSONObject) =
+        LoginStatus(o.tekst("status"), o.tekst("rol"), o.tekst("naam"))
+
+    suspend fun aanvragen(naam: String, email: String, code: String): LoginStatus {
+        val p = mutableMapOf("action" to "aanvragen", "naam" to naam, "email" to email)
+        if (code.isNotBlank()) p["code"] = code
+        return loginStatus(vraag(p).getJSONObject("data"))
+    }
+
+    suspend fun status(): LoginStatus = loginStatus(vraag(mapOf("action" to "status")).getJSONObject("data"))
+
+    suspend fun ping(): String = vraag(mapOf("action" to "ping")).getJSONObject("data").tekst("sheetUrl")
+
+    suspend fun meldingen(alleenOpen: Boolean, sinds: Long): List<Melding> {
+        val p = mutableMapOf("action" to "meldingen")
+        if (alleenOpen) p["open"] = "1"
+        if (sinds > 0) p["since"] = sinds.toString()
+        val arr = vraag(p).getJSONArray("data")
+        return (0 until arr.length()).map { melding(arr.getJSONObject(it)) }
+    }
+
+    suspend fun oplossen(id: Long) {
+        vraag(mapOf("action" to "oplossen", "id" to id.toString()))
+    }
+
+    suspend fun locaties(): List<Locatie> {
+        val arr = vraag(mapOf("action" to "locaties")).getJSONArray("data")
+        return (0 until arr.length()).map { locatie(arr.getJSONObject(it)) }
+    }
+
+    suspend fun locatieOpslaan(
+        id: String?, gebouw: String, verdieping: String, ruimte: String,
+        plaats: String, nummer: String, naam: String,
+    ): Locatie {
+        val p = mutableMapOf(
+            "action" to "locatieOpslaan", "gebouw" to gebouw, "verdieping" to verdieping,
+            "ruimte" to ruimte, "plaats" to plaats, "nummer" to nummer, "naam" to naam,
+        )
+        if (id != null) p["id"] = id
+        return locatie(vraag(p).getJSONObject("data"))
+    }
+
+    suspend fun locatieVerwijderen(id: String) {
+        vraag(mapOf("action" to "locatieVerwijderen", "id" to id))
+    }
+
+    suspend fun gebruikers(): List<Gebruiker> {
+        val arr = vraag(mapOf("action" to "gebruikers")).getJSONArray("data")
+        return (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            Gebruiker(
+                o.tekst("id"), o.tekst("naam"), o.tekst("email"), o.tekst("status"),
+                o.tekst("rol"), o.optLong("aangevraagd"), o.optLong("laatstGezien"),
+            )
+        }
+    }
+
+    suspend fun gebruikerZetten(id: String, status: String) {
+        vraag(mapOf("action" to "gebruikerZetten", "doel" to id, "status" to status))
+    }
+}

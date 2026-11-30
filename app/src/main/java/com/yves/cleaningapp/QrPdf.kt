@@ -1,0 +1,207 @@
+package com.yves.cleaningapp
+
+import android.content.ActivityNotFoundException
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
+import android.os.Environment
+import android.provider.MediaStore
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** QR-codes maken en PDF's opslaan in Downloads. */
+object QrPdf {
+
+    private const val A4_B = 595
+    private const val A4_H = 842
+    private val TEAL = Color.rgb(15, 118, 110)
+    private val GRIJS = Color.rgb(86, 96, 107)
+
+    fun qr(tekst: String, grootte: Int = 600): Bitmap {
+        val hints = mapOf(
+            EncodeHintType.MARGIN to 1,
+            EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
+            EncodeHintType.CHARACTER_SET to "UTF-8",
+        )
+        val m = QRCodeWriter().encode(tekst, BarcodeFormat.QR_CODE, grootte, grootte, hints)
+        val px = IntArray(grootte * grootte)
+        for (y in 0 until grootte) {
+            for (x in 0 until grootte) {
+                px[y * grootte + x] = if (m.get(x, y)) Color.BLACK else Color.WHITE
+            }
+        }
+        return Bitmap.createBitmap(px, grootte, grootte, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun tekst(
+        c: Canvas, s: String, midden: Float, boven: Float, breedte: Int,
+        grootte: Float, vet: Boolean, kleur: Int = Color.BLACK,
+    ): Float {
+        val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = grootte
+            color = kleur
+            typeface = if (vet) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        }
+        val l = StaticLayout.Builder.obtain(s, 0, s.length, p, breedte)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .build()
+        c.save()
+        c.translate(midden - breedte / 2f, boven)
+        l.draw(c)
+        c.restore()
+        return boven + l.height
+    }
+
+    private val scherp = Paint().apply { isFilterBitmap = false; isAntiAlias = false }
+
+    /**
+     * Stickers met QR-code. [groot] = één grote sticker per blad, anders 6 per A4.
+     * [items] = paren van (naam, link).
+     */
+    fun stickers(items: List<Pair<String, String>>, groot: Boolean): PdfDocument {
+        val doc = PdfDocument()
+        if (groot) {
+            items.forEachIndexed { i, (naam, link) ->
+                val pagina = doc.startPage(PdfDocument.PageInfo.Builder(A4_B, A4_H, i + 1).create())
+                val c = pagina.canvas
+                val rand = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f; color = TEAL }
+                c.drawRoundRect(RectF(50f, 60f, A4_B - 50f, A4_H - 60f), 28f, 28f, rand)
+                tekst(c, "Scan mij", A4_B / 2f, 110f, 460, 36f, true, TEAL)
+                c.drawBitmap(qr(link, 720), null, RectF(117f, 180f, 478f, 541f), scherp)
+                val y = tekst(c, naam, A4_B / 2f, 575f, 460, 24f, true)
+                tekst(c, "Bij een probleem of een compliment", A4_B / 2f, y + 14f, 460, 17f, false, GRIJS)
+                tekst(c, "Geen app nodig – richt gewoon je camera op de code", A4_B / 2f, A4_H - 120f, 460, 13f, false, GRIJS)
+                doc.finishPage(pagina)
+            }
+        } else {
+            val marge = 30f
+            val celB = (A4_B - 2 * marge) / 2f
+            val celH = (A4_H - 2 * marge) / 3f
+            val snijlijn = Paint().apply {
+                style = Paint.Style.STROKE; strokeWidth = 0.8f; color = Color.LTGRAY
+                pathEffect = DashPathEffect(floatArrayOf(4f, 4f), 0f)
+            }
+            items.chunked(6).forEachIndexed { p, groep ->
+                val pagina = doc.startPage(PdfDocument.PageInfo.Builder(A4_B, A4_H, p + 1).create())
+                val c = pagina.canvas
+                groep.forEachIndexed { i, (naam, link) ->
+                    val x = marge + (i % 2) * celB
+                    val y = marge + (i / 2) * celH
+                    c.drawRect(x, y, x + celB, y + celH, snijlijn)
+                    val mid = x + celB / 2f
+                    tekst(c, "Scan mij", mid, y + 14f, (celB - 24).toInt(), 15f, true, TEAL)
+                    val q = 150f
+                    c.drawBitmap(qr(link, 450), null, RectF(mid - q / 2, y + 38f, mid + q / 2, y + 38f + q), scherp)
+                    val y2 = tekst(c, naam, mid, y + 196f, (celB - 24).toInt(), 12f, true)
+                    tekst(c, "Bij een probleem of compliment", mid, y2 + 4f, (celB - 24).toInt(), 9f, false, GRIJS)
+                }
+                doc.finishPage(pagina)
+            }
+        }
+        return doc
+    }
+
+    /** Lijst van meldingen als PDF (voor het archief). */
+    fun archief(meldingen: List<Melding>, titel: String): PdfDocument {
+        val doc = PdfDocument()
+        val fmt = SimpleDateFormat("d MMM yyyy HH:mm", Locale.forLanguageTag("nl-BE"))
+        var paginaNr = 1
+        var pagina = doc.startPage(PdfDocument.PageInfo.Builder(A4_B, A4_H, paginaNr).create())
+        var c = pagina.canvas
+        val x0 = 40f
+        val breedte = A4_B - 80
+        var y = 40f
+        y = links(c, titel, x0, y, breedte, 18f, true, Color.BLACK) + 4f
+        val blij = meldingen.count { it.isPositief }
+        y = links(c, "$blij tevreden · ${meldingen.size - blij} problemen · gemaakt op ${fmt.format(Date())}",
+            x0, y, breedte, 10f, false, GRIJS) + 14f
+
+        for (m in meldingen) {
+            val kop = "${fmt.format(Date(m.tijd))}   ${if (m.isPositief) "☺ Alles in orde" else "☹ ${m.probleem}"}"
+            val details = buildList {
+                add(m.locatie)
+                val wie = listOf(m.naam, m.internNr.takeIf { it.isNotBlank() }?.let { "nr $it" } ?: "", m.telefoon)
+                    .filter { it.isNotBlank() }.joinToString(" · ")
+                if (wie.isNotBlank()) add(wie)
+                if (m.opmerking.isNotBlank()) add("\"${m.opmerking}\"")
+                if (m.status == "Opgelost") add("Opgelost door ${m.opgelostDoor} op ${fmt.format(Date(m.opgelostOp))}")
+            }.joinToString("\n")
+            if (y > A4_H - 110) {
+                doc.finishPage(pagina)
+                paginaNr++
+                pagina = doc.startPage(PdfDocument.PageInfo.Builder(A4_B, A4_H, paginaNr).create())
+                c = pagina.canvas
+                y = 40f
+            }
+            y = links(c, kop, x0, y, breedte, 11f, true, if (m.isPositief) Color.rgb(27, 107, 74) else Color.rgb(180, 35, 24))
+            y = links(c, details, x0, y + 2f, breedte, 10f, false, Color.DKGRAY) + 10f
+        }
+        doc.finishPage(pagina)
+        return doc
+    }
+
+    private fun links(
+        c: Canvas, s: String, x: Float, y: Float, breedte: Int,
+        grootte: Float, vet: Boolean, kleur: Int,
+    ): Float {
+        val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = grootte; color = kleur
+            typeface = if (vet) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        }
+        val l = StaticLayout.Builder.obtain(s, 0, s.length, p, breedte).build()
+        c.save(); c.translate(x, y); l.draw(c); c.restore()
+        return y + l.height
+    }
+
+    /** Bewaart de PDF in de map Downloads en geeft de link terug. */
+    fun bewaar(context: Context, doc: PdfDocument, naam: String): Uri {
+        val bestand = naam.replace(Regex("[^A-Za-z0-9 _-]"), "_").trim().take(60) + ".pdf"
+        val r = context.contentResolver
+        val v = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, bestand)
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        try {
+            val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)
+                ?: throw IOException("Kon de PDF niet opslaan")
+            val stroom = r.openOutputStream(uri) ?: throw IOException("Kon de PDF niet opslaan")
+            stroom.use { doc.writeTo(it) }
+            v.clear()
+            v.put(MediaStore.MediaColumns.IS_PENDING, 0)
+            r.update(uri, v, null, null)
+            return uri
+        } finally {
+            doc.close()
+        }
+    }
+
+    fun open(context: Context, uri: Uri) {
+        val i = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/pdf")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(i)
+        } catch (_: ActivityNotFoundException) {
+        }
+    }
+}
