@@ -18,7 +18,7 @@ De app is volledig gratis:
 - Een afbeelding in Google Drive kan ook. Zet het bestand dan op *Iedereen met de link* en plak de deellink.
 - Gebruik enkel logo's die je mag gebruiken. Vraag ze eventueel aan je contactpersoon bij Duracell of Sodexo.
 
-**Het script later aanpassen?** Plak de nieuwe `google-apps-script/Code.gs` in Apps Script en sla op. Ga dan naar *Implementeren → Implementaties beheren*, klik op het potloodje, kies *Versie: Nieuwe versie* en klik op *Implementeren*. De link blijft dezelfde.
+**Het script later aanpassen?** Plak de nieuwe `google-apps-script/Code.gs` in Apps Script en sla op. Ga dan naar *Implementeren → Implementaties beheren*, klik op het potloodje, kies *Versie: Nieuwe versie* en klik op *Implementeren*. De link blijft dezelfde. ⚠️ Controleer daarbij dat *Wie heeft toegang* op **Iedereen** blijft staan. Anders kan niemand nog inloggen of scannen.
 
 ## Stap 2 – GitHub (de app bouwen en updates)
 
