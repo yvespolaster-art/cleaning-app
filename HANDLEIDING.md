@@ -62,6 +62,11 @@ Je kan iemand ook toelaten in de Sheet zelf: zet in het tabblad *Gebruikers* de 
 2. Kies de ruimte en waar de code hangt en tik op **Opslaan & PDF**. De sticker staat dan in je map *Downloads*.
 3. Met **Alle QR-codes downloaden (PDF)** krijg je alle stickers, 6 per A4-blad.
 
+## Directe pushmeldingen
+- Bij elk nieuw probleem stuurt de Google Sheet via **Firebase** (project *Cleaning melding app*) meteen een melding naar iedereen met toegang. Bij een nieuwe toegangsaanvraag gebeurt dat ook.
+- De app gebruikt de pakketnaam `be.cleaning.meldingen`. Staat een oudere app met die naam op je gsm, verwijder die dan eerst.
+- Testen: voer in Apps Script de functie `testPush` uit.
+
 ## Updates
 Bij elke nieuwe versie verschijnt bovenaan in de app de balk **"Nieuwe versie beschikbaar → Installeren"**. De eerste keer vraagt Android of de app andere apps mag installeren. Zet dat aan en tik dan opnieuw op **Installeren**.
 
