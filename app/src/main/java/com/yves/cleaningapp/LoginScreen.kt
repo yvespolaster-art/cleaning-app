@@ -1,26 +1,26 @@
 package com.yves.cleaningapp
 
+import android.app.Activity
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.background
 
 @Composable
 fun LoginScreen(vm: AppViewModel) {
@@ -29,7 +29,7 @@ fun LoginScreen(vm: AppViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(32.dp))
         Box(
             Modifier.size(96.dp).clip(RoundedCornerShape(24.dp)).background(Teal),
             contentAlignment = Alignment.Center,
@@ -41,9 +41,37 @@ fun LoginScreen(vm: AppViewModel) {
         when (vm.toegang) {
             "Wacht" -> Wachten(vm)
             "Geweigerd" -> Geweigerd(vm)
-            else -> Aanvraag(vm)
+            else -> Inloggen(vm)
         }
     }
+}
+
+@Composable
+private fun Inloggen(vm: AppViewModel) {
+    val context = LocalContext.current
+    Text(
+        "Log in met je Google-account. Nieuwe gebruikers moeten eerst toegelaten worden door de beheerder.",
+        textAlign = TextAlign.Center, color = Grijs,
+    )
+    Spacer(Modifier.height(8.dp))
+    Button(
+        onClick = { (context as? Activity)?.let { vm.loginMetGoogle(it) } },
+        enabled = !vm.bezig,
+        modifier = Modifier.fillMaxWidth().height(56.dp),
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        if (vm.bezig) {
+            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = androidx.compose.ui.graphics.Color.White)
+        } else {
+            Icon(Icons.Filled.AccountCircle, contentDescription = null)
+            Spacer(Modifier.width(10.dp))
+            Text("Inloggen met Google", fontSize = 16.sp)
+        }
+    }
+    Text(
+        "Je blijft ingelogd, ook na een update van de app.",
+        fontSize = 12.sp, color = Grijs, textAlign = TextAlign.Center,
+    )
 }
 
 @Composable
@@ -51,67 +79,18 @@ private fun Wachten(vm: AppViewModel) {
     Icon(Icons.Filled.HourglassTop, contentDescription = null, tint = Teal, modifier = Modifier.size(40.dp))
     Text("Je aanvraag is verstuurd", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
     Text(
-        "De beheerder moet je nog toelaten. Daarna kan je alles zien en doen in de app.",
+        "Ingelogd als ${Auth.email}. De beheerder moet je nog toelaten. Daarna kan je alles zien en doen in de app.",
         textAlign = TextAlign.Center, color = Grijs,
     )
     Button(onClick = { vm.controleerStatus() }, enabled = !vm.bezig, modifier = Modifier.fillMaxWidth().height(52.dp)) {
         Text(if (vm.bezig) "Bezig…" else "Opnieuw controleren")
     }
-    TextButton(onClick = { vm.uitloggen() }) { Text("Opnieuw aanvragen met een andere naam") }
+    TextButton(onClick = { vm.uitloggen() }) { Text("Ander account gebruiken") }
 }
 
 @Composable
 private fun Geweigerd(vm: AppViewModel) {
     Text("Je aanvraag werd geweigerd", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Rood)
     Text("Neem contact op met de beheerder als dit een vergissing is.", textAlign = TextAlign.Center, color = Grijs)
-    OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth()) { Text("Opnieuw aanvragen") }
-}
-
-@Composable
-private fun Aanvraag(vm: AppViewModel) {
-    var naam by rememberSaveable { mutableStateOf(vm.prefs.naam) }
-    var email by rememberSaveable { mutableStateOf(vm.prefs.email) }
-    var beheerder by rememberSaveable { mutableStateOf(false) }
-    var code by rememberSaveable { mutableStateOf("") }
-    val linkNodig = BuildConfig.WEB_APP_URL.isBlank()
-    var link by rememberSaveable { mutableStateOf(vm.prefs.url) }
-
-    Text(
-        "Vraag toegang aan. Zodra de beheerder je toelaat, kan je de app gebruiken.",
-        textAlign = TextAlign.Center, color = Grijs,
-    )
-    OutlinedTextField(
-        naam, { naam = it }, label = { Text("Je naam") }, singleLine = true,
-        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-    )
-    OutlinedTextField(
-        email, { email = it }, label = { Text("E-mail (niet verplicht)") }, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-    )
-    if (linkNodig) {
-        OutlinedTextField(
-            link, { link = it }, label = { Text("Web-app-link (eindigt op /exec)") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-        )
-    }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = beheerder, onCheckedChange = { beheerder = it })
-        Text("Ik ben de beheerder")
-    }
-    if (beheerder) {
-        OutlinedTextField(
-            code, { code = it }, label = { Text("Beheerderscode (staat in de Google Sheet)") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-        )
-    }
-    Button(
-        onClick = { vm.aanvragen(naam, email, if (beheerder) code else "", if (linkNodig) link else "") },
-        enabled = naam.isNotBlank() && !vm.bezig && (!beheerder || code.isNotBlank()),
-        modifier = Modifier.fillMaxWidth().height(52.dp),
-        shape = RoundedCornerShape(14.dp),
-    ) {
-        Text(if (vm.bezig) "Bezig…" else if (beheerder) "Inloggen als beheerder" else "Toegang vragen", fontSize = 16.sp)
-    }
+    OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth()) { Text("Ander account gebruiken") }
 }

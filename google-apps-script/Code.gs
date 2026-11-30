@@ -13,23 +13,29 @@ var TAB_MELDINGEN = 'Meldingen';
 var TAB_LOCATIES = 'Locaties';
 var TAB_GEBRUIKERS = 'Gebruikers';
 var TAB_INSTELLINGEN = 'Instellingen';
+var TAB_LOGBOEK = 'Logboek';
 
 var KOP_MELDINGEN = ['ID', 'Tijd', 'LocatieID', 'Locatie', 'Soort', 'Probleem', 'Opmerking',
   'Naam', 'InternNr', 'Telefoon', 'Status', 'OpgelostDoor', 'OpgelostOp'];
 var KOP_LOCATIES = ['ID', 'Gebouw', 'Verdieping', 'Ruimte', 'Plaats', 'Nummer', 'Naam', 'Aangemaakt'];
-var KOP_GEBRUIKERS = ['Token', 'Naam', 'Email', 'Status', 'Rol', 'Aangevraagd', 'LaatstGezien', 'PushToken'];
+var KOP_GEBRUIKERS = ['Email', 'Naam', 'Voornaam', 'Status', 'Rol', 'Aangevraagd', 'LaatstGezien', 'PushToken'];
+var KOP_LOGBOEK = ['Tijd', 'Email', 'Naam', 'Actie'];
 
 var PROBLEMEN = ['Zeep op', 'Handdoekrol op', 'WC-papier op', 'Vuil', 'Iets anders'];
 
 /** Firebase-project voor directe pushmeldingen (leeg = uit). */
 var FIREBASE_PROJECT = 'cleaning-melding-app';
+var FIREBASE_API_KEY = 'AIzaSyAPqb-_8X9sLr_kefD8o7OdOEfSlieiyRA';
+
+/** Deze Google-accounts zijn automatisch beheerder. */
+var BEHEERDERS = ['yves.polaster@gmail.com', 'yves.polaster@sodexo.com'];
 
 /* ---------- Menu in de Google Sheet ---------- */
 
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Cleaning app')
-    .addItem('Toon beheerderscode en link', 'toonGegevens')
+    .addItem('Toon beheerders', 'toonGegevens')
     .addItem('Tabbladen aanmaken / controleren', 'installeer')
     .addToUi();
 }
@@ -37,18 +43,18 @@ function onOpen() {
 function installeer() {
   tab_(TAB_MELDINGEN);
   tab_(TAB_LOCATIES);
-  tab_(TAB_GEBRUIKERS);
+  tab_(TAB_GEBRUIKERS).getRange(1, 1, 1, KOP_GEBRUIKERS.length).setValues([KOP_GEBRUIKERS]).setFontWeight('bold');
   tab_(TAB_INSTELLINGEN);
-  beheerderscode_();
+  tab_(TAB_LOGBOEK);
 }
 
 function toonGegevens() {
   installeer();
-  var tekst =
-    'Beheerderscode: ' + beheerderscode_() + '\n\n' +
-    'De web-app-link vind je in Apps Script via Implementeren > Implementaties beheren.\n\n' +
-    'Met de beheerderscode krijg je in de app meteen toegang als beheerder. Deel ze met niemand.';
-  SpreadsheetApp.getUi().alert('Cleaning app', tekst, SpreadsheetApp.getUi().ButtonSet.OK);
+  SpreadsheetApp.getUi().alert('Cleaning app',
+    'Beheerders (automatisch, via inloggen met Google):\n' + BEHEERDERS.join('\n') +
+    '\n\nAndere mensen loggen in met Google en worden toegelaten via de app (Instellingen) ' +
+    'of door hier in het tabblad Gebruikers de status op Actief te zetten.',
+    SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
 /* ---------- Web-app: scanpagina en API voor de app ---------- */
@@ -62,19 +68,28 @@ function doGet(e) {
 
 function api_(p) {
   try {
-    // Acties zonder login
-    if (p.action === 'aanvragen') return json_({ ok: true, data: aanvragen_(p) });
-    if (p.action === 'status') return json_({ ok: true, data: status_(p.token) });
-
-    // Alle andere acties: enkel voor toegelaten gebruikers
-    var gebruiker = controleer_(p.token);
+    var ik = wieIsHet_(p.token);   // controleert de Firebase-login
+    switch (p.action) {
+      case 'aanmelden':
+        return json_({ ok: true, data: aanmelden_(ik) });
+      case 'status':
+        return json_({ ok: true, data: status_(ik.email) });
+      case 'afmelden':
+        logboek_(ik.email, ik.naam, 'Uitgelogd');
+        return json_({ ok: true, data: true });
+    }
+    var gebruiker = controleer_(ik.email);
     switch (p.action) {
       case 'ping':
         return json_({ ok: true, data: { sheetUrl: SpreadsheetApp.getActive().getUrl(), naam: gebruiker.naam } });
+      case 'profiel':
+        return json_({ ok: true, data: profiel_(ik.email, p.voornaam, p.naam) });
       case 'meldingen':
         return json_({ ok: true, data: meldingen_(p.open === '1', Number(p.since) || 0) });
       case 'oplossen':
         return json_({ ok: true, data: oplossen_(p.id, gebruiker.naam) });
+      case 'meldingVerwijderen':
+        return json_({ ok: true, data: meldingVerwijderen_(p.id) });
       case 'locaties':
         return json_({ ok: true, data: locaties_() });
       case 'locatieOpslaan':
@@ -83,10 +98,14 @@ function api_(p) {
         return json_({ ok: true, data: locatieVerwijderen_(p.id) });
       case 'gebruikers':
         return json_({ ok: true, data: gebruikers_() });
-      case 'pushToken':
-        return json_({ ok: true, data: pushTokenBewaren_(p.token, p.push) });
       case 'gebruikerZetten':
         return json_({ ok: true, data: gebruikerZetten_(p.doel, p.status, gebruiker) });
+      case 'logboek':
+        return json_({ ok: true, data: logboekLijst_() });
+      case 'logboekWissen':
+        return json_({ ok: true, data: logboekWissen_() });
+      case 'pushToken':
+        return json_({ ok: true, data: pushTokenBewaren_(ik.email, p.push) });
       default:
         return json_({ ok: false, error: 'Onbekende actie' });
     }
@@ -95,97 +114,154 @@ function api_(p) {
   }
 }
 
-/* ---------- Gebruikers en login ---------- */
+/* ---------- Gebruikers en login (Firebase / Google) ---------- */
 
-function aanvragen_(p) {
-  var token = String(p.token || '');
-  if (token.length < 16) throw new Error('Ongeldige aanvraag');
-  var naam = schoon_(p.naam).slice(0, 80);
-  var email = schoon_(p.email).slice(0, 120);
-  if (!naam) throw new Error('Vul je naam in');
-  var isBeheerder = p.code && String(p.code).trim() === beheerderscode_();
-  if (p.code && !isBeheerder) throw new Error('Deze beheerderscode klopt niet');
+/** Controleert het Firebase-inlogbewijs van de app en geeft e-mail en naam terug. */
+function wieIsHet_(idToken) {
+  idToken = String(idToken || '');
+  if (idToken.length < 100) throw fout_('Je bent niet ingelogd.', 'NIET_INGELOGD');
+  var sleutel = 'id_' + Utilities.base64EncodeWebSafe(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken)).slice(0, 40);
+  var cache = CacheService.getScriptCache();
+  var bewaard = cache.get(sleutel);
+  if (bewaard) return JSON.parse(bewaard);
+  var a = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ idToken: idToken })
+  });
+  if (a.getResponseCode() !== 200) throw fout_('Je login is verlopen. Log opnieuw in.', 'NIET_INGELOGD');
+  var u = (JSON.parse(a.getContentText()).users || [])[0];
+  if (!u || !u.email) throw fout_('Geen e-mailadres gevonden bij dit Google-account.', 'NIET_INGELOGD');
+  var info = { email: String(u.email).toLowerCase(), naam: String(u.displayName || u.email) };
+  cache.put(sleutel, JSON.stringify(info), 1800);
+  return info;
+}
 
+function isBeheerderMail_(email) { return BEHEERDERS.indexOf(String(email).toLowerCase()) >= 0; }
+
+function isActief_(r) { return String(r[3]).trim().toLowerCase() === 'actief' || isBeheerderMail_(r[0]); }
+
+function zoekGebruiker_(t, email) {
+  for (var i = 0; i < t.rijen.length; i++) {
+    if (String(t.rijen[i][0]).trim().toLowerCase() === email) return i;
+  }
+  return -1;
+}
+
+function aanmelden_(ik) {
+  var nieuwWachtend = false;
+  var res = metSlot_(function () {
+    var t = rijen_(TAB_GEBRUIKERS);
+    // Oude rijen van vóór de Google-login (zonder e-mailadres) opruimen
+    for (var k = t.rijen.length - 1; k >= 0; k--) {
+      if (String(t.rijen[k][0]).indexOf('@') < 0) t.sh.deleteRow(k + 2);
+    }
+    if (t.sh.getRange(1, 1).getValue() !== 'Email') {
+      t.sh.getRange(1, 1, 1, KOP_GEBRUIKERS.length).setValues([KOP_GEBRUIKERS]).setFontWeight('bold');
+    }
+    t = rijen_(TAB_GEBRUIKERS);
+    var beheerder = isBeheerderMail_(ik.email);
+    var i = zoekGebruiker_(t, ik.email);
+    if (i < 0) {
+      t.sh.appendRow([ik.email, tekst_(ik.naam), tekst_(ik.naam.split(' ')[0]),
+        beheerder ? 'Actief' : 'Wacht', beheerder ? 'Beheerder' : 'Gebruiker', new Date(), new Date(), '']);
+      nieuwWachtend = !beheerder;
+    } else {
+      if (beheerder) t.sh.getRange(i + 2, 4, 1, 2).setValues([['Actief', 'Beheerder']]);
+      t.sh.getRange(i + 2, 7).setValue(new Date());
+    }
+    return status_(ik.email);
+  });
+  logboek_(ik.email, res.naam || ik.naam, nieuwWachtend ? 'Toegang gevraagd' : 'Ingelogd');
+  if (nieuwWachtend) {
+    try { stuurPush_('Nieuwe toegangsaanvraag', ik.naam + ' (' + ik.email + ') vraagt toegang', 0); } catch (e) { console.log(e); }
+  }
+  return res;
+}
+
+function status_(email) {
+  var t = rijen_(TAB_GEBRUIKERS);
+  var i = zoekGebruiker_(t, String(email).toLowerCase());
+  if (i < 0) return { status: 'Onbekend', rol: '', naam: '', voornaam: '', email: email };
+  var r = t.rijen[i];
+  var status = isActief_(r) ? 'Actief' : (String(r[3]).trim().toLowerCase() === 'geweigerd' ? 'Geweigerd' : 'Wacht');
+  return {
+    status: status, rol: isBeheerderMail_(r[0]) ? 'Beheerder' : String(r[4]),
+    naam: String(r[1]), voornaam: String(r[2]), email: String(r[0])
+  };
+}
+
+function controleer_(email) {
+  var t = rijen_(TAB_GEBRUIKERS);
+  var i = zoekGebruiker_(t, email);
+  if (i >= 0 && isActief_(t.rijen[i])) {
+    t.sh.getRange(i + 2, 7).setValue(new Date());
+    return { naam: String(t.rijen[i][1]), rol: String(t.rijen[i][4]) };
+  }
+  throw fout_('Je hebt (nog) geen toegang. Vraag de beheerder om je toe te laten.', 'GEEN_TOEGANG');
+}
+
+function profiel_(email, voornaam, naam) {
+  voornaam = schoon_(voornaam).slice(0, 40);
+  naam = schoon_(naam).slice(0, 60);
+  var volledig = (voornaam + ' ' + naam).trim();
+  if (!volledig) throw new Error('Vul je naam in');
   return metSlot_(function () {
     var t = rijen_(TAB_GEBRUIKERS);
-    for (var i = 0; i < t.rijen.length; i++) {
-      if (String(t.rijen[i][0]) === token) {
-        if (isBeheerder) {
-          t.sh.getRange(i + 2, 4, 1, 2).setValues([['Actief', 'Beheerder']]);
-        }
-        return status_(token);
-      }
-    }
-    var wachtend = t.rijen.filter(function (r) { return r[3] === 'Wacht'; }).length;
-    if (!isBeheerder && wachtend >= 50) throw new Error('Te veel open aanvragen. Probeer later opnieuw.');
-    t.sh.appendRow([tekst_(token), tekst_(naam), tekst_(email), isBeheerder ? 'Actief' : 'Wacht',
-      isBeheerder ? 'Beheerder' : 'Gebruiker', new Date(), '', '']);
-    if (!isBeheerder) {
-      try { stuurPush_('Nieuwe toegangsaanvraag', naam + ' vraagt toegang tot de app', 0); } catch (e) { console.log(e); }
-    }
-    return status_(token);
+    var i = zoekGebruiker_(t, email);
+    if (i < 0) throw new Error('Gebruiker niet gevonden');
+    t.sh.getRange(i + 2, 2, 1, 2).setValues([[tekst_(volledig), tekst_(voornaam)]]);
+    return status_(email);
   });
 }
 
-function status_(token) {
-  var t = rijen_(TAB_GEBRUIKERS);
-  for (var i = 0; i < t.rijen.length; i++) {
-    var r = t.rijen[i];
-    if (String(r[0]) === String(token || '')) {
-      return { status: String(r[3]), rol: String(r[4]), naam: String(r[1]) };
-    }
-  }
-  return { status: 'Onbekend', rol: '', naam: '' };
-}
-
-function controleer_(token) {
-  var t = rijen_(TAB_GEBRUIKERS);
-  for (var i = 0; i < t.rijen.length; i++) {
-    var r = t.rijen[i];
-    if (String(r[0]) === String(token || '')) {
-      if (r[3] !== 'Actief') break;
-      t.sh.getRange(i + 2, 7).setValue(new Date());
-      return { naam: String(r[1]), rol: String(r[4]) };
-    }
-  }
-  var fout = new Error('Je hebt (nog) geen toegang. Vraag de beheerder om je toe te laten.');
-  fout.code = 'GEEN_TOEGANG';
-  throw fout;
-}
-
 function gebruikers_() {
-  return rijen_(TAB_GEBRUIKERS).rijen.filter(function (r) { return r[0] !== ''; }).map(function (r) {
+  return rijen_(TAB_GEBRUIKERS).rijen.filter(function (r) { return String(r[0]).indexOf('@') > 0; }).map(function (r) {
+    var s = status_(r[0]);
     return {
-      id: String(r[0]).slice(0, 8),   // nooit het volledige token doorgeven
-      naam: String(r[1]), email: String(r[2]), status: String(r[3]), rol: String(r[4]),
+      id: String(r[0]), naam: String(r[1]), email: String(r[0]), status: s.status, rol: s.rol,
       aangevraagd: ms_(r[5]), laatstGezien: ms_(r[6])
     };
   });
 }
 
-function gebruikerZetten_(doelId, status, door) {
+function gebruikerZetten_(email, status, door) {
   if (['Actief', 'Geweigerd', 'Verwijderd'].indexOf(status) < 0) throw new Error('Ongeldige status');
-  return metSlot_(function () {
+  email = String(email).toLowerCase();
+  if (isBeheerderMail_(email) && status !== 'Actief') throw new Error('Een vaste beheerder kan je niet weigeren of verwijderen.');
+  var res = metSlot_(function () {
     var t = rijen_(TAB_GEBRUIKERS);
-    for (var i = 0; i < t.rijen.length; i++) {
-      if (String(t.rijen[i][0]).slice(0, 8) === String(doelId)) {
-        if (status === 'Verwijderd') t.sh.deleteRow(i + 2);
-        else t.sh.getRange(i + 2, 4).setValue(status);
-        return true;
-      }
-    }
-    throw new Error('Gebruiker niet gevonden');
+    var i = zoekGebruiker_(t, email);
+    if (i < 0) throw new Error('Gebruiker niet gevonden');
+    var naam = String(t.rijen[i][1]);
+    if (status === 'Verwijderd') t.sh.deleteRow(i + 2);
+    else t.sh.getRange(i + 2, 4).setValue(status);
+    return naam;
+  });
+  logboek_(email, res, status === 'Actief' ? 'Toegelaten door ' + door.naam :
+    status === 'Geweigerd' ? 'Geweigerd door ' + door.naam : 'Verwijderd door ' + door.naam);
+  return true;
+}
+
+/* ---------- Logboek (wie logt in en uit) ---------- */
+
+function logboek_(email, naam, actie) {
+  try { tab_(TAB_LOGBOEK).appendRow([new Date(), email, tekst_(naam), actie]); } catch (e) { console.log(e); }
+}
+
+function logboekLijst_() {
+  var r = rijen_(TAB_LOGBOEK).rijen.filter(function (x) { return x[0] !== ''; });
+  return r.slice(-300).reverse().map(function (x) {
+    return { tijd: ms_(x[0]), email: String(x[1]), naam: String(x[2]), actie: String(x[3]) };
   });
 }
 
-function beheerderscode_() {
-  var props = PropertiesService.getScriptProperties();
-  var code = props.getProperty('BEHEERDERSCODE');
-  if (!code) {
-    code = Utilities.getUuid().replace(/-/g, '').slice(0, 10).toUpperCase();
-    props.setProperty('BEHEERDERSCODE', code);
-  }
-  return code;
+function logboekWissen_() {
+  return metSlot_(function () {
+    var sh = tab_(TAB_LOGBOEK);
+    if (sh.getLastRow() > 1) sh.deleteRows(2, sh.getLastRow() - 1);
+    return true;
+  });
 }
 
 /* ---------- Meldingen ---------- */
@@ -220,7 +296,17 @@ function oplossen_(id, door) {
   });
 }
 
-/** Wordt aangeroepen vanuit de scanpagina (Scan.html). */
+function meldingVerwijderen_(id) {
+  return metSlot_(function () {
+    var t = rijen_(TAB_MELDINGEN);
+    for (var i = 0; i < t.rijen.length; i++) {
+      if (Number(t.rijen[i][0]) === Number(id)) { t.sh.deleteRow(i + 2); return true; }
+    }
+    throw new Error('Melding niet gevonden');
+  });
+}
+
+/** Wordt aangeroepen vanuit de scanpagina. */
 function verstuurMelding(d) {
   d = d || {};
   var loc = locaties_().filter(function (l) { return l.id === String(d.locId); })[0];
@@ -232,6 +318,7 @@ function verstuurMelding(d) {
     if (PROBLEMEN.indexOf(probleem) < 0) throw new Error('Kies wat er aan de hand is.');
   }
   var opmerking = schoon_(d.opmerking).slice(0, 500);
+  if (!schoon_(d.naam)) throw new Error('Vul je naam in.');
   if (probleem === 'Iets anders' && !opmerking) throw new Error('Beschrijf kort wat er aan de hand is.');
 
   var dubbel = false;
@@ -261,25 +348,21 @@ function verstuurMelding(d) {
 
 /* ---------- Directe pushmeldingen (Firebase Cloud Messaging) ---------- */
 
-function pushTokenBewaren_(token, push) {
+function pushTokenBewaren_(email, push) {
   push = schoon_(push).slice(0, 400);
   return metSlot_(function () {
     var t = rijen_(TAB_GEBRUIKERS);
-    if (t.sh.getRange(1, 8).getValue() !== 'PushToken') t.sh.getRange(1, 8).setValue('PushToken').setFontWeight('bold');
-    for (var i = 0; i < t.rijen.length; i++) {
-      if (String(t.rijen[i][0]) === String(token)) {
-        t.sh.getRange(i + 2, 8).setValue(tekst_(push));
-        return true;
-      }
-    }
-    return false;
+    var i = zoekGebruiker_(t, email);
+    if (i < 0) return false;
+    t.sh.getRange(i + 2, 8).setValue(tekst_(push));
+    return true;
   });
 }
 
 function stuurPush_(titel, tekst, id) {
   if (!FIREBASE_PROJECT) return;
   var tokens = rijen_(TAB_GEBRUIKERS).rijen
-    .filter(function (r) { return r[3] === 'Actief' && r[7]; })
+    .filter(function (r) { return isActief_(r) && r[7]; })
     .map(function (r) { return String(r[7]); });
   if (!tokens.length) return;
   var url = 'https://fcm.googleapis.com/v1/projects/' + FIREBASE_PROJECT + '/messages:send';
@@ -404,7 +487,8 @@ function tab_(naam) {
       sh.setColumnWidth(2, 420);
       return sh;
     }
-    var kop = naam === TAB_MELDINGEN ? KOP_MELDINGEN : naam === TAB_LOCATIES ? KOP_LOCATIES : KOP_GEBRUIKERS;
+    var kop = naam === TAB_MELDINGEN ? KOP_MELDINGEN : naam === TAB_LOCATIES ? KOP_LOCATIES :
+      naam === TAB_LOGBOEK ? KOP_LOGBOEK : KOP_GEBRUIKERS;
     sh.getRange(1, 1, 1, kop.length).setValues([kop]).setFontWeight('bold');
     sh.setFrozenRows(1);
   }
@@ -423,6 +507,8 @@ function metSlot_(fn) {
   try { return fn(); } finally { slot.releaseLock(); }
 }
 
+function fout_(bericht, code) { var e = new Error(bericht); e.code = code; return e; }
+
 function ms_(v) { return v instanceof Date ? v.getTime() : (Number(v) || 0); }
 
 function schoon_(s) { return String(s == null ? '' : s).trim(); }
@@ -435,4 +521,4 @@ function json_(obj) {
 }
 
 /* ---------- Scanpagina (HTML) ---------- */
-var SCAN_HTML = "<!DOCTYPE html>\n<html lang=\"nl\">\n<head>\n<base target=\"_top\">\n<meta charset=\"utf-8\">\n<style>\n  * { box-sizing: border-box; }\n  body { margin: 0; background: #F5F6F7; color: #17202A; font-family: -apple-system, \"Segoe UI\", Roboto, sans-serif; }\n  header { background: #fff; padding: 24px 20px 16px; border-bottom: 1px solid #E3E6EA; }\n  .sub { margin: 0; font-size: 13px; color: #56606B; }\n  h1 { margin: 4px 0 0; font-size: 22px; }\n  main { padding: 18px 20px 28px; max-width: 520px; margin: 0 auto; }\n  h2 { margin: 0 0 14px; font-size: 18px; text-align: center; }\n  .faces { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }\n  .face { height: 128px; border-radius: 18px; border: 1px solid #D5D9DE; background: #fff; display: flex; flex-direction: column;\n          align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 15px; font-family: inherit; color: #17202A; cursor: pointer; }\n  .face.on.blij { border: 3px solid #22A06B; }\n  .face.on.prob { border: 3px solid #E8590C; }\n  section { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }\n  .ok { margin: 0; text-align: center; color: #1B6B4A; font-weight: 600; }\n  .vraag { margin: 0; font-weight: 600; }\n  .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }\n  .chip { min-height: 50px; border-radius: 12px; border: 1px solid #D5D9DE; background: #fff; font-weight: 600; font-size: 14px; font-family: inherit; color: #17202A; cursor: pointer; }\n  .chip.on { border: 2px solid #0F766E; background: #F0FDFA; color: #0F766E; }\n  .chip.breed { grid-column: 1 / -1; }\n  label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }\n  textarea, input { border: 1px solid #D5D9DE; border-radius: 12px; padding: 12px; font-weight: 400; font-size: 16px; font-family: inherit; width: 100%; }\n  input { height: 46px; }\n  .twee { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }\n  .fout { color: #B42318; font-weight: 600; min-height: 1em; margin: 14px 0 0; }\n  .send { margin-top: 10px; width: 100%; height: 54px; border: none; border-radius: 14px; background: #0F766E; color: #fff; font-weight: 600; font-size: 16px; font-family: inherit; cursor: pointer; }\n  .send:disabled { background: #9AA3AD; }\n  .klein { text-align: center; font-size: 12px; color: #56606B; margin: 8px 0 0; }\n  .klaar { text-align: center; padding-top: 40px; }\n  [hidden] { display: none !important; }\n  .logos { display: flex; align-items: center; gap: 20px; margin-bottom: 14px; }\n  .logos img { height: 40px; max-width: 45%; object-fit: contain; }\n</style>\n</head>\n<body data-loc=\"<?= locId ?>\">\n<? if (!geldig) { ?>\n  <main class=\"klaar\">\n    <h1>Deze QR-code is niet meer geldig</h1>\n    <p class=\"sub\">Laat het weten aan het cleaning-team.</p>\n  </main>\n<? } else { ?>\n  <header>\n    <? if (logos.length) { ?>\n      <div class=\"logos\"><? for (var j = 0; j < logos.length; j++) { ?><img src=\"<?= logos[j] ?>\" alt=\"\"><? } ?></div>\n    <? } ?>\n    <p class=\"sub\">Je scande de QR-code van</p>\n    <h1><?= locNaam ?></h1>\n  </header>\n\n  <main id=\"formulier\">\n    <h2>Hoe vind je het hier?</h2>\n    <div class=\"faces\">\n      <button type=\"button\" class=\"face blij\" id=\"b-blij\" onclick=\"kies('Blij')\">\n        <svg width=\"56\" height=\"56\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"30\" fill=\"#22A06B\"/><circle cx=\"23\" cy=\"26\" r=\"4\" fill=\"#fff\"/><circle cx=\"41\" cy=\"26\" r=\"4\" fill=\"#fff\"/><path d=\"M19 38c4 8 22 8 26 0\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>\n        Alles in orde\n      </button>\n      <button type=\"button\" class=\"face prob\" id=\"b-prob\" onclick=\"kies('Probleem')\">\n        <svg width=\"56\" height=\"56\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"30\" fill=\"#E8590C\"/><circle cx=\"23\" cy=\"26\" r=\"4\" fill=\"#fff\"/><circle cx=\"41\" cy=\"26\" r=\"4\" fill=\"#fff\"/><path d=\"M20 46c4-8 20-8 24 0\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>\n        Er is een probleem\n      </button>\n    </div>\n\n    <section id=\"s-blij\" hidden>\n      <p class=\"ok\">Fijn om te horen, bedankt!</p>\n      <label>Iets positiefs kwijt? (niet verplicht)\n        <textarea id=\"opm-blij\" rows=\"2\" maxlength=\"500\" placeholder=\"Bv. altijd netjes, goed bezig!\"></textarea>\n      </label>\n    </section>\n\n    <section id=\"s-prob\" hidden>\n      <p class=\"vraag\">Wat is er aan de hand?</p>\n      <div class=\"chips\">\n        <? for (var i = 0; i < problemen.length; i++) { ?>\n          <button type=\"button\" class=\"chip<?= i === problemen.length - 1 && problemen.length % 2 === 1 ? ' breed' : '' ?>\"\n                  data-p=\"<?= problemen[i] ?>\" onclick=\"kiesProbleem(this)\"><?= problemen[i] ?></button>\n        <? } ?>\n      </div>\n      <label>Opmerking (niet verplicht)\n        <textarea id=\"opm-prob\" rows=\"2\" maxlength=\"500\" placeholder=\"Bv. ook de vuilbak zit vol\"></textarea>\n      </label>\n    </section>\n\n    <section id=\"s-pers\" hidden>\n      <div class=\"twee\">\n        <label>Je naam<input id=\"naam\" maxlength=\"80\" placeholder=\"Niet verplicht\" autocomplete=\"name\"></label>\n        <label>Intern nr<input id=\"nr\" maxlength=\"30\" placeholder=\"Niet verplicht\" inputmode=\"numeric\"></label>\n      </div>\n      <label>GSM of intern telefoonnr, zodat we je kunnen bellen\n        <input id=\"tel\" type=\"tel\" maxlength=\"30\" placeholder=\"Niet verplicht\" autocomplete=\"tel\">\n      </label>\n    </section>\n\n    <p class=\"fout\" id=\"fout\"></p>\n    <button type=\"button\" class=\"send\" id=\"send\" disabled onclick=\"verstuur()\">Versturen</button>\n    <p class=\"klein\">Geen app of login nodig</p>\n  </main>\n\n  <main id=\"klaar\" class=\"klaar\" hidden>\n    <svg width=\"88\" height=\"88\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"30\" fill=\"#22A06B\"/><path d=\"M19 33l9 9 17-19\" fill=\"none\" stroke=\"#fff\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>\n    <h1>Bedankt!</h1>\n    <p class=\"sub\" id=\"klaar-tekst\">Je melding is goed ontvangen.</p>\n  </main>\n\n  <script>\n    var soort = null, probleem = null;\n    function $(id) { return document.getElementById(id); }\n\n    function kies(s) {\n      soort = s;\n      $('b-blij').classList.toggle('on', s === 'Blij');\n      $('b-prob').classList.toggle('on', s === 'Probleem');\n      $('s-blij').hidden = s !== 'Blij';\n      $('s-prob').hidden = s !== 'Probleem';\n      $('s-pers').hidden = false;\n      bijwerken();\n    }\n\n    function kiesProbleem(el) {\n      probleem = el.getAttribute('data-p');\n      var chips = document.querySelectorAll('.chip');\n      for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('on', chips[i] === el);\n      bijwerken();\n    }\n\n    function bijwerken() {\n      $('send').disabled = !(soort === 'Blij' || (soort === 'Probleem' && probleem));\n      $('fout').textContent = '';\n    }\n\n    function verstuur() {\n      var knop = $('send');\n      knop.disabled = true;\n      knop.textContent = 'Bezig met versturen…';\n      google.script.run\n        .withSuccessHandler(function (res) {\n          if (res && res.dubbel) {\n            $('klaar-tekst').textContent = 'Dit probleem is al gemeld en we zijn ermee bezig. Bedankt!';\n          }\n          $('formulier').hidden = true;\n          $('klaar').hidden = false;\n          window.scrollTo(0, 0);\n        })\n        .withFailureHandler(function (e) {\n          $('fout').textContent = String((e && e.message) || 'Versturen mislukt, probeer opnieuw.').replace(/^Error:\\s*/, '');\n          knop.disabled = false;\n          knop.textContent = 'Versturen';\n        })\n        .verstuurMelding({\n          locId: document.body.getAttribute('data-loc'),\n          soort: soort,\n          probleem: soort === 'Probleem' ? probleem : '',\n          opmerking: soort === 'Blij' ? $('opm-blij').value : $('opm-prob').value,\n          naam: $('naam').value,\n          nr: $('nr').value,\n          tel: $('tel').value\n        });\n    }\n  </script>\n<? } ?>\n</body>\n</html>\n";
+var SCAN_HTML = "<!DOCTYPE html>\n<html lang=\"nl\">\n<head>\n<base target=\"_top\">\n<meta charset=\"utf-8\">\n<style>\n  * { box-sizing: border-box; }\n  body { margin: 0; background: #F5F6F7; color: #17202A; font-family: -apple-system, \"Segoe UI\", Roboto, sans-serif; }\n  header { background: #fff; padding: 24px 20px 16px; border-bottom: 1px solid #E3E6EA; }\n  .sub { margin: 0; font-size: 13px; color: #56606B; }\n  h1 { margin: 4px 0 0; font-size: 22px; }\n  main { padding: 18px 20px 28px; max-width: 520px; margin: 0 auto; }\n  h2 { margin: 0 0 14px; font-size: 18px; text-align: center; }\n  .faces { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }\n  .face { height: 128px; border-radius: 18px; border: 1px solid #D5D9DE; background: #fff; display: flex; flex-direction: column;\n          align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 15px; font-family: inherit; color: #17202A; cursor: pointer; }\n  .face.on.blij { border: 3px solid #22A06B; }\n  .face.on.prob { border: 3px solid #E8590C; }\n  section { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }\n  .ok { margin: 0; text-align: center; color: #1B6B4A; font-weight: 600; }\n  .vraag { margin: 0; font-weight: 600; }\n  .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }\n  .chip { min-height: 50px; border-radius: 12px; border: 1px solid #D5D9DE; background: #fff; font-weight: 600; font-size: 14px; font-family: inherit; color: #17202A; cursor: pointer; }\n  .chip.on { border: 2px solid #0F766E; background: #F0FDFA; color: #0F766E; }\n  .chip.breed { grid-column: 1 / -1; }\n  label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }\n  textarea, input { border: 1px solid #D5D9DE; border-radius: 12px; padding: 12px; font-weight: 400; font-size: 16px; font-family: inherit; width: 100%; }\n  input { height: 46px; }\n  .twee { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }\n  .fout { color: #B42318; font-weight: 600; min-height: 1em; margin: 14px 0 0; }\n  .send { margin-top: 10px; width: 100%; height: 54px; border: none; border-radius: 14px; background: #0F766E; color: #fff; font-weight: 600; font-size: 16px; font-family: inherit; cursor: pointer; }\n  .send:disabled { background: #9AA3AD; }\n  .klein { text-align: center; font-size: 12px; color: #56606B; margin: 8px 0 0; }\n  .klaar { text-align: center; padding-top: 40px; }\n  [hidden] { display: none !important; }\n  .logos { display: flex; align-items: center; gap: 20px; margin-bottom: 14px; }\n  .logos img { height: 40px; max-width: 45%; object-fit: contain; }\n</style>\n</head>\n<body data-loc=\"<?= locId ?>\">\n<? if (!geldig) { ?>\n  <main class=\"klaar\">\n    <h1>Deze QR-code is niet meer geldig</h1>\n    <p class=\"sub\">Laat het weten aan het cleaning-team.</p>\n  </main>\n<? } else { ?>\n  <header>\n    <? if (logos.length) { ?>\n      <div class=\"logos\"><? for (var j = 0; j < logos.length; j++) { ?><img src=\"<?= logos[j] ?>\" alt=\"\"><? } ?></div>\n    <? } ?>\n    <p class=\"sub\">Je scande de QR-code van</p>\n    <h1><?= locNaam ?></h1>\n  </header>\n\n  <main id=\"formulier\">\n    <h2>Hoe vind je het hier?</h2>\n    <div class=\"faces\">\n      <button type=\"button\" class=\"face blij\" id=\"b-blij\" onclick=\"kies('Blij')\">\n        <svg width=\"56\" height=\"56\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"30\" fill=\"#22A06B\"/><circle cx=\"23\" cy=\"26\" r=\"4\" fill=\"#fff\"/><circle cx=\"41\" cy=\"26\" r=\"4\" fill=\"#fff\"/><path d=\"M19 38c4 8 22 8 26 0\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>\n        Alles in orde\n      </button>\n      <button type=\"button\" class=\"face prob\" id=\"b-prob\" onclick=\"kies('Probleem')\">\n        <svg width=\"56\" height=\"56\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"30\" fill=\"#E8590C\"/><circle cx=\"23\" cy=\"26\" r=\"4\" fill=\"#fff\"/><circle cx=\"41\" cy=\"26\" r=\"4\" fill=\"#fff\"/><path d=\"M20 46c4-8 20-8 24 0\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>\n        Er is een probleem\n      </button>\n    </div>\n\n    <section id=\"s-blij\" hidden>\n      <p class=\"ok\">Fijn om te horen, bedankt!</p>\n      <label>Iets positiefs kwijt? (niet verplicht)\n        <textarea id=\"opm-blij\" rows=\"2\" maxlength=\"500\" placeholder=\"Bv. altijd netjes, goed bezig!\"></textarea>\n      </label>\n    </section>\n\n    <section id=\"s-prob\" hidden>\n      <p class=\"vraag\">Wat is er aan de hand?</p>\n      <div class=\"chips\">\n        <? for (var i = 0; i < problemen.length; i++) { ?>\n          <button type=\"button\" class=\"chip<?= i === problemen.length - 1 && problemen.length % 2 === 1 ? ' breed' : '' ?>\"\n                  data-p=\"<?= problemen[i] ?>\" onclick=\"kiesProbleem(this)\"><?= problemen[i] ?></button>\n        <? } ?>\n      </div>\n      <label>Opmerking (niet verplicht)\n        <textarea id=\"opm-prob\" rows=\"2\" maxlength=\"500\" placeholder=\"Bv. ook de vuilbak zit vol\"></textarea>\n      </label>\n    </section>\n\n    <section id=\"s-pers\" hidden>\n      <div class=\"twee\">\n        <label>Je naam *<input id=\"naam\" maxlength=\"80\" placeholder=\"Verplicht\" autocomplete=\"name\" oninput=\"bijwerken()\"></label>\n        <label>Intern nr<input id=\"nr\" maxlength=\"30\" placeholder=\"Niet verplicht\" inputmode=\"numeric\"></label>\n      </div>\n      <label>GSM of intern telefoonnr, zodat we je kunnen bellen\n        <input id=\"tel\" type=\"tel\" maxlength=\"30\" placeholder=\"Niet verplicht\" autocomplete=\"tel\">\n      </label>\n    </section>\n\n    <p class=\"fout\" id=\"fout\"></p>\n    <button type=\"button\" class=\"send\" id=\"send\" disabled onclick=\"verstuur()\">Versturen</button>\n    <p class=\"klein\">Velden met * zijn verplicht · geen app of login nodig</p>\n  </main>\n\n  <main id=\"klaar\" class=\"klaar\" hidden>\n    <svg width=\"88\" height=\"88\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"30\" fill=\"#22A06B\"/><path d=\"M19 33l9 9 17-19\" fill=\"none\" stroke=\"#fff\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>\n    <h1>Bedankt!</h1>\n    <p class=\"sub\" id=\"klaar-tekst\">Je melding is goed ontvangen.</p>\n  </main>\n\n  <script>\n    var soort = null, probleem = null;\n    function $(id) { return document.getElementById(id); }\n\n    function kies(s) {\n      soort = s;\n      $('b-blij').classList.toggle('on', s === 'Blij');\n      $('b-prob').classList.toggle('on', s === 'Probleem');\n      $('s-blij').hidden = s !== 'Blij';\n      $('s-prob').hidden = s !== 'Probleem';\n      $('s-pers').hidden = false;\n      bijwerken();\n    }\n\n    function kiesProbleem(el) {\n      probleem = el.getAttribute('data-p');\n      var chips = document.querySelectorAll('.chip');\n      for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('on', chips[i] === el);\n      bijwerken();\n    }\n\n    function bijwerken() {\n      var naamOk = $('naam') && $('naam').value.trim().length > 0;\n      $('send').disabled = !naamOk || !(soort === 'Blij' || (soort === 'Probleem' && probleem));\n      $('fout').textContent = '';\n    }\n\n    function verstuur() {\n      var knop = $('send');\n      knop.disabled = true;\n      knop.textContent = 'Bezig met versturen…';\n      google.script.run\n        .withSuccessHandler(function (res) {\n          if (res && res.dubbel) {\n            $('klaar-tekst').textContent = 'Dit probleem is al gemeld en we zijn ermee bezig. Bedankt!';\n          }\n          $('formulier').hidden = true;\n          $('klaar').hidden = false;\n          window.scrollTo(0, 0);\n        })\n        .withFailureHandler(function (e) {\n          $('fout').textContent = String((e && e.message) || 'Versturen mislukt, probeer opnieuw.').replace(/^Error:\\s*/, '');\n          knop.disabled = false;\n          knop.textContent = 'Versturen';\n        })\n        .verstuurMelding({\n          locId: document.body.getAttribute('data-loc'),\n          soort: soort,\n          probleem: soort === 'Probleem' ? probleem : '',\n          opmerking: soort === 'Blij' ? $('opm-blij').value : $('opm-prob').value,\n          naam: $('naam').value,\n          nr: $('nr').value,\n          tel: $('tel').value\n        });\n    }\n  </script>\n<? } ?>\n</body>\n</html>\n";

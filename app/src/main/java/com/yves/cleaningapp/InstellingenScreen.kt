@@ -1,9 +1,20 @@
 package com.yves.cleaningapp
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,13 +26,22 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun InstellingenScreen(vm: AppViewModel) {
+    var toonLogboek by remember { mutableStateOf(false) }
+    if (toonLogboek) {
+        LogboekScherm(vm) { toonLogboek = false }
+        return
+    }
+
     val context = LocalContext.current
     LaunchedEffect(Unit) { vm.laadGebruikers() }
 
+    val volledigeNaam = vm.prefs.naam
+    var voornaam by remember { mutableStateOf(vm.voornaam) }
+    var achternaam by remember {
+        mutableStateOf(volledigeNaam.removePrefix(vm.voornaam).trim())
+    }
     var meldingenAan by remember { mutableStateOf(vm.prefs.meldingenAan) }
-    var link by remember { mutableStateOf(vm.prefs.url) }
     var uitloggen by remember { mutableStateOf(false) }
-    var teVerwijderen by remember { mutableStateOf<Gebruiker?>(null) }
 
     val wachtend = vm.gebruikers.filter { it.status == "Wacht" }
     val actief = vm.gebruikers.filter { it.status == "Actief" }
@@ -32,21 +52,35 @@ fun InstellingenScreen(vm: AppViewModel) {
     ) {
         Kop("Instellingen", vm.bezig, vm::laadGebruikers)
 
-        SectieTitel("Ingelogd als")
+        SectieTitel("Mijn gegevens")
         Kaart {
-            Text(vm.prefs.naam.ifBlank { "Onbekend" }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-            if (vm.prefs.email.isNotBlank()) Text(vm.prefs.email, color = Grijs, fontSize = 13.sp)
-            TextButton(onClick = { uitloggen = true }, contentPadding = PaddingValues(0.dp)) { Text("Uitloggen", color = Rood) }
+            OutlinedTextField(
+                voornaam, { voornaam = it }, label = { Text("Voornaam") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+            )
+            OutlinedTextField(
+                achternaam, { achternaam = it }, label = { Text("Naam") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+            )
+            Text(Auth.email, color = Grijs, fontSize = 13.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { vm.profielOpslaan(voornaam, achternaam) },
+                    enabled = voornaam.isNotBlank() && !vm.bezig, shape = RoundedCornerShape(10.dp),
+                ) { Text("Opslaan") }
+                OutlinedButton(
+                    onClick = { uitloggen = true }, shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Rood),
+                ) { Text("Uitloggen") }
+            }
         }
 
         SectieTitel("Toegangsaanvragen")
-        if (wachtend.isEmpty()) {
-            Text("Geen nieuwe aanvragen.", color = Grijs, fontSize = 14.sp)
-        }
+        if (wachtend.isEmpty()) Text("Geen nieuwe aanvragen.", color = Grijs, fontSize = 14.sp)
         wachtend.forEach { g ->
             Kaart {
                 Text(g.naam, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                Text(listOf(g.email, "aangevraagd ${tijdTekst(g.aangevraagd)}").filter { it.isNotBlank() }.joinToString(" · "), color = Grijs, fontSize = 13.sp)
+                Text("${g.email} · aangevraagd ${tijdTekst(g.aangevraagd)}", color = Grijs, fontSize = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { vm.gebruikerZetten(g, "Actief") }, shape = RoundedCornerShape(10.dp)) { Text("Toestaan") }
                     OutlinedButton(
@@ -64,30 +98,42 @@ fun InstellingenScreen(vm: AppViewModel) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(g.naam + if (g.rol == "Beheerder") " (beheerder)" else "", fontSize = 15.sp)
-                        if (g.laatstGezien > 0) Text("Laatst actief ${tijdTekst(g.laatstGezien)}", color = Grijs, fontSize = 12.sp)
+                        Text(
+                            g.email + if (g.laatstGezien > 0) " · actief ${tijdTekst(g.laatstGezien)}" else "",
+                            color = Grijs, fontSize = 12.sp,
+                        )
                     }
-                    TextButton(onClick = { teVerwijderen = g }) { Text("Verwijderen", color = Rood) }
+                    if (g.rol != "Beheerder") Vuilbak("${g.naam} (toegang tot de app)") { vm.gebruikerZetten(g, "Verwijderd") }
                 }
+            }
+        }
+
+        SectieTitel("Logboek")
+        Kaart(Modifier.clickable { toonLogboek = true }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.History, contentDescription = null, tint = Teal)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Wie logt in en uit", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Overzicht van alle logins, uitlogs en toegangen", color = Grijs, fontSize = 12.sp)
+                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Grijs)
             }
         }
 
         SectieTitel("Meldingen")
         Kaart {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Melding bij een nieuw probleem", Modifier.weight(1f))
+                Text("Pushmelding bij een nieuw probleem", Modifier.weight(1f))
                 Switch(checked = meldingenAan, onCheckedChange = { meldingenAan = it; vm.prefs.meldingenAan = it })
             }
-            Text("De app kijkt ongeveer elke 15 minuten of er iets nieuw is.", color = Grijs, fontSize = 12.sp)
+            Text("Je krijgt meteen een melding op je gsm zodra iemand een probleem meldt of toegang vraagt.", color = Grijs, fontSize = 12.sp)
         }
 
         SectieTitel("Google Sheet")
         Kaart {
-            OutlinedTextField(
-                link, { link = it }, label = { Text("Web-app-link") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { vm.zetUrl(link); vm.testVerbinding() }, shape = RoundedCornerShape(10.dp)) { Text("Testen") }
+                OutlinedButton(onClick = { vm.testVerbinding() }, shape = RoundedCornerShape(10.dp)) { Text("Verbinding testen") }
                 if (vm.sheetUrl.isNotBlank()) {
                     OutlinedButton(onClick = { openLink(context, vm.sheetUrl) }, shape = RoundedCornerShape(10.dp)) { Text("Open Sheet") }
                 }
@@ -106,21 +152,61 @@ fun InstellingenScreen(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { uitloggen = false },
             title = { Text("Uitloggen?") },
-            text = { Text("Daarna moet je opnieuw toegang vragen (of inloggen met de beheerderscode).") },
+            text = { Text("Je kan daarna opnieuw inloggen met Google.") },
             confirmButton = { TextButton(onClick = { uitloggen = false; vm.uitloggen() }) { Text("Uitloggen", color = Rood) } },
             dismissButton = { TextButton(onClick = { uitloggen = false }) { Text("Annuleren") } },
         )
     }
+}
 
-    teVerwijderen?.let { g ->
+@Composable
+private fun LogboekScherm(vm: AppViewModel, terug: () -> Unit) {
+    BackHandler(onBack = terug)
+    LaunchedEffect(Unit) { vm.laadLogboek() }
+    var wissen by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = terug) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Terug") }
+                Text("Logboek", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (vm.bezig) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                else TextButton(onClick = { wissen = true }, enabled = vm.logboek.isNotEmpty()) { Text("Wissen", color = Rood) }
+            }
+        }
+        if (vm.logboek.isEmpty() && !vm.bezig) {
+            item { Text("Nog niets in het logboek.", color = Grijs, modifier = Modifier.padding(16.dp)) }
+        }
+        items(vm.logboek) { l ->
+            Kaart {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val icoon = when {
+                        l.actie.startsWith("Uitgelogd") -> Icons.AutoMirrored.Filled.Logout
+                        l.actie.startsWith("Toegang gevraagd") -> Icons.Filled.PersonAdd
+                        else -> Icons.AutoMirrored.Filled.Login
+                    }
+                    Icon(icoon, contentDescription = null, tint = if (l.actie.startsWith("Uitgelogd")) Grijs else Teal)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("${l.naam.ifBlank { l.email }} · ${l.actie}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("${l.email} · ${tijdTekst(l.tijd)}", fontSize = 12.sp, color = Grijs)
+                    }
+                }
+            }
+        }
+    }
+
+    if (wissen) {
         AlertDialog(
-            onDismissRequest = { teVerwijderen = null },
-            title = { Text("${g.naam} verwijderen?") },
-            text = { Text("Deze persoon kan de app daarna niet meer gebruiken.") },
-            confirmButton = {
-                TextButton(onClick = { vm.gebruikerZetten(g, "Verwijderd"); teVerwijderen = null }) { Text("Verwijderen", color = Rood) }
-            },
-            dismissButton = { TextButton(onClick = { teVerwijderen = null }) { Text("Annuleren") } },
+            onDismissRequest = { wissen = false },
+            title = { Text("Logboek wissen?") },
+            text = { Text("Alle regels in het logboek worden definitief verwijderd.") },
+            confirmButton = { TextButton(onClick = { wissen = false; vm.logboekWissen() }) { Text("Wissen", color = Rood) } },
+            dismissButton = { TextButton(onClick = { wissen = false }) { Text("Annuleren") } },
         )
     }
 }

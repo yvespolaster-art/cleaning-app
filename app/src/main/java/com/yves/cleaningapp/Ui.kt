@@ -8,11 +8,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SentimentDissatisfied
 import androidx.compose.material.icons.filled.SentimentSatisfied
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Settings
@@ -60,9 +61,9 @@ fun CleaningTheme(content: @Composable () -> Unit) {
 private data class Tab(val label: String, val icoon: ImageVector)
 
 private val tabs = listOf(
-    Tab("Meldingen", Icons.Filled.Notifications),
+    Tab("Meldingen", Icons.AutoMirrored.Filled.List),
     Tab("Archief", Icons.Outlined.Inventory2),
-    Tab("QR-codes", Icons.Outlined.QrCode2),
+    Tab("Locaties & QR", Icons.Outlined.QrCode2),
     Tab("Instellingen", Icons.Outlined.Settings),
 )
 
@@ -90,7 +91,14 @@ fun App(vm: AppViewModel = viewModel()) {
                             selected = tab == i,
                             onClick = { tab = i },
                             icon = { Icon(t.icoon, contentDescription = null) },
-                            label = { Text(t.label, fontSize = 11.sp) },
+                            label = { Text(t.label, fontSize = 11.sp, maxLines = 1) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Teal,
+                                selectedTextColor = Teal,
+                                indicatorColor = Color.Transparent,
+                                unselectedIconColor = Grijs,
+                                unselectedTextColor = Grijs,
+                            ),
                         )
                     }
                 }
@@ -198,6 +206,35 @@ fun geledenTekst(ms: Long): String {
         min < 60 -> "$min min geleden"
         min < 24 * 60 -> "${min / 60} u geleden"
         else -> "${min / (24 * 60)} d geleden"
+    }
+}
+
+fun groet(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+    in 5..11 -> "Goedemorgen"
+    in 12..17 -> "Goedendag"
+    in 18..22 -> "Goedenavond"
+    else -> "Goedenacht"
+}
+
+/** Vuilbakje met bevestiging. */
+@Composable
+fun Vuilbak(wat: String, onBevestigd: () -> Unit) {
+    var vraag by remember { mutableStateOf(false) }
+    IconButton(onClick = { vraag = true }, modifier = Modifier.size(40.dp)) {
+        Icon(Icons.Outlined.Delete, contentDescription = "Verwijderen", tint = Grijs)
+    }
+    if (vraag) {
+        AlertDialog(
+            onDismissRequest = { vraag = false },
+            title = { Text("Verwijderen?") },
+            text = { Text("$wat wordt definitief verwijderd.") },
+            confirmButton = {
+                TextButton(onClick = { vraag = false; onBevestigd() }) {
+                    Text("Verwijderen", color = Rood, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = { TextButton(onClick = { vraag = false }) { Text("Annuleren") } },
+        )
     }
 }
 

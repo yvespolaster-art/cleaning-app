@@ -46,16 +46,29 @@ data class Gebruiker(
     val laatstGezien: Long,
 )
 
-data class LoginStatus(val status: String, val rol: String, val naam: String)
+data class LoginStatus(
+    val status: String,
+    val rol: String,
+    val naam: String,
+    val voornaam: String = "",
+    val email: String = "",
+)
+
+data class LogItem(val tijd: Long, val email: String, val naam: String, val actie: String)
 
 class ApiFout(bericht: String, val code: String = "") : Exception(bericht)
 
 /** Praat met het Google Apps Script achter de Google Sheet. */
-class Api(private val basisUrl: String, private val token: String) {
+class Api(private val basisUrl: String, private val tokenBron: suspend () -> String) {
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
-    private suspend fun vraag(params: Map<String, String>): JSONObject = withContext(Dispatchers.IO) {
+    private suspend fun vraag(params: Map<String, String>): JSONObject {
+        val token = tokenBron()
+        return vraagMetToken(params, token)
+    }
+
+    private suspend fun vraagMetToken(params: Map<String, String>, token: String): JSONObject = withContext(Dispatchers.IO) {
         if (basisUrl.isBlank()) throw ApiFout("De link naar de Google Sheet (web-app) ontbreekt.")
         val alle = params + ("token" to token)
         val query = alle.entries.joinToString("&") { "${enc(it.key)}=${enc(it.value)}" }
@@ -117,15 +130,35 @@ class Api(private val basisUrl: String, private val token: String) {
     )
 
     private fun loginStatus(o: JSONObject) =
-        LoginStatus(o.tekst("status"), o.tekst("rol"), o.tekst("naam"))
+        LoginStatus(o.tekst("status"), o.tekst("rol"), o.tekst("naam"), o.tekst("voornaam"), o.tekst("email"))
 
-    suspend fun aanvragen(naam: String, email: String, code: String): LoginStatus {
-        val p = mutableMapOf("action" to "aanvragen", "naam" to naam, "email" to email)
-        if (code.isNotBlank()) p["code"] = code
-        return loginStatus(vraag(p).getJSONObject("data"))
-    }
+    suspend fun aanmelden(): LoginStatus = loginStatus(vraag(mapOf("action" to "aanmelden")).getJSONObject("data"))
 
     suspend fun status(): LoginStatus = loginStatus(vraag(mapOf("action" to "status")).getJSONObject("data"))
+
+    suspend fun afmelden() {
+        vraag(mapOf("action" to "afmelden"))
+    }
+
+    suspend fun profiel(voornaam: String, naam: String): LoginStatus = loginStatus(
+        vraag(mapOf("action" to "profiel", "voornaam" to voornaam, "naam" to naam)).getJSONObject("data"),
+    )
+
+    suspend fun meldingVerwijderen(id: Long) {
+        vraag(mapOf("action" to "meldingVerwijderen", "id" to id.toString()))
+    }
+
+    suspend fun logboek(): List<LogItem> {
+        val arr = vraag(mapOf("action" to "logboek")).getJSONArray("data")
+        return (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            LogItem(o.optLong("tijd"), o.tekst("email"), o.tekst("naam"), o.tekst("actie"))
+        }
+    }
+
+    suspend fun logboekWissen() {
+        vraag(mapOf("action" to "logboekWissen"))
+    }
 
     suspend fun ping(): String = vraag(mapOf("action" to "ping")).getJSONObject("data").tekst("sheetUrl")
 

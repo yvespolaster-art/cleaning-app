@@ -19,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
@@ -32,7 +33,7 @@ fun LocatiesScreen(vm: AppViewModel) {
 
     var nieuw by remember { mutableStateOf(false) }
     var bewerk by remember { mutableStateOf<Locatie?>(null) }
-    var gekozen by remember { mutableStateOf<Locatie?>(null) }
+    var gekozenId by remember { mutableStateOf<String?>(null) }
     var verwijder by remember { mutableStateOf<Locatie?>(null) }
 
     if (nieuw || bewerk != null) {
@@ -48,85 +49,108 @@ fun LocatiesScreen(vm: AppViewModel) {
         return
     }
 
-    val groepen = vm.locaties
-        .sortedWith(compareBy({ it.gebouw }, { it.verdieping }, { it.naam }))
-        .groupBy { l -> listOf(l.gebouw, l.verdieping).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Overige" } }
+    val gesorteerd = vm.locaties.sortedWith(compareBy({ it.gebouw }, { it.verdieping }, { it.naam }))
+    val gekozen = gesorteerd.find { it.id == gekozenId } ?: gesorteerd.firstOrNull()
+    val groepen = gesorteerd.groupBy { l ->
+        listOf(l.gebouw, l.verdieping).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Overige" }
+    }
 
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Kop("QR-codes", vm.bezig, vm::laadLocaties) }
-        item {
-            Button(onClick = { nieuw = true }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
-                Icon(Icons.Filled.Add, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("QR-code toevoegen")
+        item { Kop("Locaties & QR", vm.bezig, vm::laadLocaties) }
+
+        if (gekozen != null) {
+            item(key = "gekozen_${gekozen.id}") {
+                val link = vm.scanLink(gekozen.id)
+                val beeld = remember(link) { QrPdf.qr(link, 480).asImageBitmap() }
+                Kaart {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            beeld, contentDescription = "QR-code voor ${gekozen.naam}",
+                            modifier = Modifier.size(110.dp), filterQuality = FilterQuality.None,
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(gekozen.naam, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                            Button(
+                                onClick = { vm.qrPdf(listOf(gekozen), groot = true) },
+                                shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                            ) {
+                                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Download PDF")
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(
+                                    onClick = { bewerk = gekozen }, shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp),
+                                ) { Text("Wijzigen", fontSize = 13.sp) }
+                                OutlinedButton(
+                                    onClick = { verwijder = gekozen }, shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Rood),
+                                ) { Text("Verwijderen", fontSize = 13.sp) }
+                            }
+                        }
+                    }
+                }
             }
         }
-        item {
-            OutlinedButton(
-                onClick = { vm.qrPdf(vm.locaties, groot = false) },
-                enabled = vm.locaties.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp),
-            ) {
-                Icon(Icons.Filled.Download, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Alle QR-codes downloaden (PDF)")
-            }
-        }
+
         if (vm.locaties.isEmpty() && !vm.bezig) {
             item {
                 Text(
-                    "Nog geen QR-codes. Tik op 'QR-code toevoegen' om te beginnen.",
+                    "Nog geen QR-codes. Tik op '+ QR-code toevoegen' om te beginnen.",
                     color = Grijs, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(24.dp),
                 )
             }
         }
+
         groepen.forEach { (groep, lijst) ->
             item(key = "g_$groep") { SectieTitel(groep) }
-            items(lijst, key = { it.id }) { l ->
-                Kaart(Modifier.clickable { gekozen = l }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.QrCode2, contentDescription = null, tint = Teal)
-                        Spacer(Modifier.width(12.dp))
-                        Text(l.naam, modifier = Modifier.weight(1f), fontSize = 15.sp)
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Grijs)
+            item(key = "lijst_$groep") {
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = Color.White, shadowElevation = 1.dp) {
+                    Column {
+                        lijst.forEachIndexed { i, l ->
+                            val isGekozen = l.id == gekozen?.id
+                            Row(
+                                Modifier.fillMaxWidth().clickable { gekozenId = l.id }
+                                    .padding(horizontal = 16.dp, vertical = 15.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(l.naam, modifier = Modifier.weight(1f), fontSize = 15.sp)
+                                if (isGekozen) Text("Getoond", color = Teal, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                else Text("QR ›", color = Grijs, fontSize = 13.sp)
+                            }
+                            if (i < lijst.lastIndex) HorizontalDivider(color = Color(0xFFEEF0F2))
+                        }
                     }
                 }
             }
         }
-    }
 
-    gekozen?.let { l ->
-        val link = vm.scanLink(l.id)
-        val beeld = remember(link) { QrPdf.qr(link, 480).asImageBitmap() }
-        AlertDialog(
-            onDismissRequest = { gekozen = null },
-            title = { Text(l.naam, fontSize = 18.sp) },
-            text = {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(beeld, contentDescription = "QR-code", modifier = Modifier.size(220.dp), filterQuality = FilterQuality.None)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { bewerk = l; gekozen = null }) { Text("Wijzigen") }
-                        OutlinedButton(
-                            onClick = { verwijder = l; gekozen = null },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Rood),
-                        ) { Text("Verwijderen") }
-                    }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                Button(
+                    onClick = { nieuw = true }, modifier = Modifier.weight(1f).height(50.dp),
+                    shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 6.dp),
+                ) { Text("+ QR-code toevoegen", fontSize = 13.sp) }
+                OutlinedButton(
+                    onClick = { vm.qrPdf(vm.locaties, groot = false) },
+                    enabled = vm.locaties.isNotEmpty(),
+                    modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Alle QR's (PDF)", fontSize = 13.sp)
                 }
-            },
-            confirmButton = {
-                Button(onClick = { vm.qrPdf(listOf(l), groot = true) }) {
-                    Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Download PDF")
-                }
-            },
-            dismissButton = { TextButton(onClick = { gekozen = null }) { Text("Sluiten") } },
-        )
+            }
+        }
     }
 
     verwijder?.let { l ->
@@ -135,7 +159,7 @@ fun LocatiesScreen(vm: AppViewModel) {
             title = { Text("QR-code verwijderen?") },
             text = { Text("\"${l.naam}\" wordt verwijderd. De sticker die er hangt werkt daarna niet meer. Oude meldingen blijven in het archief.") },
             confirmButton = {
-                TextButton(onClick = { vm.locatieVerwijderen(l); verwijder = null }) {
+                TextButton(onClick = { vm.locatieVerwijderen(l); verwijder = null; gekozenId = null }) {
                     Text("Verwijderen", color = Rood, fontWeight = FontWeight.SemiBold)
                 }
             },

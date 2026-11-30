@@ -12,7 +12,20 @@
           "package_name": "be.cleaning.meldingen"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "239333679999-dl7dgra63l5l0b854jg69ss3ls3h69ot.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "be.cleaning.meldingen",
+            "certificate_hash": "2cbeaadef235e112718cabaf12c9ef49e6bb7b34"
+          }
+        },
+        {
+          "client_id": "239333679999-sgekch0uqisj607mrmgigohdqbnfqhn1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAPqb-_8X9sLr_kefD8o7OdOEfSlieiyRA"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "239333679999-sgekch0uqisj607mrmgigohdqbnfqhn1.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

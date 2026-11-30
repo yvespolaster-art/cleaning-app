@@ -91,18 +91,18 @@ fun ArchiefScreen(vm: AppViewModel) {
                 vorigeDag = dag
                 item(key = "d_${m.id}") { SectieTitel(dag) }
             }
-            item(key = m.id) { ArchiefRij(m) }
+            item(key = m.id) { ArchiefRij(m) { vm.meldingVerwijderen(m) } }
         }
     }
 }
 
 @Composable
-private fun ArchiefRij(m: Melding) {
+private fun ArchiefRij(m: Melding, onVerwijder: () -> Unit) {
     Kaart {
         Row(verticalAlignment = Alignment.Top) {
             Gezicht(m.isPositief, 24.dp)
             Spacer(Modifier.width(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(if (m.isPositief) "Alles in orde" else m.probleem, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 Text(m.locatie, fontSize = 13.sp)
                 val wie = listOf(m.naam, if (m.internNr.isNotBlank()) "nr ${m.internNr}" else "", m.telefoon)
@@ -117,6 +117,7 @@ private fun ArchiefRij(m: Melding) {
                     Text("Nog open", fontSize = 12.sp, color = Oranje)
                 }
             }
+            Vuilbak("Deze melding", onVerwijder)
         }
     }
 }

@@ -19,7 +19,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
-/** Kijkt op de achtergrond (± elke 15 minuten) of er nieuwe problemen gemeld zijn. */
+/** Reserve: kijkt op de achtergrond (± elke 15 minuten) of er een melding gemist werd. Normaal komen ze meteen via Firebase. */
 class MeldingWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {

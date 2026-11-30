@@ -1,7 +1,6 @@
 package com.yves.cleaningapp
 
 import android.content.Context
-import java.util.UUID
 
 /** Kleine instellingen die op de gsm bewaard worden. */
 class Prefs(context: Context) {
@@ -15,17 +14,6 @@ class Prefs(context: Context) {
         get() = tekst("url").ifBlank { BuildConfig.WEB_APP_URL }
         set(v) = zet("url", v.trim())
 
-    /** Geheime sleutel van deze gsm; wordt aangemaakt bij het eerste gebruik. */
-    val token: String
-        get() {
-            val t = tekst("token")
-            if (t.isNotBlank()) return t
-            val nieuw = UUID.randomUUID().toString().replace("-", "")
-            zet("token", nieuw)
-            return nieuw
-        }
-
-    fun nieuwToken() = sp.edit().remove("token").apply()
 
     var toegang: String
         get() = tekst("toegang", "Onbekend")
@@ -34,6 +22,10 @@ class Prefs(context: Context) {
     var naam: String
         get() = tekst("naam")
         set(v) = zet("naam", v.trim())
+
+    var voornaam: String
+        get() = tekst("voornaam")
+        set(v) = zet("voornaam", v.trim())
 
     var email: String
         get() = tekst("email")
@@ -51,5 +43,5 @@ class Prefs(context: Context) {
         get() = sp.getLong("laatst", 0L)
         set(v) = sp.edit().putLong("laatst", v).apply()
 
-    fun api() = Api(url, token)
+    fun api() = Api(url) { Auth.idToken() }
 }

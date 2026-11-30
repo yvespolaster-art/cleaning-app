@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,7 +33,21 @@ fun MeldingenScreen(vm: AppViewModel) {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Kop("Meldingen", vm.bezig, vm::laadMeldingen) }
+        item {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "${groet()}${if (vm.voornaam.isNotBlank()) ", ${vm.voornaam}" else ""} 👋",
+                        fontSize = 15.sp, color = Teal, fontWeight = FontWeight.SemiBold,
+                    )
+                    Text("Meldingen", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                }
+                if (vm.bezig) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                else IconButton(onClick = { vm.laadMeldingen() }) {
+                    Icon(androidx.compose.material.icons.Icons.Filled.Refresh, contentDescription = "Vernieuwen")
+                }
+            }
+        }
 
         item {
             Kaart {
@@ -58,10 +73,13 @@ fun MeldingenScreen(vm: AppViewModel) {
         }
 
         item {
-            Text(
-                "${vm.openMeldingen.size} open meldingen",
-                fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp),
-            )
+            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF17202A), modifier = Modifier.padding(top = 6.dp)) {
+                Text(
+                    "${vm.openMeldingen.size} open meldingen",
+                    color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                )
+            }
         }
 
         if (vm.openMeldingen.isEmpty() && !vm.bezig) {
@@ -74,7 +92,7 @@ fun MeldingenScreen(vm: AppViewModel) {
         }
 
         items(vm.openMeldingen, key = { it.id }) { m ->
-            OpenKaart(m, onOpgelost = { vm.oplossen(m) }, onBel = { bel(context, m.telefoon) })
+            OpenKaart(m, onOpgelost = { vm.oplossen(m) }, onBel = { bel(context, m.telefoon) }, onVerwijder = { vm.meldingVerwijderen(m) })
         }
 
         item {
@@ -88,13 +106,12 @@ fun MeldingenScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun OpenKaart(m: Melding, onOpgelost: () -> Unit, onBel: () -> Unit) {
+private fun OpenKaart(m: Melding, onOpgelost: () -> Unit, onBel: () -> Unit, onVerwijder: () -> Unit) {
     Kaart {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Gezicht(false, 20.dp)
-            Spacer(Modifier.width(8.dp))
             Text(m.probleem.ifBlank { "Probleem" }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
             Text(geledenTekst(m.tijd), fontSize = 12.sp, color = Grijs)
+            Vuilbak("Deze melding", onVerwijder)
         }
         Text(m.locatie, fontSize = 14.sp)
         if (m.opmerking.isNotBlank()) Text("\"${m.opmerking}\"", fontSize = 13.sp, color = Grijs)

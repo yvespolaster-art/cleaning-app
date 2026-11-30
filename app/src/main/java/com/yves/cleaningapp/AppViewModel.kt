@@ -1,5 +1,6 @@
 package com.yves.cleaningapp
 
+import android.app.Activity
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var gebruikers by mutableStateOf(listOf<Gebruiker>())
         private set
+    var logboek by mutableStateOf(listOf<LogItem>())
+        private set
+    var voornaam by mutableStateOf(prefs.voornaam)
+        private set
     var sheetUrl by mutableStateOf(prefs.sheetUrl)
         private set
 
@@ -54,9 +59,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 taak()
             } catch (e: ApiFout) {
-                if (e.code == "GEEN_TOEGANG") {
-                    zetToegang("Onbekend")
-                    controleerStatus()
+                if (e.code == "GEEN_TOEGANG" || e.code == "NIET_INGELOGD") {
+                    zetToegang(if (Auth.ingelogd && e.code == "GEEN_TOEGANG") "Wacht" else "Onbekend")
                 }
                 fout = e.message
             } catch (e: Exception) {
@@ -82,29 +86,52 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun opstart() {
         viewModelScope.launch { update = Updater.zoek() }
-        if (prefs.url.isNotBlank() && toegang != "Actief") controleerStatus()
+        if (!Auth.ingelogd) {
+            zetToegang("Onbekend")
+            return
+        }
         if (toegang == "Actief") Push.registreer(context)
+        controleerStatus()
+    }
+
+    private fun bewaarProfiel(s: LoginStatus) {
+        rol = s.rol
+        if (s.naam.isNotBlank()) prefs.naam = s.naam
+        if (s.email.isNotBlank()) prefs.email = s.email
+        val vn = s.voornaam.ifBlank { s.naam.substringBefore(' ') }
+        prefs.voornaam = vn
+        voornaam = vn
     }
 
     fun controleerStatus() = doe {
+        if (!Auth.ingelogd) {
+            zetToegang("Onbekend")
+            return@doe
+        }
         val s = prefs.api().status()
-        rol = s.rol
-        zetToegang(s.status)
+        bewaarProfiel(s)
+        zetToegang(if (s.status == "Onbekend") "Wacht" else s.status)
     }
 
-    fun aanvragen(naam: String, email: String, code: String, url: String) = doe {
-        if (naam.isBlank()) throw ApiFout("Vul je naam in")
-        if (url.isNotBlank()) prefs.url = url
-        prefs.naam = naam
-        prefs.email = email
-        val s = prefs.api().aanvragen(naam.trim(), email.trim(), code.trim())
-        rol = s.rol
+    fun loginMetGoogle(activity: Activity) = doe {
+        Auth.loginMetGoogle(activity)
+        val s = prefs.api().aanmelden()
+        bewaarProfiel(s)
         zetToegang(s.status)
-        if (s.status == "Actief") bericht = "Welkom, ${s.naam}!"
+        if (s.status == "Actief") bericht = "Welkom, ${voornaam.ifBlank { s.naam }}!"
+    }
+
+    fun profielOpslaan(vn: String, naam: String) = doe {
+        val s = prefs.api().profiel(vn, naam)
+        bewaarProfiel(s)
+        bericht = "Je naam is opgeslagen"
     }
 
     fun uitloggen() {
-        prefs.nieuwToken()
+        viewModelScope.launch {
+            try { prefs.api().afmelden() } catch (_: Exception) { }
+            Auth.uitloggen(context)
+        }
         zetToegang("Onbekend")
         openMeldingen = emptyList(); vandaag = emptyList(); archief = emptyList(); gebruikers = emptyList()
     }
@@ -125,6 +152,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         openMeldingen = openMeldingen - m
         prefs.api().oplossen(m.id)
         vernieuwMeldingen()
+    }
+
+    fun meldingVerwijderen(m: Melding) = doe {
+        prefs.api().meldingVerwijderen(m.id)
+        openMeldingen = openMeldingen - m
+        vandaag = vandaag - m
+        archief = archief - m
+        bericht = "Melding verwijderd"
+    }
+
+    fun laadLogboek() = doe { logboek = prefs.api().logboek() }
+
+    fun logboekWissen() = doe {
+        prefs.api().logboekWissen()
+        logboek = emptyList()
+        bericht = "Logboek gewist"
     }
 
     fun laadArchief(sinds: Long) = doe {
