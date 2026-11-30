@@ -7,7 +7,8 @@ plugins {
 // Op GitHub krijgt elke build automatisch een hoger versienummer.
 val buildNummer = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 val githubRepo = System.getenv("GITHUB_REPOSITORY") ?: ""
-val webAppUrl = System.getenv("WEB_APP_URL") ?: ""
+val webAppUrl = System.getenv("WEB_APP_URL")?.takeIf { it.isNotBlank() }
+    ?: "https://script.google.com/macros/s/AKfycbzF0MFCIRiDOEi1-A5j4P00APBKe4PDUEojaTAy1AOC3NZdGHDCxAUrwdtL0qe_7P3QEg/exec"
 val keystoreBestand = System.getenv("KEYSTORE_FILE")
 
 android {

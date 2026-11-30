@@ -7,30 +7,18 @@ De app is volledig gratis:
 
 ---
 
-## Stap 1 – De Google Sheet klaarzetten (± 10 min, op de pc)
+## Stap 1 – De Google Sheet (✅ al gedaan door Claude)
 
-1. Ga naar **sheets.google.com** en maak een nieuwe, lege spreadsheet. Noem ze bijvoorbeeld *Cleaning Duracell*.
-2. Kies in het menu **Extensies → Apps Script**.
-3. Je ziet een bestand **Code.gs**. Wis alles wat erin staat en plak de volledige inhoud van `google-apps-script/Code.gs`.
-4. Klik links op **+** naast *Bestanden*, kies **HTML** en noem het bestand exact **Scan**. Wis wat erin staat en plak de inhoud van `google-apps-script/Scan.html`.
-5. Klik op **Opslaan** (diskette-icoon).
-6. Kies bovenaan de functie **installeer** en klik op **Uitvoeren**. Google vraagt nu toestemming:
-   - klik op *Machtigingen controleren* en kies je account;
-   - klik op *Geavanceerd → Ga naar … (onveilig)* en daarna op *Toestaan*.
+- De Sheet **Cleaning Duracell** staat in je Google Drive. Ze heeft de tabbladen *Meldingen*, *Locaties*, *Gebruikers* en *Instellingen*.
+- Het script **Cleaning app** is gepubliceerd als web-app. Deze link zit al in de app ingebouwd:
+  `https://script.google.com/macros/s/AKfycbzF0MFCIRiDOEi1-A5j4P00APBKe4PDUEojaTAy1AOC3NZdGHDCxAUrwdtL0qe_7P3QEg/exec`
+- De **beheerderscode** vind je in de Sheet via het menu **Cleaning app → Toon beheerderscode en link**.
 
-   Dit is normaal: het is je eigen script.
-7. Klik rechtsboven op **Implementeren → Nieuwe implementatie**.
-   - Klik op het tandwieltje en kies **Web-app**.
-   - Bij *Uitvoeren als* kies je **Ik**.
-   - Bij *Wie heeft toegang* kies je **Iedereen**. Dit is nodig zodat Duracell-medewerkers zonder login kunnen scannen.
-   - Klik op **Implementeren** en kopieer de **web-app-link**. Die eindigt op `/exec`.
-8. Ga terug naar de Sheet en vernieuw de pagina. Er staat nu een menu **Cleaning app**. Kies **Toon beheerderscode en link** en noteer de **beheerderscode**.
+**Logo's op de scanpagina (bv. Duracell en Sodexo):** zet een link naar elk logo in het tabblad *Instellingen*, in cel B2 en cel B3.
+- Een afbeelding in Google Drive kan ook. Zet het bestand dan op *Iedereen met de link* en plak de deellink.
+- Gebruik enkel logo's die je mag gebruiken. Vraag ze eventueel aan je contactpersoon bij Duracell of Sodexo.
 
-> ⚠️ Gebruik bij voorkeur een gewoon Gmail-account. Met een bedrijfsaccount van Duracell of Sodexo kan de optie "Iedereen" geblokkeerd zijn.
-
-**Het script later aanpassen?** Ga naar *Implementeren → Implementaties beheren*, klik op het potloodje, kies *Versie: Nieuwe versie* en klik op *Implementeren*. De link blijft dezelfde, dus de QR-codes blijven werken.
-
----
+**Het script later aanpassen?** Plak de nieuwe `google-apps-script/Code.gs` in Apps Script en sla op. Ga dan naar *Implementeren → Implementaties beheren*, klik op het potloodje, kies *Versie: Nieuwe versie* en klik op *Implementeren*. De link blijft dezelfde.
 
 ## Stap 2 – GitHub (de app bouwen en updates)
 
@@ -45,12 +33,8 @@ Dan zijn de geheime sleutels al ingesteld. Je moet enkel nog de web-app-link toe
    - `KEYSTORE_BASE64`: de inhoud van het bestand `keystore_base64.txt`
    - `KEYSTORE_PASSWORD`: de inhoud van het bestand `wachtwoord.txt`
 
-### C. De web-app-link instellen (beide gevallen)
-Ga naar **Settings → Secrets and variables → Actions**, open het tabblad **Variables** en klik op **New repository variable**:
-- Naam: `WEB_APP_URL`
-- Waarde: de link uit stap 1 (eindigt op `/exec`)
-
-Zo hoeft niemand de link in de app te typen.
+### C. De web-app-link
+De link zit al in de app ingebouwd. Je hoeft hier niets te doen.
 
 ### D. De APK bouwen
 Ga naar het tabblad **Actions → APK bouwen en publiceren → Run workflow**. Na ongeveer 5 minuten staat de APK onder **Releases** (rechts op de hoofdpagina).
