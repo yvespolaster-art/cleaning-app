@@ -25,8 +25,14 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 
 val versies = listOf(
     Versie(
-        "1.9", "30 november 2026", listOf(
-            "Juiste versienummers in 'Wat is er nieuw'",
+        "1.${BuildConfig.VERSION_CODE}", "30 november 2026", listOf(
+            "Juiste versienummers en volgorde in 'Wat is er nieuw'",
+        ),
+    ),
+    Versie(
+        "1.8", "30 november 2026", listOf(
+            "Widget voor je beginscherm: open meldingen met groen vinkje (opgelost) en ? (details), grootte aanpasbaar",
+            "Nieuw logo en nieuwe naam: Cleaning Melding",
         ),
     ),
     Versie(
@@ -35,12 +41,6 @@ val versies = listOf(
             "Wachtwoord onthouden via de wachtwoordmanager van je gsm",
             "Knop 'Wachtwoord vergeten?'",
             "E-mailadres bevestigen via een link, voor extra veiligheid",
-        ),
-    ),
-    Versie(
-        "1.8", "30 november 2026", listOf(
-            "Widget voor je beginscherm: open meldingen met groen vinkje (opgelost) en ? (details), grootte aanpasbaar",
-            "Nieuw logo en nieuwe naam: Cleaning Melding",
         ),
     ),
     Versie(
