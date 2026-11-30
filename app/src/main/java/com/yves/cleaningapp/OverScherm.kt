@@ -1,0 +1,124 @@
+package com.yves.cleaningapp
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** Wijzigingen per versie. Nieuwste bovenaan. Bij elke nieuwe versie hier een regel toevoegen. */
+data class Versie(val nummer: String, val datum: String, val wijzigingen: List<String>)
+
+val versies = listOf(
+    Versie(
+        "1.5", "30 november 2026", listOf(
+            "Nieuw scherm \"Over de app\" met versie, makers en wijzigingen per versie",
+        ),
+    ),
+    Versie(
+        "1.4", "30 november 2026", listOf(
+            "Inloggen met je Google-account (Firebase), geen code meer nodig",
+            "Beheerders worden automatisch herkend",
+            "Begroeting op het beginscherm met je voornaam",
+            "Voornaam en naam aanpassen in Instellingen",
+            "Logboek: zien wie inlogt, uitlogt en toegang vraagt",
+            "Vuilbakjes om meldingen en gebruikers te verwijderen",
+            "Terugknoppen in de schermen",
+            "Naam is verplicht bij een melding via QR-code",
+            "Nieuw ontwerp van Meldingen en Locaties & QR",
+        ),
+    ),
+    Versie(
+        "1.3", "30 november 2026", listOf(
+            "Directe pushmeldingen via Firebase bij een nieuw probleem",
+            "Pushmelding bij een nieuwe toegangsaanvraag",
+            "Vaste ondertekening zodat updates vanuit de app werken",
+        ),
+    ),
+    Versie(
+        "1.2", "30 november 2026", listOf(
+            "Eerste versie",
+            "Meldingen via QR-codes aan WC's en wasbakken, met blij en minder blij gezichtje",
+            "Archief met zoeken, filters en export naar PDF",
+            "QR-codes toevoegen, wijzigen, verwijderen en als PDF downloaden",
+            "Geen dubbele meldingen voor hetzelfde probleem",
+            "Alles gratis opgeslagen in een Google Sheet",
+            "Updates rechtstreeks vanuit de app via GitHub",
+        ),
+    ),
+)
+
+@Composable
+fun OverScherm(vm: AppViewModel, terug: () -> Unit) {
+    BackHandler(onBack = terug)
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = terug) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Terug") }
+                Text("Over de app", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        item {
+            Kaart {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.size(84.dp).clip(RoundedCornerShape(20.dp)).background(Teal),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(painterResource(R.drawable.ic_logo_voorgrond), contentDescription = null, modifier = Modifier.size(84.dp))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text("Cleaning app", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("Versie 1.${Updater.huidigeVersie}", color = Grijs, fontSize = 14.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Ontwikkeld door Yves Polaster", fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                    Text("In samenwerking met Sodexo en Duracell", color = Grijs, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(onClick = { vm.zoekUpdate(handmatig = true) }, shape = RoundedCornerShape(10.dp)) {
+                        Text("Zoek naar updates")
+                    }
+                }
+            }
+        }
+        item { SectieTitel("Wat is er nieuw") }
+        items(versies) { v ->
+            Kaart {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Versie ${v.nummer}", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Text(v.datum, color = Grijs, fontSize = 12.sp)
+                }
+                v.wijzigingen.forEach { w ->
+                    Row {
+                        Text("•  ", color = Teal, fontWeight = FontWeight.Bold)
+                        Text(w, fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+        item {
+            Text(
+                "© 2026 Yves Polaster · Gratis app op basis van Google Sheets en Firebase",
+                fontSize = 12.sp, color = Grijs, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            )
+        }
+    }
+}

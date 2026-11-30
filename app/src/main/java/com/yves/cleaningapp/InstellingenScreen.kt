@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,8 +28,13 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun InstellingenScreen(vm: AppViewModel) {
     var toonLogboek by remember { mutableStateOf(false) }
+    var toonOver by remember { mutableStateOf(false) }
     if (toonLogboek) {
         LogboekScherm(vm) { toonLogboek = false }
+        return
+    }
+    if (toonOver) {
+        OverScherm(vm) { toonOver = false }
         return
     }
 
@@ -141,9 +147,16 @@ fun InstellingenScreen(vm: AppViewModel) {
         }
 
         SectieTitel("App")
-        Kaart {
-            Text("Cleaning app · versie 1.${Updater.huidigeVersie}", fontSize = 15.sp)
-            OutlinedButton(onClick = { vm.zoekUpdate(handmatig = true) }, shape = RoundedCornerShape(10.dp)) { Text("Zoek naar updates") }
+        Kaart(Modifier.clickable { toonOver = true }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Info, contentDescription = null, tint = Teal)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Over de app", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Versie 1.${Updater.huidigeVersie} · makers · wat is er nieuw", color = Grijs, fontSize = 12.sp)
+                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Grijs)
+            }
         }
         Spacer(Modifier.height(16.dp))
     }
