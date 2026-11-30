@@ -114,7 +114,7 @@ function api_(p) {
   }
 }
 
-/* ---------- Gebruikers en login (Firebase / Google) ---------- */
+/* ---------- Gebruikers en login (Firebase: Google of e-mail + wachtwoord) ---------- */
 
 /** Controleert het Firebase-inlogbewijs van de app en geeft e-mail en naam terug. */
 function wieIsHet_(idToken) {
@@ -131,7 +131,10 @@ function wieIsHet_(idToken) {
   });
   if (a.getResponseCode() !== 200) throw fout_('Je login is verlopen. Log opnieuw in.', 'NIET_INGELOGD');
   var u = (JSON.parse(a.getContentText()).users || [])[0];
-  if (!u || !u.email) throw fout_('Geen e-mailadres gevonden bij dit Google-account.', 'NIET_INGELOGD');
+  if (!u || !u.email) throw fout_('Geen e-mailadres gevonden bij dit account.', 'NIET_INGELOGD');
+  if (!u.emailVerified) {
+    throw fout_('Bevestig eerst je e-mailadres via de link in je mailbox (kijk ook bij spam).', 'NIET_GEVERIFIEERD');
+  }
   var info = { email: String(u.email).toLowerCase(), naam: String(u.displayName || u.email) };
   cache.put(sleutel, JSON.stringify(info), 1800);
   return info;

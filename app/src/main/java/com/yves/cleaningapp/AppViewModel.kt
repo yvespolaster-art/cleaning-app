@@ -59,6 +59,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 taak()
             } catch (e: ApiFout) {
+                if (e.code == "NIET_GEVERIFIEERD") bevestigMail = true
                 if (e.code == "GEEN_TOEGANG" || e.code == "NIET_INGELOGD") {
                     zetToegang(if (Auth.ingelogd && e.code == "GEEN_TOEGANG") "Wacht" else "Onbekend")
                 }
@@ -90,6 +91,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             zetToegang("Onbekend")
             return
         }
+        if (toegang != "Actief") {
+            viewModelScope.launch {
+                try { if (!Auth.isBevestigd()) bevestigMail = true } catch (_: Exception) { }
+            }
+        }
         if (toegang == "Actief") Push.registreer(context)
         controleerStatus()
     }
@@ -115,10 +121,71 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loginMetGoogle(activity: Activity) = doe {
         Auth.loginMetGoogle(activity)
+        naInloggen()
+    }
+
+    var bevestigMail by mutableStateOf(false)
+        private set
+    var opgeslagenEmail by mutableStateOf("")
+        private set
+    var opgeslagenWachtwoord by mutableStateOf("")
+        private set
+
+    private suspend fun naInloggen() {
+        if (!Auth.isBevestigd()) {
+            bevestigMail = true
+            return
+        }
+        bevestigMail = false
         val s = prefs.api().aanmelden()
         bewaarProfiel(s)
         zetToegang(s.status)
         if (s.status == "Actief") bericht = "Welkom, ${voornaam.ifBlank { s.naam }}!"
+    }
+
+    fun loginMetWachtwoord(activity: Activity, email: String, wachtwoord: String, onthouden: Boolean) = doe {
+        if (email.isBlank() || wachtwoord.isBlank()) throw ApiFout("Vul je e-mail en wachtwoord in")
+        Auth.loginMetWachtwoord(email, wachtwoord)
+        if (onthouden) Auth.onthoud(activity, email, wachtwoord)
+        naInloggen()
+    }
+
+    fun registreer(
+        activity: Activity, voornaam: String, naam: String, email: String,
+        wachtwoord: String, herhaal: String, onthouden: Boolean,
+    ) = doe {
+        if (voornaam.isBlank() || naam.isBlank()) throw ApiFout("Vul je voornaam en naam in")
+        if (!email.contains("@")) throw ApiFout("Vul een geldig e-mailadres in")
+        if (wachtwoord.length < 6) throw ApiFout("Wachtwoord moet minstens 6 tekens hebben")
+        if (wachtwoord != herhaal) throw ApiFout("De twee wachtwoorden zijn niet hetzelfde")
+        Auth.registreer(email, wachtwoord, voornaam, naam)
+        if (onthouden) Auth.onthoud(activity, email, wachtwoord)
+        bevestigMail = true
+        bericht = "Bevestigingsmail verstuurd naar ${email.trim()}"
+    }
+
+    fun ikHebBevestigd() = doe {
+        if (!Auth.isBevestigd()) throw ApiFout("Je e-mailadres is nog niet bevestigd. Klik eerst op de link in de mail.")
+        naInloggen()
+    }
+
+    fun stuurBevestigingOpnieuw() = doe {
+        Auth.stuurBevestigingOpnieuw()
+        bericht = "Nieuwe bevestigingsmail verstuurd"
+    }
+
+    fun wachtwoordVergeten(email: String) = doe {
+        if (!email.contains("@")) throw ApiFout("Vul eerst je e-mailadres in")
+        Auth.wachtwoordVergeten(email)
+        bericht = "Je krijgt een mail om een nieuw wachtwoord te kiezen"
+    }
+
+    fun opgeslagenLogin(activity: Activity) = doe {
+        val l = Auth.opgeslagenLogin(activity) ?: throw ApiFout("Geen opgeslagen wachtwoord gevonden")
+        opgeslagenEmail = l.first
+        opgeslagenWachtwoord = l.second
+        Auth.loginMetWachtwoord(l.first, l.second)
+        naInloggen()
     }
 
     fun profielOpslaan(vn: String, naam: String) = doe {
@@ -128,6 +195,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun uitloggen() {
+        bevestigMail = false
         viewModelScope.launch {
             try { prefs.api().afmelden() } catch (_: Exception) { }
             Auth.uitloggen(context)

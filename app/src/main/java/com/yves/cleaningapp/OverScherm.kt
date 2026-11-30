@@ -25,6 +25,14 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 
 val versies = listOf(
     Versie(
+        "1.7", "30 november 2026", listOf(
+            "Registreren en inloggen met e-mail en wachtwoord (ook met je Sodexo-adres)",
+            "Wachtwoord onthouden via de wachtwoordmanager van je gsm",
+            "Knop 'Wachtwoord vergeten?'",
+            "E-mailadres bevestigen via een link, voor extra veiligheid",
+        ),
+    ),
+    Versie(
         "1.6", "30 november 2026", listOf(
             "Logo van de maker in \"Over de app\"",
             "Archief begint elke maand opnieuw op 0, met maandoverzicht (alles blijft bewaard in de Google Sheet)",

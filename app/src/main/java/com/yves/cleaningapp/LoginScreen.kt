@@ -6,18 +6,28 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.MarkEmailRead
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,51 +37,139 @@ fun LoginScreen(vm: AppViewModel) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(16.dp))
         Box(
-            Modifier.size(96.dp).clip(RoundedCornerShape(24.dp)).background(Teal),
+            Modifier.size(84.dp).clip(RoundedCornerShape(20.dp)).background(Teal),
             contentAlignment = Alignment.Center,
         ) {
-            Image(painterResource(R.drawable.ic_logo_voorgrond), contentDescription = null, modifier = Modifier.size(96.dp))
+            Image(painterResource(R.drawable.ic_logo_voorgrond), contentDescription = null, modifier = Modifier.size(84.dp))
         }
-        Text("Cleaning · Duracell", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Cleaning · Duracell", fontSize = 24.sp, fontWeight = FontWeight.Bold)
 
-        when (vm.toegang) {
-            "Wacht" -> Wachten(vm)
-            "Geweigerd" -> Geweigerd(vm)
+        when {
+            vm.bevestigMail -> MailBevestigen(vm)
+            vm.toegang == "Wacht" -> Wachten(vm)
+            vm.toegang == "Geweigerd" -> Geweigerd(vm)
             else -> Inloggen(vm)
         }
     }
 }
 
 @Composable
-private fun Inloggen(vm: AppViewModel) {
-    val context = LocalContext.current
-    Text(
-        "Log in met je Google-account. Nieuwe gebruikers moeten eerst toegelaten worden door de beheerder.",
-        textAlign = TextAlign.Center, color = Grijs,
+private fun WachtwoordVeld(waarde: String, onWijzig: (String) -> Unit, label: String) {
+    var zichtbaar by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        waarde, onWijzig, label = { Text(label) }, singleLine = true,
+        visualTransformation = if (zichtbaar) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            IconButton(onClick = { zichtbaar = !zichtbaar }) {
+                Icon(
+                    if (zichtbaar) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                    contentDescription = if (zichtbaar) "Wachtwoord verbergen" else "Wachtwoord tonen",
+                )
+            }
+        },
+        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
     )
-    Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun Inloggen(vm: AppViewModel) {
+    val activity = LocalContext.current as? Activity
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var voornaam by rememberSaveable { mutableStateOf("") }
+    var naam by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf(vm.prefs.email) }
+    var wachtwoord by remember { mutableStateOf("") }
+    var herhaal by remember { mutableStateOf("") }
+    var onthouden by rememberSaveable { mutableStateOf(true) }
+
+    TabRow(selectedTabIndex = tab, containerColor = Color.Transparent, contentColor = Teal) {
+        Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Inloggen", fontWeight = FontWeight.SemiBold) })
+        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Registreren", fontWeight = FontWeight.SemiBold) })
+    }
+
+    if (tab == 1) {
+        Text("Maak een account met je e-mailadres (bv. je Sodexo-adres).", color = Grijs, textAlign = TextAlign.Center, fontSize = 14.sp)
+        OutlinedTextField(voornaam, { voornaam = it }, label = { Text("Voornaam") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+        OutlinedTextField(naam, { naam = it }, label = { Text("Naam") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+    }
+    OutlinedTextField(
+        email, { email = it }, label = { Text("E-mail") }, singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+    )
+    WachtwoordVeld(wachtwoord, { wachtwoord = it }, if (tab == 1) "Kies een wachtwoord (min. 6 tekens)" else "Wachtwoord")
+    if (tab == 1) WachtwoordVeld(herhaal, { herhaal = it }, "Herhaal wachtwoord")
+
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = onthouden, onCheckedChange = { onthouden = it })
+        Text("Wachtwoord onthouden", modifier = Modifier.weight(1f))
+        if (tab == 0) TextButton(onClick = { vm.wachtwoordVergeten(email) }) { Text("Wachtwoord vergeten?", fontSize = 13.sp) }
+    }
+
     Button(
-        onClick = { (context as? Activity)?.let { vm.loginMetGoogle(it) } },
+        onClick = {
+            if (activity == null) return@Button
+            if (tab == 0) vm.loginMetWachtwoord(activity, email, wachtwoord, onthouden)
+            else vm.registreer(activity, voornaam, naam, email, wachtwoord, herhaal, onthouden)
+        },
         enabled = !vm.bezig,
-        modifier = Modifier.fillMaxWidth().height(56.dp),
+        modifier = Modifier.fillMaxWidth().height(54.dp),
         shape = RoundedCornerShape(14.dp),
     ) {
-        if (vm.bezig) {
-            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = androidx.compose.ui.graphics.Color.White)
-        } else {
-            Icon(Icons.Filled.AccountCircle, contentDescription = null)
-            Spacer(Modifier.width(10.dp))
-            Text("Inloggen met Google", fontSize = 16.sp)
+        if (vm.bezig) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Color.White)
+        else Text(if (tab == 0) "Inloggen" else "Registreren", fontSize = 16.sp)
+    }
+
+    if (tab == 0) {
+        OutlinedButton(
+            onClick = { activity?.let { vm.opgeslagenLogin(it) } },
+            enabled = !vm.bezig, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
+        ) {
+            Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Opgeslagen wachtwoord gebruiken")
         }
     }
+
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+        HorizontalDivider(Modifier.weight(1f))
+        Text("  of  ", color = Grijs, fontSize = 13.sp)
+        HorizontalDivider(Modifier.weight(1f))
+    }
+    OutlinedButton(
+        onClick = { activity?.let { vm.loginMetGoogle(it) } },
+        enabled = !vm.bezig, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
+    ) {
+        Icon(Icons.Filled.AccountCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Inloggen met Google")
+    }
     Text(
-        "Je blijft ingelogd, ook na een update van de app.",
+        "Nieuwe gebruikers worden pas toegelaten na goedkeuring door de beheerder. Je blijft ingelogd tot je zelf uitlogt.",
         fontSize = 12.sp, color = Grijs, textAlign = TextAlign.Center,
     )
+}
+
+@Composable
+private fun MailBevestigen(vm: AppViewModel) {
+    Icon(Icons.Filled.MarkEmailRead, contentDescription = null, tint = Teal, modifier = Modifier.size(44.dp))
+    Text("Bevestig je e-mailadres", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+    Text(
+        "We stuurden een mail naar ${Auth.email}. Klik op de link in die mail (kijk ook bij spam) en tik dan hieronder op 'Ik heb bevestigd'.",
+        textAlign = TextAlign.Center, color = Grijs,
+    )
+    Button(onClick = { vm.ikHebBevestigd() }, enabled = !vm.bezig, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+        Text(if (vm.bezig) "Bezig…" else "Ik heb bevestigd")
+    }
+    OutlinedButton(onClick = { vm.stuurBevestigingOpnieuw() }, enabled = !vm.bezig, modifier = Modifier.fillMaxWidth()) {
+        Text("Mail opnieuw sturen")
+    }
+    TextButton(onClick = { vm.uitloggen() }) { Text("Ander account gebruiken") }
 }
 
 @Composable
