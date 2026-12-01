@@ -64,7 +64,18 @@ function onOpen() {
     .createMenu('Cleaning app')
     .addItem('Toon beheerders', 'toonGegevens')
     .addItem('Tabbladen aanmaken / controleren', 'installeer')
+    .addItem('Online dashboard openen', 'toonDashboard')
     .addToUi();
+}
+
+/** Menu: toont de link naar het online dashboard. */
+function toonDashboard() {
+  var url = ScriptApp.getService().getUrl() + '?dash=' + dashSleutel_();
+  var html = HtmlService.createHtmlOutput(
+    '<p style="font-family:sans-serif">Open het dashboard (bewaar de link als bladwijzer):</p>' +
+    '<p style="font-family:sans-serif"><a href="' + url + '" target="_blank">Dashboard openen</a></p>' +
+    '<p style="font-family:sans-serif;font-size:11px;word-break:break-all;color:#666">' + url + '</p>').setWidth(460).setHeight(180);
+  SpreadsheetApp.getUi().showModalDialog(html, 'Online dashboard');
 }
 
 function installeer() {
