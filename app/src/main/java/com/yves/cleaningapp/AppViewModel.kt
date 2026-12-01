@@ -364,6 +364,50 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         QrPdf.open(context, uri)
     }
 
+    /* ---------- Registraties Sodexo (per week) ---------- */
+
+    var registraties by mutableStateOf(listOf<Registratie>())
+        private set
+    var regWeek by mutableStateOf(maandagVan(System.currentTimeMillis()))
+        private set
+    val regWeekTot: Long get() = java.util.Calendar.getInstance().apply { timeInMillis = regWeek; add(java.util.Calendar.DAY_OF_YEAR, 7) }.timeInMillis
+    val regIsDezeWeek: Boolean get() = regWeek == maandagVan(System.currentTimeMillis())
+
+    fun laadRegistraties() = doe {
+        registraties = prefs.api().registraties(regWeek, regWeekTot).sortedByDescending { it.tijd }
+    }
+
+    fun regWeekVerschuiven(weken: Int) {
+        regWeek = if (weken == 0) maandagVan(System.currentTimeMillis())
+        else java.util.Calendar.getInstance().apply { timeInMillis = regWeek; add(java.util.Calendar.DAY_OF_YEAR, 7 * weken) }.timeInMillis
+        registraties = emptyList()
+        laadRegistraties()
+    }
+
+    fun registratieVerwijderen(r: Registratie) {
+        registraties = registraties - r
+        doe {
+            try {
+                prefs.api().registratieVerwijderen(r.id)
+            } catch (e: Exception) {
+                laadRegistraties(); throw e
+            }
+            bericht = "Registratie verwijderd"
+        }
+    }
+
+    fun registratiesPdf() = doe {
+        val lijst = registraties.sortedBy { it.tijd }
+        if (lijst.isEmpty()) throw ApiFout("Er zijn geen registraties in deze week")
+        val titel = "Registratie Sodexo – ${weekTekst(regWeek)}"
+        val uri = withContext(Dispatchers.IO) {
+            val logo = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.sodexo_logo)
+            QrPdf.bewaar(context, QrPdf.registraties(lijst, titel, logo), "Registratie week ${weekNummer(regWeek)}")
+        }
+        bericht = "PDF opgeslagen in Downloads"
+        QrPdf.open(context, uri)
+    }
+
     /* ---------- Online dashboard ---------- */
 
     fun openDashboard(kopieer: Boolean) = doe {

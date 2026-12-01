@@ -7,9 +7,7 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: #F5F6F7; color: #17202A; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }
   header { background: #fff; padding: 20px 20px 16px; border-top: 6px solid #C62828; border-bottom: 1px solid #E3E6EA; }
-  .voet { max-width: 520px; margin: 0 auto; padding: 8px 20px 32px; text-align: center; }
-  .voet img { height: 34px; display: block; margin: 0 auto 6px; }
-  .voet p { margin: 0; font-size: 12px; color: #56606B; }
+  header img { height: 34px; display: block; margin-bottom: 10px; }
   .titel { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #C62828; }
   h1 { margin: 4px 0 0; font-size: 21px; }
   .sub { margin: 4px 0 0; font-size: 13px; color: #56606B; }
@@ -46,6 +44,7 @@
   </main>
 <? } else { ?>
   <header>
+    <img src="<?= sodexoLogo ?>" alt="Sodexo">
     <p class="titel">Registratie Sodexo</p>
     <h1><?= locNaam ?></h1>
     <p class="sub" id="nu"></p>
@@ -83,11 +82,6 @@
     <ul id="klaar-lijst"></ul>
     <button type="button" class="send opnieuw" onclick="opnieuw()">Nieuwe registratie</button>
   </main>
-
-  <footer class="voet">
-    <img src="<?= sodexoLogo ?>" alt="Sodexo">
-    <p>Je registratie komt rechtstreeks bij Sodexo binnen</p>
-  </footer>
 
   <script>
     function $(id) { return document.getElementById(id); }

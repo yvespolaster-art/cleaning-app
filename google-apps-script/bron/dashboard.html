@@ -11,95 +11,197 @@
   header .bij { font-size: 12px; opacity: .85; }
   header img { height: 30px; background: #fff; border-radius: 6px; padding: 3px 8px; }
   .balk { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 14px 24px 0; }
+  .week { display: flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #D5D9DE; border-radius: 10px; padding: 3px; }
+  .week b { min-width: 230px; text-align: center; font-size: 15px; }
+  .week button, .nu { height: 32px; border: none; border-radius: 8px; background: #F0F2F4; font: inherit; font-weight: 600; cursor: pointer; padding: 0 12px; }
+  .week button:disabled { opacity: .35; cursor: default; }
+  .nu { background: #0B6E78; color: #fff; height: 38px; }
   select, input { height: 38px; border: 1px solid #D5D9DE; border-radius: 10px; padding: 0 10px; font: inherit; background: #fff; }
   input { min-width: 220px; }
   .wrap { padding: 14px 24px 32px; display: grid; gap: 16px; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-  .kpi { background: #fff; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
-  .kpi b { display: block; font-size: 28px; margin-top: 4px; }
-  .kpi span { color: #56606B; font-size: 13px; }
-  .kpi.rood b { color: #C2410C; }
-  .kpi.groen b { color: #1B6B4A; }
-  .twee { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media (max-width: 1000px) { .twee { grid-template-columns: 1fr; } }
   .kaart { background: #fff; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); overflow-x: auto; }
-  .kaart h2 { margin: 0 0 10px; font-size: 16px; }
+  .kaart h2 { margin: 0 0 4px; font-size: 17px; display: flex; align-items: center; gap: 10px; }
+  .kaart .tel { font-size: 13px; color: #56606B; font-weight: 400; }
+  .kaart .uitleg { margin: 0 0 10px; color: #56606B; font-size: 12px; }
+  .stip { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
   table { border-collapse: collapse; width: 100%; }
   th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #EEF0F2; vertical-align: top; white-space: nowrap; }
-  th { font-size: 12px; color: #56606B; font-weight: 600; background: #FAFBFC; position: sticky; top: 0; }
+  th { font-size: 12px; color: #56606B; font-weight: 600; background: #FAFBFC; }
   td.v, th.v { text-align: center; }
-  td.v { color: #0F766E; font-weight: 700; }
+  td.v { color: #0F766E; font-weight: 700; font-size: 16px; }
   td.lang { white-space: normal; min-width: 180px; }
+  tr.dag td { background: #F6F8F9; font-weight: 700; color: #0B6E78; font-size: 13px; padding-top: 10px; }
   .pil { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
   .open { background: #FFEDD5; color: #9A3412; }
   .ok { background: #DCFCE7; color: #166534; }
   .blij { background: #E0F2FE; color: #075985; }
-  .leeg { color: #56606B; padding: 10px 0; }
-  .oud { color: #C2410C; font-weight: 600; }
-  .scroll { max-height: 520px; overflow: auto; }
+  .leeg { color: #56606B; padding: 10px 0; margin: 0; }
+  .loginwrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .login { background: #fff; border-radius: 18px; padding: 28px 26px; width: 100%; max-width: 380px; box-shadow: 0 4px 24px rgba(0,0,0,.08); display: grid; gap: 12px; }
+  .login img { height: 34px; justify-self: center; }
+  .login h2 { margin: 4px 0 0; text-align: center; font-size: 20px; }
+  .login p { margin: 0; text-align: center; color: #56606B; font-size: 13px; }
+  .login input { width: 100%; height: 46px; font-size: 15px; }
+  .login .knop { height: 48px; border: none; border-radius: 12px; background: #0B6E78; color: #fff; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .login .knop:disabled { background: #9AA3AD; }
+  .login a { color: #0B6E78; font-size: 13px; text-align: center; cursor: pointer; text-decoration: underline; }
+  .login .fout { color: #B42318; font-weight: 600; font-size: 13px; text-align: center; min-height: 1em; }
+  .wie { font-size: 12px; opacity: .9; }
+  .wie a { color: #fff; cursor: pointer; text-decoration: underline; margin-left: 6px; }
+  [hidden] { display: none !important; }
+  @media print { header, .balk { display: none; } body { background: #fff; } .kaart { box-shadow: none; } }
 </style>
 </head>
 <body>
-<? if (!toegang) { ?>
-  <div class="wrap"><div class="kaart"><h2>Geen toegang</h2><p>Open het dashboard via de knop in de app (Instellingen → Online dashboard).</p></div></div>
-<? } else { ?>
+  <div class="loginwrap" id="loginscherm">
+    <div class="login">
+      <img src="<?= sodexoLogo ?>" alt="Sodexo">
+      <h2>Cleaning Melding · Dashboard</h2>
+      <p>Log in met je account van de app (e-mail en wachtwoord)</p>
+      <input id="email" type="email" placeholder="E-mailadres" autocomplete="username">
+      <input id="ww" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if (event.key === 'Enter') login()">
+      <div class="fout" id="loginfout"></div>
+      <button type="button" class="knop" id="loginknop" onclick="login()">Inloggen</button>
+      <a onclick="vergeten()">Wachtwoord vergeten of log je in de app in met Google?</a>
+    </div>
+  </div>
+
+  <div id="dashboard" hidden>
   <header>
     <h1>Cleaning Melding · Dashboard</h1>
     <div class="bij" id="bij"></div>
+    <div class="wie"><span id="wie"></span><a onclick="uitloggen()">Uitloggen</a></div>
     <img src="<?= sodexoLogo ?>" alt="Sodexo">
   </header>
   <div class="balk">
-    <select id="dagen" onchange="periode()">
-      <option value="1">Vandaag</option>
-      <option value="7">Laatste 7 dagen</option>
-      <option value="31">Laatste 31 dagen</option>
-    </select>
+    <div class="week">
+      <button type="button" onclick="gaNaar(-7)" title="Vorige week">◀</button>
+      <b id="weektitel"></b>
+      <button type="button" id="volgende" onclick="gaNaar(7)" title="Volgende week">▶</button>
+    </div>
+    <button type="button" class="nu" id="deze" onclick="gaNaar(0, true)">Deze week</button>
     <select id="loc" onchange="teken()"><option value="">Alle locaties</option></select>
     <input id="zoek" placeholder="Zoek op naam of opmerking…" oninput="teken()">
   </div>
   <div class="wrap">
-    <div class="kpis" id="kpis"></div>
-    <div class="twee">
-      <div class="kaart"><h2>Open meldingen</h2><div class="scroll" id="open"></div></div>
-      <div class="kaart"><h2>Per locatie: laatst gekuist</h2><div class="scroll" id="perloc"></div></div>
+    <div class="kaart">
+      <h2><span class="stip" style="background:#E8590C"></span>Meldingen <span class="tel" id="tel-m"></span></h2>
+      <p class="uitleg">Alles wat via de QR-codes gemeld werd deze week (sanitair, vergaderzalen, bureau's)</p>
+      <div id="meld"></div>
     </div>
-    <div class="kaart"><h2>Registraties Sodexo – wie heeft wat waar gekuist</h2><div class="scroll" id="reg"></div></div>
-    <div class="kaart"><h2>Alle meldingen in deze periode</h2><div class="scroll" id="meld"></div></div>
+    <div class="kaart">
+      <h2><span class="stip" style="background:#C62828"></span>Registraties Sodexo <span class="tel" id="tel-r"></span></h2>
+      <p class="uitleg">Wie heeft wat waar gekuist deze week</p>
+      <div id="reg"></div>
+    </div>
+  </div>
   </div>
 
   <script>
-    var D = <?!= dataJson ?>;
+    var KEY = <?!= JSON.stringify(apiKey) ?>;
+    var D = null, idToken = '', verversToken = '', weekVan = '';
     function $(id) { return document.getElementById(id); }
+    function bewaar(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { } }
+    function lees(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+
+    var FOUTEN = {
+      INVALID_LOGIN_CREDENTIALS: 'E-mail of wachtwoord klopt niet.', INVALID_PASSWORD: 'E-mail of wachtwoord klopt niet.',
+      EMAIL_NOT_FOUND: 'Geen account met dit e-mailadres.', USER_DISABLED: 'Dit account is uitgeschakeld.',
+      TOO_MANY_ATTEMPTS_TRY_LATER: 'Te veel pogingen. Probeer het later opnieuw.', INVALID_EMAIL: 'Ongeldig e-mailadres.'
+    };
+    function firebase(pad, body, vorm) {
+      return fetch('https://' + pad + 'key=' + KEY, {
+        method: 'POST',
+        headers: { 'Content-Type': vorm ? 'application/x-www-form-urlencoded' : 'application/json' },
+        body: vorm ? body : JSON.stringify(body)
+      }).then(function (r) { return r.json(); }).then(function (j) {
+        if (j.error) { var c = String(j.error.message || '').split(' ')[0]; throw new Error(FOUTEN[c] || 'Inloggen mislukt (' + c + ').'); }
+        return j;
+      });
+    }
+    function login() {
+      var e = $('email').value.trim(), w = $('ww').value;
+      if (!e || !w) { $('loginfout').textContent = 'Vul je e-mail en wachtwoord in.'; return; }
+      $('loginknop').disabled = true; $('loginknop').textContent = 'Bezig…'; $('loginfout').textContent = '';
+      firebase('identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?', { email: e, password: w, returnSecureToken: true })
+        .then(function (j) { idToken = j.idToken; verversToken = j.refreshToken; bewaar('dashRT', verversToken); laad(true); })
+        .catch(function (err) { toonLogin(err.message); });
+    }
+    function vergeten() {
+      var e = $('email').value.trim();
+      if (!e) { $('loginfout').textContent = 'Vul eerst je e-mailadres in.'; return; }
+      firebase('identitytoolkit.googleapis.com/v1/accounts:sendOobCode?', { requestType: 'PASSWORD_RESET', email: e })
+        .then(function () { $('loginfout').textContent = ''; alert('Je krijgt een mail om een (nieuw) wachtwoord te kiezen. Kijk ook bij spam.'); })
+        .catch(function (err) { $('loginfout').textContent = err.message; });
+    }
+    function nieuwToken() {
+      return firebase('securetoken.googleapis.com/v1/token?', 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(verversToken), true)
+        .then(function (j) { idToken = j.id_token; verversToken = j.refresh_token; bewaar('dashRT', verversToken); });
+    }
+    function toonLogin(fout) {
+      $('dashboard').hidden = true; $('loginscherm').hidden = false;
+      $('loginknop').disabled = false; $('loginknop').textContent = 'Inloggen';
+      $('loginfout').textContent = fout || '';
+    }
+    function uitloggen() { bewaar('dashRT', ''); idToken = verversToken = ''; toonLogin(''); }
+
+    /** Haalt de gegevens op; [bezoek] = net geopend (dan krijgt de beheerder een melding). */
+    function laad(bezoek, opnieuw) {
+      google.script.run
+        .withSuccessHandler(function (data) {
+          D = data;
+          $('loginscherm').hidden = true; $('dashboard').hidden = false;
+          $('wie').textContent = D.ik;
+          toonKop(); teken();
+        })
+        .withFailureHandler(function (e) {
+          var m = String((e && e.message) || e);
+          if (!opnieuw && /verlopen|niet ingelogd/i.test(m) && verversToken) { nieuwToken().then(function () { laad(bezoek, true); }, function () { toonLogin(''); }); return; }
+          if (D && !bezoek) return;   // stil verder proberen bij de volgende ronde
+          toonLogin(m.replace(/^Error:\s*/, ''));
+        })
+        .dashboardGegevens(idToken, weekVan, !!bezoek);
+    }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function twee(n) { return ('0' + n).slice(-2); }
-    function dag(ms) { var d = new Date(ms); return twee(d.getDate()) + '/' + twee(d.getMonth() + 1); }
     function uur(ms) { var d = new Date(ms); return twee(d.getHours()) + ':' + twee(d.getMinutes()); }
-    function wanneer(ms) {
-      if (!ms) return '–';
-      var nu = new Date(), d = new Date(ms);
-      return (d.toDateString() === nu.toDateString() ? 'vandaag' : dag(ms)) + ' ' + uur(ms);
+    var DAGEN = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
+    var MAANDEN = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+    function kort(ms) { var d = new Date(ms); return d.getDate() + ' ' + MAANDEN[d.getMonth()]; }
+    function dagTitel(ms) { var d = new Date(ms); return DAGEN[d.getDay()] + ' ' + d.getDate() + ' ' + MAANDEN[d.getMonth()]; }
+    function weeknr(ms) {
+      var d = new Date(ms); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7);
+      var w1 = new Date(d.getFullYear(), 0, 4);
+      return 1 + Math.round(((d - w1) / 86400000 - 3 + (w1.getDay() + 6) % 7) / 7);
     }
-    function sinds(ms) {
-      var min = Math.round((Date.now() - ms) / 60000);
-      if (min < 60) return min + ' min';
-      if (min < 1440) return Math.round(min / 60) + ' u';
-      return Math.round(min / 1440) + ' d';
-    }
+    function wanneer(ms) { return ms ? kort(ms) + ' ' + uur(ms) : ''; }
 
-    $('dagen').value = String(D.dagen);
-    $('bij').textContent = 'Bijgewerkt ' + uur(D.gemaakt) + ' · vernieuwt elke minuut';
+    function toonKop() {
+    $('weektitel').textContent = 'Week ' + weeknr(D.vanaf) + ' · ' + kort(D.vanaf) + ' – ' + kort(D.tot - 86400000) + ' ' + new Date(D.vanaf).getFullYear();
+    $('bij').textContent = 'Bijgewerkt ' + uur(D.gemaakt) + (D.dezeWeek ? ' · vernieuwt elke minuut' : '');
+    $('volgende').disabled = D.dezeWeek;
+    $('deze').hidden = D.dezeWeek;
+    var gekozen = $('loc').value;
+    $('loc').innerHTML = '<option value="">Alle locaties</option>';
     ['Sanitair', 'Registratie', 'Vergaderzaal', 'Bureau'].forEach(function (soort) {
       var lijst = D.alleLocaties.filter(function (l) { return l.soort === soort; });
       if (!lijst.length) return;
-      var g = document.createElement('optgroup'); g.label = soort === 'Registratie' ? 'Registratie Sodexo' : soort;
+      var g = document.createElement('optgroup');
+      g.label = { Sanitair: 'Sanitaire blokken', Registratie: 'Registratie Sodexo', Vergaderzaal: 'Vergaderzalen', Bureau: "Bureau's" }[soort];
       lijst.forEach(function (l) { var o = document.createElement('option'); o.value = l.id; o.textContent = l.naam; g.appendChild(o); });
       $('loc').appendChild(g);
     });
+    $('loc').value = gekozen;
+    }
     function naamVan(id) { var l = D.alleLocaties.filter(function (x) { return x.id === id; })[0]; return l ? l.naam : ''; }
 
-    function periode() {
-      var u = location.href.replace(/([?&])dagen=\d+/, '');
-      location.href = u + (u.indexOf('?') < 0 ? '?' : '&') + 'dagen=' + $('dagen').value;
+    function gaNaar(dagen, nu) {
+      if (nu) { weekVan = ''; } else {
+        var d = new Date(D.vanaf + dagen * 86400000 + 12 * 3600000);
+        weekVan = d.getFullYear() + '-' + twee(d.getMonth() + 1) + '-' + twee(d.getDate());
+      }
+      $('bij').textContent = 'Laden…';
+      laad(false);
     }
 
     function filter(lijst) {
@@ -111,62 +213,44 @@
       });
     }
 
+    /** Rijen per dag gegroepeerd, met een tussenkop per dag. */
+    function perDag(lijst, kolommen, rij) {
+      var html = '', vorige = '';
+      lijst.forEach(function (x) {
+        var dag = new Date(x.tijd).toDateString();
+        if (dag !== vorige) { html += '<tr class="dag"><td colspan="' + kolommen + '">' + dagTitel(x.tijd) + '</td></tr>'; vorige = dag; }
+        html += rij(x);
+      });
+      return html;
+    }
+
     function teken() {
       var m = filter(D.meldingen), r = filter(D.registraties);
-      var open = m.filter(function (x) { return x.status === 'Open'; });
-      var inPeriode = m.filter(function (x) { return x.tijd >= D.vanaf; });
-      var problemen = inPeriode.filter(function (x) { return x.soort !== 'Blij'; });
-      var blij = inPeriode.filter(function (x) { return x.soort === 'Blij'; });
-      var opgelost = problemen.filter(function (x) { return x.status === 'Opgelost'; });
+      var open = m.filter(function (x) { return x.status === 'Open'; }).length;
+      $('tel-m').textContent = '(' + m.length + (open ? ', waarvan ' + open + ' open' : '') + ')';
+      $('tel-r').textContent = '(' + r.length + ')';
 
-      $('kpis').innerHTML =
-        '<div class="kpi rood"><span>Open meldingen</span><b>' + open.length + '</b></div>' +
-        '<div class="kpi"><span>Problemen gemeld</span><b>' + problemen.length + '</b></div>' +
-        '<div class="kpi groen"><span>Opgelost</span><b>' + opgelost.length + '</b></div>' +
-        '<div class="kpi groen"><span>Tevreden (😊)</span><b>' + blij.length + '</b></div>' +
-        '<div class="kpi"><span>Registraties Sodexo</span><b>' + r.length + '</b></div>';
-
-      $('open').innerHTML = open.length ? '<table><tr><th>Sinds</th><th>Probleem</th><th>Locatie</th><th>Gemeld door</th><th>Tel</th></tr>' +
-        open.map(function (x) {
-          var oud = Date.now() - x.tijd > 4 * 3600000;
-          return '<tr><td class="' + (oud ? 'oud' : '') + '">' + sinds(x.tijd) + '</td><td>' + esc(x.probleem) +
-            (x.opmerking ? '<br><small>' + esc(x.opmerking) + '</small>' : '') + '</td><td class="lang">' + esc(x.locatie) +
-            '</td><td>' + esc(x.naam) + (x.internNr ? ' (' + esc(x.internNr) + ')' : '') + '</td><td>' + esc(x.telefoon) + '</td></tr>';
-        }).join('') + '</table>' : '<p class="leeg">Geen open meldingen 🎉</p>';
-
-      // Laatste registratie per locatie
-      var laatst = {};
-      D.registraties.forEach(function (x) { if (!laatst[x.locatieId] || laatst[x.locatieId].tijd < x.tijd) laatst[x.locatieId] = x; });
-      var ln = naamVan($('loc').value);
-      var locs = D.locaties.filter(function (l) { return !$('loc').value || l.id === $('loc').value || l.naam === ln; });
-      $('perloc').innerHTML = locs.length ? '<table><tr><th>Locatie</th><th>Laatst gekuist</th><th>Door</th><th>Open</th></tr>' +
-        locs.map(function (l) {
-          var x = laatst[l.id];
-          var n = D.meldingen.filter(function (y) { return (y.locatieId === l.id || y.locatie === l.naam) && y.status === 'Open'; }).length;
-          return '<tr><td class="lang">' + esc(l.naam) + '</td><td' + (!x || Date.now() - x.tijd > 86400000 ? ' class="oud"' : '') + '>' +
-            (x ? wanneer(x.tijd) : 'niet in deze periode') + '</td><td>' + (x ? esc(x.naam) : '') + '</td><td>' +
-            (n ? '<span class="pil open">' + n + '</span>' : '') + '</td></tr>';
-        }).join('') + '</table>' : '<p class="leeg">Nog geen Registratie-QR\'s. Maak ze in de app bij QR → Registratie.</p>';
-
-      $('reg').innerHTML = r.length ? '<table><tr><th>Datum</th><th>Uur</th><th>Naam</th><th>Locatie</th>' +
-        D.taken.map(function (t) { return '<th class="v">' + esc(t.kort) + '</th>'; }).join('') + '</tr>' +
-        r.map(function (x) {
-          return '<tr><td>' + dag(x.tijd) + '</td><td>' + uur(x.tijd) + '</td><td>' + esc(x.naam) + '</td><td class="lang">' + esc(x.locatie) + '</td>' +
-            D.taken.map(function (t) { return '<td class="v">' + (x.taken.indexOf(t.k) >= 0 ? '✓' : '') + '</td>'; }).join('') + '</tr>';
-        }).join('') + '</table>' : '<p class="leeg">Nog geen registraties in deze periode.</p>';
-
-      $('meld').innerHTML = inPeriode.length ? '<table><tr><th>Datum</th><th>Uur</th><th>Soort</th><th>Locatie</th><th>Opmerking</th><th>Gemeld door</th><th>Status</th><th>Opgelost door</th></tr>' +
-        inPeriode.map(function (x) {
+      $('meld').innerHTML = m.length ? '<table><tr><th>Uur</th><th>Soort</th><th>Locatie</th><th>Opmerking</th><th>Gemeld door</th><th>Tel</th><th>Status</th><th>Opgelost door</th></tr>' +
+        perDag(m, 8, function (x) {
           var soort = x.soort === 'Blij' ? '<span class="pil blij">😊 Tevreden</span>' : esc(x.probleem);
           var st = x.soort === 'Blij' ? '' : (x.status === 'Open' ? '<span class="pil open">Open</span>' : '<span class="pil ok">Opgelost</span>');
-          return '<tr><td>' + dag(x.tijd) + '</td><td>' + uur(x.tijd) + '</td><td>' + soort + '</td><td class="lang">' + esc(x.locatie) +
-            '</td><td class="lang">' + esc(x.opmerking) + '</td><td>' + esc(x.naam) + '</td><td>' + st + '</td><td>' +
+          return '<tr><td>' + uur(x.tijd) + '</td><td>' + soort + '</td><td class="lang">' + esc(x.locatie) +
+            '</td><td class="lang">' + esc(x.opmerking) + '</td><td>' + esc(x.naam) + (x.internNr ? ' (' + esc(x.internNr) + ')' : '') +
+            '</td><td>' + esc(x.telefoon) + '</td><td>' + st + '</td><td>' +
             (x.opgelostDoor ? esc(x.opgelostDoor) + ' · ' + wanneer(x.opgelostOp) : '') + '</td></tr>';
-        }).join('') + '</table>' : '<p class="leeg">Geen meldingen in deze periode.</p>';
+        }) + '</table>' : '<p class="leeg">Geen meldingen deze week.</p>';
+
+      $('reg').innerHTML = r.length ? '<table><tr><th>Uur</th><th>Naam</th><th>Locatie</th>' +
+        D.taken.map(function (t) { return '<th class="v">' + esc(t.kort) + '</th>'; }).join('') + '</tr>' +
+        perDag(r, 3 + D.taken.length, function (x) {
+          return '<tr><td>' + uur(x.tijd) + '</td><td>' + esc(x.naam) + '</td><td class="lang">' + esc(x.locatie) + '</td>' +
+            D.taken.map(function (t) { return '<td class="v">' + (x.taken.indexOf(t.k) >= 0 ? '✓' : '') + '</td>'; }).join('') + '</tr>';
+        }) + '</table>' : '<p class="leeg">Nog geen registraties deze week. Ze verschijnen zodra de kuisploeg een rode Registratie-QR scant.</p>';
     }
-    teken();
-    setTimeout(function () { location.reload(); }, 60000);
+    // Start: onthouden login gebruiken, anders het inlogscherm
+    verversToken = lees('dashRT');
+    if (verversToken) { $('loginknop').disabled = true; $('loginknop').textContent = 'Bezig…'; nieuwToken().then(function () { laad(true); }, function () { toonLogin(''); }); }
+    setInterval(function () { if (D && D.dezeWeek && idToken) laad(false); }, 60000);
   </script>
-<? } ?>
 </body>
 </html>

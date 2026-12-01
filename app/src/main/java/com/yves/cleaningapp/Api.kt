@@ -73,6 +73,17 @@ fun meldingUitJson(o: JSONObject) = Melding(
     opgelostDoor = o.tekstVan("opgelostDoor"), opgelostOp = o.optLong("opgelostOp"),
 )
 
+/** Een registratie van de kuisploeg (Registratie Sodexo). */
+data class Registratie(
+    val id: Long, val tijd: Long, val locatieId: String, val locatie: String, val naam: String, val taken: List<String>,
+)
+
+/** Wat er op de registratie kan aangevinkt worden (zelfde volgorde als de papieren lijst). */
+val REG_TAKEN = listOf(
+    "handpapier" to "Handpapier", "zeep" to "Zeep", "toiletpapier" to "Toiletpapier",
+    "sanitair" to "Sanitair/douche", "vloer" to "Vloer", "wekelijks" to "1x per week",
+)
+
 data class LogItem(val tijd: Long, val email: String, val naam: String, val actie: String)
 
 class ApiFout(bericht: String, val code: String = "") : Exception(bericht)
@@ -213,6 +224,22 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
 
     /** Link naar het online dashboard (met geheime sleutel). */
     suspend fun dashboard(): String = vraag(mapOf("action" to "dashboard")).getJSONObject("data").tekst("url")
+
+    suspend fun registraties(sinds: Long, tot: Long): List<Registratie> {
+        val arr = vraag(mapOf("action" to "registraties", "since" to sinds.toString(), "tot" to tot.toString())).getJSONArray("data")
+        return (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            val t = o.optJSONArray("taken")
+            Registratie(
+                o.optLong("id"), o.optLong("tijd"), o.tekst("locatieId"), o.tekst("locatie"), o.tekst("naam"),
+                if (t == null) emptyList() else (0 until t.length()).map { i -> t.getString(i) },
+            )
+        }
+    }
+
+    suspend fun registratieVerwijderen(id: Long) {
+        vraag(mapOf("action" to "registratieVerwijderen", "id" to id.toString()))
+    }
 
     suspend fun locatieVerwijderen(id: String) {
         vraag(mapOf("action" to "locatieVerwijderen", "id" to id))

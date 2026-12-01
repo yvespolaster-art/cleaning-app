@@ -18,6 +18,7 @@ import android.provider.MediaStore
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.TextUtils
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -172,6 +173,72 @@ object QrPdf {
             y = links(c, details, x0, y + 2f, breedte, 10f, false, Color.DKGRAY) + 10f
         }
         doc.finishPage(pagina)
+        return doc
+    }
+
+    /** Registraties als tabel, zoals de papieren lijst (A4 liggend). */
+    fun registraties(lijst: List<Registratie>, titel: String, sodexoLogo: Bitmap?): PdfDocument {
+        val doc = PdfDocument()
+        val b = A4_H; val h = A4_B        // liggend
+        val rood = Color.rgb(198, 40, 40)
+        val dagF = SimpleDateFormat("EEE d/MM", Locale.forLanguageTag("nl-BE"))
+        val uurF = SimpleDateFormat("HH:mm", Locale.forLanguageTag("nl-BE"))
+        val x0 = 30f
+        val kol = floatArrayOf(70f, 46f, 140f, 190f) + FloatArray(REG_TAKEN.size) { 56f }
+        val lijn = Paint().apply { color = Color.rgb(200, 205, 210); strokeWidth = 0.7f }
+        val kopVlak = Paint().apply { color = Color.rgb(238, 240, 242) }
+        val rijH = 22f
+        var nr = 0
+        var pagina: PdfDocument.Page? = null
+        var y = 0f
+
+        fun nieuwePagina() {
+            pagina?.let { doc.finishPage(it) }
+            nr++
+            val p = doc.startPage(PdfDocument.PageInfo.Builder(b, h, nr).create())
+            pagina = p
+            val c = p.canvas
+            Paint().apply { color = rood }.let { c.drawRect(0f, 0f, b.toFloat(), 8f, it) }
+            links(c, titel, x0, 22f, 600, 17f, true, Color.BLACK)
+            links(c, "${lijst.size} registraties · gemaakt op ${SimpleDateFormat("d MMM yyyy HH:mm", Locale.forLanguageTag("nl-BE")).format(Date())} · blad $nr",
+                x0, 46f, 600, 9f, false, GRIJS)
+            if (sodexoLogo != null) {
+                val lh = 30f; val lw = lh * sodexoLogo.width / sodexoLogo.height
+                c.drawBitmap(sodexoLogo, null, RectF(b - 30f - lw, 18f, b - 30f, 18f + lh), Paint(Paint.FILTER_BITMAP_FLAG))
+            }
+            y = 70f
+            c.drawRect(x0, y, x0 + kol.sum(), y + 28f, kopVlak)
+            val koppen = listOf("Datum", "Uur", "Naam", "Locatie") + REG_TAKEN.map { it.second }
+            var x = x0
+            koppen.forEachIndexed { i, k ->
+                if (i < 4) links(c, k, x + 4f, y + 8f, kol[i].toInt() - 6, 9f, true, Color.BLACK)
+                else tekst(c, k, x + kol[i] / 2f, y + 3f, kol[i].toInt() - 4, 8.5f, true, Color.BLACK)
+                x += kol[i]
+            }
+            y += 28f
+            c.drawLine(x0, y, x0 + kol.sum(), y, lijn)
+        }
+
+        nieuwePagina()
+        for (r in lijst) {
+            if (y + rijH > h - 30f) nieuwePagina()
+            val c = pagina!!.canvas
+            val cellen = listOf(dagF.format(Date(r.tijd)), uurF.format(Date(r.tijd)), r.naam, r.locatie)
+            var x = x0
+            cellen.forEachIndexed { i, t ->
+                val kort = TextUtils.ellipsize(t, TextPaint().apply { textSize = 9.5f }, kol[i] - 8f, TextUtils.TruncateAt.END).toString()
+                links(c, kort, x + 4f, y + 6f, kol[i].toInt() - 6, 9.5f, false, Color.BLACK)
+                x += kol[i]
+            }
+            REG_TAKEN.forEachIndexed { j, (k, _) ->
+                val i = 4 + j
+                if (k in r.taken) tekst(c, "✓", x + kol[i] / 2f, y + 3f, kol[i].toInt(), 13f, true, Color.rgb(15, 118, 110))
+                x += kol[i]
+            }
+            y += rijH
+            c.drawLine(x0, y, x0 + kol.sum(), y, lijn)
+        }
+        pagina?.let { doc.finishPage(it) }
         return doc
     }
 

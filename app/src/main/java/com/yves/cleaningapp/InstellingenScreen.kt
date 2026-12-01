@@ -144,10 +144,10 @@ fun InstellingenScreen(vm: AppViewModel) {
         SectieTitel("Meldingen")
         Kaart {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Pushmelding bij een nieuw probleem", Modifier.weight(1f))
+                Text("Pushmelding bij elke nieuwe melding", Modifier.weight(1f))
                 Switch(checked = meldingenAan, onCheckedChange = { meldingenAan = it; vm.prefs.meldingenAan = it })
             }
-            Text("Je krijgt meteen een melding op je gsm zodra iemand een probleem meldt of toegang vraagt.", color = Grijs, fontSize = 12.sp)
+            Text("Je krijgt meteen een melding op je gsm zodra iemand iets meldt (probleem of 😊) of toegang vraagt.", color = Grijs, fontSize = 12.sp)
             val pm = context.getSystemService(android.os.PowerManager::class.java)
             val batterijVrij = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
             HorizontalDivider()

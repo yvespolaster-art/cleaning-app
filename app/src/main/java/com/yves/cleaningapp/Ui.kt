@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.SentimentSatisfied
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
@@ -63,6 +64,7 @@ private data class Tab(val label: String, val icoon: ImageVector)
 private val tabs = listOf(
     Tab("Meldingen", Icons.AutoMirrored.Filled.List),
     Tab("Archief", Icons.Outlined.Inventory2),
+    Tab("Registratie", Icons.Outlined.FactCheck),
     Tab("QR", Icons.Outlined.QrCode2),
     Tab("Instellingen", Icons.Outlined.Settings),
 )
@@ -114,7 +116,8 @@ fun App(vm: AppViewModel = viewModel()) {
                     when (tab) {
                         0 -> MeldingenScreen(vm)
                         1 -> ArchiefScreen(vm)
-                        2 -> LocatiesScreen(vm)
+                        2 -> RegistratieScreen(vm)
+                        3 -> LocatiesScreen(vm)
                         else -> InstellingenScreen(vm)
                     }
                 }
@@ -269,4 +272,24 @@ fun openLink(context: Context, url: String) {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     } catch (_: ActivityNotFoundException) {
     }
+}
+
+/** Maandag 00:00 van de week waarin [ms] valt. */
+fun maandagVan(ms: Long): Long = Calendar.getInstance().apply {
+    timeInMillis = ms
+    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    val terug = (get(Calendar.DAY_OF_WEEK) + 5) % 7   // maandag = 0
+    add(Calendar.DAY_OF_YEAR, -terug)
+}.timeInMillis
+
+fun weekNummer(ms: Long): Int = Calendar.getInstance(java.util.Locale.forLanguageTag("nl-BE")).apply {
+    firstDayOfWeek = Calendar.MONDAY; minimalDaysInFirstWeek = 4; timeInMillis = ms
+}.get(Calendar.WEEK_OF_YEAR)
+
+/** Bv. "week 49 · 30 nov – 6 dec 2026" */
+fun weekTekst(maandag: Long): String {
+    val f = java.text.SimpleDateFormat("d MMM", java.util.Locale.forLanguageTag("nl-BE"))
+    val zondag = maandag + 6L * 86_400_000L + 3_600_000L
+    val jaar = Calendar.getInstance().apply { timeInMillis = zondag }.get(Calendar.YEAR)
+    return "week ${weekNummer(maandag)} · ${f.format(java.util.Date(maandag))} – ${f.format(java.util.Date(zondag))} $jaar"
 }
