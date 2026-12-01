@@ -45,7 +45,8 @@ fun InstellingenScreen(vm: AppViewModel) {
     }
 
     val context = LocalContext.current
-    LaunchedEffect(Unit) { vm.laadGebruikers(); vm.laadDashInstelling() }
+    val beheerder = vm.rol == "Beheerder"
+    LaunchedEffect(beheerder) { if (beheerder) { vm.laadGebruikers(); vm.laadDashInstelling() } }
 
     val volledigeNaam = vm.prefs.naam
     var voornaam by remember { mutableStateOf(vm.voornaam) }
@@ -62,7 +63,7 @@ fun InstellingenScreen(vm: AppViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Kop("Instellingen", vm.bezig, vm::laadGebruikers)
+        Kop("Instellingen", vm.bezig) { if (beheerder) vm.laadGebruikers() }
 
         SectieTitel("Mijn gegevens")
         Kaart {
@@ -87,6 +88,7 @@ fun InstellingenScreen(vm: AppViewModel) {
             }
         }
 
+        if (beheerder) {
         SectieTitel("Toegangsaanvragen")
         if (wachtend.isEmpty()) Text("Geen nieuwe aanvragen.", color = Grijs, fontSize = 14.sp)
         wachtend.forEach { g ->
@@ -124,6 +126,8 @@ fun InstellingenScreen(vm: AppViewModel) {
                     }
                 }
             }
+        }
+
         }
 
         if (vm.rol == "Beheerder") SectieTitel("Logboek")

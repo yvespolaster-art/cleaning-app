@@ -183,10 +183,12 @@ function api_(p) {
       case 'locatieVerwijderen':
         return json_({ ok: true, data: locatieVerwijderen_(p.id) });
       case 'gebruikers':
+        alleenBeheerder_(gebruiker, 'de gebruikers beheren');
         return json_({ ok: true, data: gebruikers_() });
       case 'gebruikerRegistraties':
         return json_({ ok: true, data: gebruikerRegistraties_(p.doel, p.aan === '1', gebruiker) });
       case 'gebruikerZetten':
+        alleenBeheerder_(gebruiker, 'mensen toelaten of verwijderen');
         return json_({ ok: true, data: gebruikerZetten_(p.doel, p.status, gebruiker) });
       case 'logboek':
         alleenBeheerder_(gebruiker);
@@ -292,7 +294,7 @@ function aanmelden_(ik) {
   });
   logboek_(ik.email, res.naam || ik.naam, nieuwWachtend ? 'Toegang gevraagd' : 'Ingelogd');
   if (nieuwWachtend) {
-    try { stuurPush_('Nieuwe toegangsaanvraag', ik.naam + ' (' + ik.email + ') vraagt toegang', 0); } catch (e) { console.log(e); }
+    try { stuurPush_('Nieuwe toegangsaanvraag', ik.naam + ' (' + ik.email + ') vraagt toegang', 0, true); } catch (e) { console.log(e); }
   }
   return res;
 }
@@ -309,8 +311,8 @@ function status_(email) {
   };
 }
 
-function alleenBeheerder_(g) {
-  if (!g.beheerder) throw fout_('Alleen de beheerder kan het logboek bekijken.', 'GEEN_BEHEERDER');
+function alleenBeheerder_(g, wat) {
+  if (!g.beheerder) throw fout_('Alleen de beheerder kan ' + (wat || 'het logboek bekijken') + '.', 'GEEN_BEHEERDER');
 }
 
 function controleer_(email) {

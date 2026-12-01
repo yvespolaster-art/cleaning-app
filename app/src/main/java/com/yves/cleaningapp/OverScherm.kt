@@ -30,7 +30,7 @@ val versies = listOf(
             "Registratie Sodexo: de kuisploeg scant, vult enkel de naam in en vinkt aan wat er gedaan is (zoals de papieren lijst)",
             "Vergaderzalen en bureau's krijgen een eigen scanpagina; de keuzes pas je zelf aan: voor de hele afdeling tegelijk (Instellingen → QR-code instellingen) of apart per QR (Wijzigen)",
             "Vuilbakje bij complimenten op het beginscherm",
-            "Logboek alleen zichtbaar voor de beheerder, met vuilbakje bij elke regel",
+            "Alleen de beheerder ziet het logboek (met vuilbakje per regel) en kan mensen toelaten of verwijderen",
             "Pushmelding als iemand het dashboard opent, vernieuwt of het lang open laat staan (om het half uur)",
             "Ook een pushmelding als iemand laat weten dat alles in orde is (😊)",
             "Nieuw tabblad Registratie: registraties per week bekijken, wissen en als PDF bewaren; oudere weken in het archief",
