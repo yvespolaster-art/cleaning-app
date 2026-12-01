@@ -740,16 +740,46 @@ function dashboardPagina_() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
+/**
+ * Meldt de beheerder wie het dashboard bekijkt:
+ * - bij openen of vernieuwen van de pagina: meteen een pushmelding;
+ * - blijft het open staan: om het half uur een herinnering.
+ */
+var DASH_HERINNER_MIN = 30;
+function dashboardMelden_(email, naam, bezoek) {
+  var props = PropertiesService.getScriptProperties();
+  var sleutel = 'dash_' + email;
+  var nu = Date.now();
+  var st = {};
+  try { st = JSON.parse(props.getProperty(sleutel) || '{}'); } catch (e) { st = {}; }
+  var tekst = null, titel = null;
+  if (bezoek) {
+    var vernieuwd = st.laatst && nu - st.laatst < 5 * 60 * 1000;
+    logboek_(email, naam, vernieuwd ? 'Dashboard vernieuwd' : 'Dashboard geopend');
+    st = { start: vernieuwd ? (st.start || nu) : nu, laatst: nu, push: nu };
+    titel = vernieuwd ? 'Dashboard vernieuwd' : 'Dashboard geopend';
+    tekst = naam + (vernieuwd ? ' heeft het dashboard vernieuwd' : ' bekijkt het online dashboard');
+  } else {
+    if (!st.start || nu - (st.laatst || 0) > 5 * 60 * 1000) st.start = nu;   // na een lange pauze: nieuwe sessie
+    st.laatst = nu;
+    if (nu - (st.push || 0) >= DASH_HERINNER_MIN * 60 * 1000) {
+      st.push = nu;
+      var min = Math.round((nu - st.start) / 60000);
+      titel = 'Dashboard staat nog open';
+      tekst = naam + ' heeft het dashboard al ' + (min >= 60 ? Math.floor(min / 60) + ' u ' + (min % 60) + ' min' : min + ' min') + ' open';
+    }
+  }
+  props.setProperty(sleutel, JSON.stringify(st));
+  if (tekst && !isBeheerderMail_(email)) {
+    try { stuurPush_(titel, tekst, 0, true); } catch (e) { console.log(e); }
+  }
+}
+
 /** Wordt aangeroepen vanuit het dashboard, na inloggen. [week] = een dag in de gewenste week (JJJJ-MM-DD) of leeg. */
 function dashboardGegevens(idToken, week, bezoek) {
   var ik = wieIsHet_(idToken);
   var g = controleer_(ik.email);
-  if (bezoek) {
-    logboek_(ik.email, g.naam || ik.naam, 'Dashboard geopend');
-    if (!isBeheerderMail_(ik.email)) {
-      try { stuurPush_('Dashboard geopend', (g.naam || ik.naam) + ' bekijkt het online dashboard', 0, true); } catch (e) { console.log(e); }
-    }
-  }
+  dashboardMelden_(ik.email, g.naam || ik.naam, bezoek);
   var dag = /^\d{4}-\d{2}-\d{2}$/.test(String(week || '')) ? new Date(week + 'T12:00:00') : new Date();
   dag.setHours(0, 0, 0, 0);
   dag.setDate(dag.getDate() - (dag.getDay() + 6) % 7);   // maandag
