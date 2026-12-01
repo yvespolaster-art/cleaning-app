@@ -332,10 +332,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun locatieOpslaan(
         id: String?, gebouw: String, verdieping: String, ruimte: String, plaats: String,
-        nummer: String, soort: QrSoort, metPdf: Boolean, klaar: () -> Unit,
+        nummer: String, soort: QrSoort, keuzes: List<String>, metPdf: Boolean, klaar: () -> Unit,
     ) = doe {
         val naam = maakNaam(gebouw, verdieping, ruimte, plaats, nummer)
-        val l = prefs.api().locatieOpslaan(id, gebouw, verdieping, ruimte, plaats, nummer, naam, soort)
+        val l = prefs.api().locatieOpslaan(id, gebouw, verdieping, ruimte, plaats, nummer, naam, soort, keuzes)
         locaties = prefs.api().locaties()
         klaar()
         bericht = if (id == null) "QR-code toegevoegd" else "QR-code gewijzigd"

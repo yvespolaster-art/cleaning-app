@@ -33,7 +33,6 @@ fun KeuzesScherm(vm: AppViewModel, soort: QrSoort, terug: () -> Unit) {
             lijst.clear(); lijst.addAll(k.filter { it != "Iets anders" }); geladen = true
         }
     }
-    var nieuw by remember { mutableStateOf("") }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -49,44 +48,14 @@ fun KeuzesScherm(vm: AppViewModel, soort: QrSoort, terug: () -> Unit) {
         }
         Text(
             "Dit zijn de vakken die mensen zien na \"Er is een probleem\" bij alle QR-codes van ${soort.label}. " +
-                "\"Iets anders\" staat er altijd als laatste bij.",
+                "\"Iets anders\" staat er altijd als laatste bij. QR-codes met eigen keuzes (in te stellen bij Wijzigen) houden hun eigen lijst.",
             color = Grijs, fontSize = 13.sp,
         )
 
         if (!geladen) {
             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else {
-            Kaart {
-                lijst.forEachIndexed { i, k ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            k, { lijst[i] = it.take(40) }, singleLine = true, modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
-                        )
-                        IconButton(onClick = { if (i > 0) { val x = lijst.removeAt(i); lijst.add(i - 1, x) } }, enabled = i > 0) {
-                            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Hoger")
-                        }
-                        IconButton(onClick = { if (i < lijst.lastIndex) { val x = lijst.removeAt(i); lijst.add(i + 1, x) } }, enabled = i < lijst.lastIndex) {
-                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Lager")
-                        }
-                        IconButton(onClick = { lijst.removeAt(i) }) {
-                            Icon(Icons.Outlined.Delete, contentDescription = "Verwijderen", tint = Rood)
-                        }
-                    }
-                }
-                Text("Iets anders (altijd)", color = Grijs, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    nieuw, { nieuw = it.take(40) }, label = { Text("Nieuwe keuze (bv. Koffiemachine vuil)") },
-                    singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
-                )
-                Button(
-                    onClick = { if (nieuw.isNotBlank()) { lijst.add(nieuw.trim()); nieuw = "" } },
-                    enabled = nieuw.isNotBlank() && lijst.size < 9, shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = soort.kleur),
-                ) { Text("Toevoegen") }
-            }
+            KeuzeLijst(lijst, soort.kleur)
             Button(
                 onClick = { vm.keuzesOpslaan(soort, lijst.map { it.trim() }.filter { it.isNotBlank() }, terug) },
                 enabled = !vm.bezig && lijst.any { it.isNotBlank() },
@@ -94,5 +63,42 @@ fun KeuzesScherm(vm: AppViewModel, soort: QrSoort, terug: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = soort.kleur),
             ) { Text("Opslaan") }
         }
+    }
+}
+
+/** Bewerkbare lijst met keuzes (wijzigen, verplaatsen, verwijderen, toevoegen). "Iets anders" staat er altijd bij. */
+@Composable
+fun KeuzeLijst(lijst: SnapshotStateList<String>, kleur: Color) {
+    var nieuw by remember { mutableStateOf("") }
+    Kaart {
+        lijst.forEachIndexed { i, k ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    k, { lijst[i] = it.take(40) }, singleLine = true, modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp),
+                )
+                IconButton(onClick = { val x = lijst.removeAt(i); lijst.add(i - 1, x) }, enabled = i > 0) {
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Hoger")
+                }
+                IconButton(onClick = { val x = lijst.removeAt(i); lijst.add(i + 1, x) }, enabled = i < lijst.lastIndex) {
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Lager")
+                }
+                IconButton(onClick = { lijst.removeAt(i) }) {
+                    Icon(Icons.Outlined.Delete, contentDescription = "Verwijderen", tint = Rood)
+                }
+            }
+        }
+        Text("Iets anders (altijd)", color = Grijs, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            nieuw, { nieuw = it.take(40) }, label = { Text("Nieuwe keuze (bv. Koffiemachine vuil)") },
+            singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
+        )
+        Button(
+            onClick = { if (nieuw.isNotBlank()) { lijst.add(nieuw.trim()); nieuw = "" } },
+            enabled = nieuw.isNotBlank() && lijst.size < 9, shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = kleur),
+        ) { Text("Toevoegen") }
     }
 }

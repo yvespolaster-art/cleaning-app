@@ -55,8 +55,9 @@ fun LocatiesScreen(vm: AppViewModel) {
             soort = bestaand?.soort ?: soort,
             bezig = vm.bezig,
             onAnnuleer = { nieuw = false; bewerk = null },
-            onOpslaan = { g, v, r, p, n, pdf ->
-                vm.locatieOpslaan(bestaand?.id, g, v, r, p, n, bestaand?.soort ?: soort, pdf) { nieuw = false; bewerk = null }
+            vm = vm,
+            onOpslaan = { g, v, r, p, n, keuzes, pdf ->
+                vm.locatieOpslaan(bestaand?.id, g, v, r, p, n, bestaand?.soort ?: soort, keuzes, pdf) { nieuw = false; bewerk = null }
             },
         )
         return
@@ -169,7 +170,10 @@ fun LocatiesScreen(vm: AppViewModel) {
                                     .padding(horizontal = 16.dp, vertical = 15.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(l.naam, modifier = Modifier.weight(1f), fontSize = 15.sp)
+                                Column(Modifier.weight(1f)) {
+                                    Text(l.naam, fontSize = 15.sp)
+                                    if (l.keuzes.isNotEmpty()) Text("Eigen keuzes", fontSize = 12.sp, color = l.soort.kleur, fontWeight = FontWeight.SemiBold)
+                                }
                                 if (isGekozen) Text("Getoond", color = Teal, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 else Text("QR ›", color = Grijs, fontSize = 13.sp)
                             }
@@ -232,7 +236,8 @@ private fun LocatieFormulier(
     soort: QrSoort,
     bezig: Boolean,
     onAnnuleer: () -> Unit,
-    onOpslaan: (String, String, String, String, String, Boolean) -> Unit,
+    vm: AppViewModel,
+    onOpslaan: (String, String, String, String, String, List<String>, Boolean) -> Unit,
 ) {
     BackHandler(onBack = onAnnuleer)
     val ruimtes = soort.ruimtes
@@ -246,6 +251,10 @@ private fun LocatieFormulier(
     var ruimteAnders by remember { mutableStateOf(ruimte !in ruimtes) }
     var plaatsAnders by remember { mutableStateOf(plaats !in plaatsen) }
     val naam = maakNaam(gebouw, verdieping, ruimte, plaats, nummer)
+    var eigen by remember { mutableStateOf(bestaand?.keuzes?.isNotEmpty() == true) }
+    val eigenLijst = remember { mutableStateListOf<String>().apply { addAll(bestaand?.keuzes ?: emptyList()) } }
+    LaunchedEffect(Unit) { if (soort != QrSoort.Registratie && vm.keuzes.isEmpty()) vm.laadKeuzes() }
+    val keuzesVoorOpslaan = { if (eigen && soort != QrSoort.Registratie) eigenLijst.map { it.trim() }.filter { it.isNotBlank() } else emptyList() }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -319,14 +328,39 @@ private fun LocatieFormulier(
             Text(soort.stickerTekst, fontSize = 12.sp, color = Grijs)
         }
 
-        val ok = ruimte.isNotBlank() && !bezig
+        if (soort != QrSoort.Registratie) {
+            Text("Keuzes bij het scannen", fontWeight = FontWeight.SemiBold)
+            Kaart {
+                Row(Modifier.fillMaxWidth().clickable { eigen = false }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = !eigen, onClick = { eigen = false })
+                    Column {
+                        Text("Zoals de afdeling (alle ${soort.label} tegelijk)", fontSize = 14.sp)
+                        val afd = vm.keuzes[soort.code]?.filter { it != "Iets anders" }
+                        if (afd != null) Text(afd.joinToString(" · "), color = Grijs, fontSize = 12.sp)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().clickable {
+                    if (!eigen && eigenLijst.isEmpty()) eigenLijst.addAll(vm.keuzes[soort.code]?.filter { it != "Iets anders" } ?: emptyList())
+                    eigen = true
+                }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = eigen, onClick = {
+                        if (!eigen && eigenLijst.isEmpty()) eigenLijst.addAll(vm.keuzes[soort.code]?.filter { it != "Iets anders" } ?: emptyList())
+                        eigen = true
+                    })
+                    Text("Eigen keuzes voor deze QR (apart)", fontSize = 14.sp)
+                }
+            }
+            if (eigen) KeuzeLijst(eigenLijst, soort.kleur)
+        }
+
+        val ok = ruimte.isNotBlank() && !bezig && (!eigen || eigenLijst.any { it.isNotBlank() } || soort == QrSoort.Registratie)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), false) },
+                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), false) },
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
             ) { Text("Opslaan") }
             Button(
-                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), true) },
+                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), true) },
                 colors = ButtonDefaults.buttonColors(containerColor = soort.kleur),
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
             ) { Text("Opslaan & PDF") }

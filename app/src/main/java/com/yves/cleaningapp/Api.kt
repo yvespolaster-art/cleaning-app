@@ -35,6 +35,8 @@ data class Locatie(
     val nummer: String,
     val naam: String,
     val soort: QrSoort = QrSoort.Sanitair,
+    /** Eigen keuzes voor deze ene QR; leeg = die van de afdeling. */
+    val keuzes: List<String> = emptyList(),
 )
 
 data class Gebruiker(
@@ -151,6 +153,7 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         id = o.tekst("id"), gebouw = o.tekst("gebouw"), verdieping = o.tekst("verdieping"),
         ruimte = o.tekst("ruimte"), plaats = o.tekst("plaats"), nummer = o.tekst("nummer"),
         naam = o.tekst("naam"), soort = QrSoort.van(o.tekst("soort")),
+        keuzes = o.optJSONArray("keuzes")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
     )
 
     private fun loginStatus(o: JSONObject) = LoginStatus(
@@ -212,11 +215,12 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
 
     suspend fun locatieOpslaan(
         id: String?, gebouw: String, verdieping: String, ruimte: String,
-        plaats: String, nummer: String, naam: String, soort: QrSoort,
+        plaats: String, nummer: String, naam: String, soort: QrSoort, keuzes: List<String> = emptyList(),
     ): Locatie {
         val p = mutableMapOf(
             "action" to "locatieOpslaan", "gebouw" to gebouw, "verdieping" to verdieping,
             "ruimte" to ruimte, "plaats" to plaats, "nummer" to nummer, "naam" to naam, "soort" to soort.code,
+            "keuzes" to if (keuzes.isEmpty()) "" else org.json.JSONArray(keuzes).toString(),
         )
         if (id != null) p["id"] = id
         return locatie(vraag(p).getJSONObject("data"))
