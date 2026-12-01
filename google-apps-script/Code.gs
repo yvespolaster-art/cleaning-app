@@ -51,6 +51,9 @@ var TAKEN = [
 var FIREBASE_PROJECT = 'cleaning-melding-app';
 var FIREBASE_API_KEY = 'AIzaSyAPqb-_8X9sLr_kefD8o7OdOEfSlieiyRA';
 
+/** Vaste link van de web-app (de implementatie die de app en de QR-codes gebruiken). */
+var WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzF0MFCIRiDOEi1-A5j4P00APBKe4PDUEojaTAy1AOC3NZdGHDCxAUrwdtL0qe_7P3QEg/exec';
+
 /** Sodexo-logo onderaan het scanformulier. */
 var SODEXO_LOGO = 'https://raw.githubusercontent.com/yvespolaster-art/cleaning-app/main/logos/sodexo.png';
 
@@ -70,7 +73,7 @@ function onOpen() {
 
 /** Menu: toont de link naar het online dashboard. */
 function toonDashboard() {
-  var url = ScriptApp.getService().getUrl() + '?dash=' + dashSleutel_();
+  var url = WEB_APP_URL + '?dash=' + dashSleutel_();
   var html = HtmlService.createHtmlOutput(
     '<p style="font-family:sans-serif">Open het dashboard (bewaar de link als bladwijzer):</p>' +
     '<p style="font-family:sans-serif"><a href="' + url + '" target="_blank">Dashboard openen</a></p>' +
@@ -102,6 +105,7 @@ function doGet(e) {
   if (p.action) return api_(p);
   if (p.loc) return scanPagina_(p.loc);
   if (p.dash) return dashboardPagina_(p.dash, Number(p.dagen) || 7);
+  if (p.voorbeeld === 'registratie') return registratiePagina_({ id: 'voorbeeld', naam: 'Voorbeeld · WC dames · Gelijkvloers' });
   return HtmlService.createHtmlOutput('<p style="font-family:sans-serif">Cleaning app is actief.</p>');
 }
 
@@ -144,7 +148,7 @@ function api_(p) {
       case 'logboekWissen':
         return json_({ ok: true, data: logboekWissen_() });
       case 'dashboard':
-        return json_({ ok: true, data: { url: ScriptApp.getService().getUrl() + '?dash=' + dashSleutel_() } });
+        return json_({ ok: true, data: { url: WEB_APP_URL + '?dash=' + dashSleutel_() } });
       case 'pushToken':
         return json_({ ok: true, data: pushTokenBewaren_(ik.email, p.push) });
       default:
