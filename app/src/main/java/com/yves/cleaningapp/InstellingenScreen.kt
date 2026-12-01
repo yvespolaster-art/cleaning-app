@@ -126,8 +126,8 @@ fun InstellingenScreen(vm: AppViewModel) {
             }
         }
 
-        SectieTitel("Logboek")
-        Kaart(Modifier.clickable { toonLogboek = true }) {
+        if (vm.rol == "Beheerder") SectieTitel("Logboek")
+        if (vm.rol == "Beheerder") Kaart(Modifier.clickable { toonLogboek = true }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.History, contentDescription = null, tint = Teal)
                 Spacer(Modifier.width(12.dp))

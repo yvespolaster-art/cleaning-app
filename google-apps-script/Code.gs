@@ -189,10 +189,13 @@ function api_(p) {
       case 'gebruikerZetten':
         return json_({ ok: true, data: gebruikerZetten_(p.doel, p.status, gebruiker) });
       case 'logboek':
+        alleenBeheerder_(gebruiker);
         return json_({ ok: true, data: logboekLijst_() });
       case 'logboekVerwijderen':
+        alleenBeheerder_(gebruiker);
         return json_({ ok: true, data: logboekRegelVerwijderen_(p.tijd, p.email, p.actie) });
       case 'logboekWissen':
+        alleenBeheerder_(gebruiker);
         return json_({ ok: true, data: logboekWissen_() });
       case 'keuzes':
         return json_({ ok: true, data: keuzes_() });
@@ -304,6 +307,10 @@ function status_(email) {
     status: status, rol: isBeheerderMail_(r[0]) ? 'Beheerder' : String(r[4]),
     naam: String(r[1]), voornaam: String(r[2]), email: String(r[0])
   };
+}
+
+function alleenBeheerder_(g) {
+  if (!g.beheerder) throw fout_('Alleen de beheerder kan het logboek bekijken.', 'GEEN_BEHEERDER');
 }
 
 function controleer_(email) {
