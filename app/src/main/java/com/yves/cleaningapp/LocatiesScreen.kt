@@ -109,7 +109,7 @@ fun LocatiesScreen(vm: AppViewModel) {
         if (gekozen != null) {
             item(key = "gekozen_${gekozen.id}") {
                 val link = vm.scanLink(gekozen.id)
-                val beeld = remember(link) { QrPdf.qr(link, 480).asImageBitmap() }
+                val beeld = remember(link) { QrPdf.qr(link, 480, kleur = gekozen.soort.kleurInt).asImageBitmap() }
                 Kaart(Modifier.border(2.dp, gekozen.soort.kleur, RoundedCornerShape(16.dp))) {
                     Text(gekozen.soort.stickerTitel, color = gekozen.soort.kleur, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {

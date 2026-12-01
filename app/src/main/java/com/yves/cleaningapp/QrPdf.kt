@@ -37,7 +37,7 @@ object QrPdf {
     private val GRIJS = Color.rgb(86, 96, 107)
 
     /** QR-code; met [logo] komt dat in het midden (extra foutcorrectie zodat hij toch scant). */
-    fun qr(tekst: String, grootte: Int = 600, logo: Bitmap? = null): Bitmap {
+    fun qr(tekst: String, grootte: Int = 600, logo: Bitmap? = null, kleur: Int = Color.BLACK): Bitmap {
         val hints = mapOf(
             EncodeHintType.MARGIN to 1,
             EncodeHintType.ERROR_CORRECTION to if (logo != null) ErrorCorrectionLevel.H else ErrorCorrectionLevel.M,
@@ -47,7 +47,7 @@ object QrPdf {
         val px = IntArray(grootte * grootte)
         for (y in 0 until grootte) {
             for (x in 0 until grootte) {
-                px[y * grootte + x] = if (m.get(x, y)) Color.BLACK else Color.WHITE
+                px[y * grootte + x] = if (m.get(x, y)) kleur else Color.WHITE
             }
         }
         val bmp = Bitmap.createBitmap(px, grootte, grootte, Bitmap.Config.ARGB_8888)
@@ -103,7 +103,7 @@ object QrPdf {
                 c.drawRoundRect(RectF(50f, 60f, A4_B - 50f, 150f), 28f, 28f, vol)
                 c.drawRect(50f, 120f, A4_B - 50f, 150f, vol)
                 tekst(c, soort.stickerTitel, A4_B / 2f, 84f, 460, 32f, true, Color.WHITE)
-                c.drawBitmap(qr(link, 720), null, RectF(117f, 185f, 478f, 546f), scherp)
+                c.drawBitmap(qr(link, 720, kleur = soort.kleurInt), null, RectF(117f, 185f, 478f, 546f), scherp)
                 val y = tekst(c, naam, A4_B / 2f, 575f, 460, 24f, true)
                 tekst(c, soort.stickerTekst, A4_B / 2f, y + 14f, 460, 17f, false, GRIJS)
                 if (sodexoLogo != null) {
@@ -134,7 +134,7 @@ object QrPdf {
                     val mid = x + celB / 2f
                     tekst(c, soort.stickerTitel, mid, y + 13f, (celB - 24).toInt(), 13f, true, Color.WHITE)
                     val q = 150f
-                    c.drawBitmap(qr(link, 450), null, RectF(mid - q / 2, y + 42f, mid + q / 2, y + 42f + q), scherp)
+                    c.drawBitmap(qr(link, 450, kleur = soort.kleurInt), null, RectF(mid - q / 2, y + 42f, mid + q / 2, y + 42f + q), scherp)
                     val y2 = tekst(c, naam, mid, y + 198f, (celB - 24).toInt(), 12f, true)
                     tekst(c, soort.stickerTekst, mid, y2 + 4f, (celB - 24).toInt(), 9f, false, GRIJS)
                     if (sodexoLogo != null) {

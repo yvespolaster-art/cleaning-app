@@ -34,6 +34,7 @@ val versies = listOf(
             "Nieuw tabblad Registratie: registraties per week bekijken, wissen en als PDF bewaren; oudere weken in het archief",
             "Online dashboard met login en per week, met 2 tabellen: meldingen en registraties",
             "Sodexo-logo onderaan de QR-stickers en onderaan het scanformulier",
+            "QR-codes in de kleur van hun afdeling (groen, rood, blauw, zwart)",
             "Sneller: de app toont meteen de laatste meldingen en haalt de nieuwe in één keer op",
             "Sneller inloggen (één stap minder, wachtwoord bewaren pas achteraf)",
             "Opgelost en vuilbakje: de melding verdwijnt meteen",
