@@ -1,4 +1,4 @@
 # Welke versie krijgen de gebruikers als update aangeboden?
 #   nieuwste  -> elke nieuwe build wordt meteen aangeboden
 #   v11       -> nieuwe builds worden wel gebouwd, maar nog NIET aangeboden (tegenhouden)
-v11
+nieuwste
