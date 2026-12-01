@@ -424,7 +424,7 @@
     // Start: onthouden login gebruiken, anders het inlogscherm
     verversToken = lees('dashRT');
     if (verversToken) { $('loginknop').disabled = true; $('loginknop').textContent = 'Bezig…'; nieuwToken().then(function () { laad(true); }, function () { toonLogin(''); }); }
-    setInterval(function () { if (D && D.dezeWeek && idToken) laad(false); }, 60000);
+    setInterval(function () { if (D && idToken) laad(false); }, 60000);
   </script>
 </body>
 </html>
