@@ -190,6 +190,8 @@ function api_(p) {
         return json_({ ok: true, data: gebruikerZetten_(p.doel, p.status, gebruiker) });
       case 'logboek':
         return json_({ ok: true, data: logboekLijst_() });
+      case 'logboekVerwijderen':
+        return json_({ ok: true, data: logboekRegelVerwijderen_(p.tijd, p.email, p.actie) });
       case 'logboekWissen':
         return json_({ ok: true, data: logboekWissen_() });
       case 'keuzes':
@@ -388,6 +390,21 @@ function logboekLijst_() {
   var r = rijen_(TAB_LOGBOEK).rijen.filter(function (x) { return x[0] !== ''; });
   return r.slice(-300).reverse().map(function (x) {
     return { tijd: ms_(x[0]), email: String(x[1]), naam: String(x[2]), actie: String(x[3]) };
+  });
+}
+
+/** Eén regel uit het logboek verwijderen (gezocht op tijd, e-mail en actie). */
+function logboekRegelVerwijderen_(tijd, email, actie) {
+  return metSlot_(function () {
+    var t = rijen_(TAB_LOGBOEK);
+    for (var i = t.rijen.length - 1; i >= 0; i--) {
+      var r = t.rijen[i];
+      if (ms_(r[0]) === Number(tijd) && String(r[1]) === String(email) && String(r[3]) === String(actie)) {
+        t.sh.deleteRow(i + 2);
+        return true;
+      }
+    }
+    throw new Error('Deze regel staat niet meer in het logboek');
   });
 }
 

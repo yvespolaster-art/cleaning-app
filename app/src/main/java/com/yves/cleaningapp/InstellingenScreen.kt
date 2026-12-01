@@ -286,6 +286,7 @@ private fun LogboekScherm(vm: AppViewModel, terug: () -> Unit) {
                         Text("${l.naam.ifBlank { l.email }} · ${l.actie}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Text("${l.email} · ${tijdTekst(l.tijd)}", fontSize = 12.sp, color = Grijs)
                     }
+                    Vuilbak("Deze regel uit het logboek") { vm.logboekRegelVerwijderen(l) }
                 }
             }
         }

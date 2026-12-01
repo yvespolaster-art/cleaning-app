@@ -194,6 +194,10 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         }
     }
 
+    suspend fun logboekVerwijderen(l: LogItem) {
+        vraag(mapOf("action" to "logboekVerwijderen", "tijd" to l.tijd.toString(), "email" to l.email, "actie" to l.actie))
+    }
+
     suspend fun logboekWissen() {
         vraag(mapOf("action" to "logboekWissen"))
     }

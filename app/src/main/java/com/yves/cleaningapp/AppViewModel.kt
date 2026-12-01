@@ -307,6 +307,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun laadLogboek() = doe { logboek = prefs.api().logboek() }
 
+    fun logboekRegelVerwijderen(l: LogItem) {
+        logboek = logboek - l
+        doe {
+            try {
+                prefs.api().logboekVerwijderen(l)
+            } catch (e: Exception) {
+                logboek = prefs.api().logboek(); throw e
+            }
+        }
+    }
+
     fun logboekWissen() = doe {
         prefs.api().logboekWissen()
         logboek = emptyList()
