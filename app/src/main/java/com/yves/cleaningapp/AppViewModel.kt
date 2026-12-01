@@ -428,6 +428,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /* ---------- Online dashboard ---------- */
 
+    var dashRegistraties by mutableStateOf(true)
+        private set
+
+    fun laadDashInstelling() = doe { dashRegistraties = prefs.api().dashRegistraties() }
+
+    fun zetDashRegistraties(aan: Boolean) {
+        dashRegistraties = aan
+        doe {
+            try {
+                dashRegistraties = prefs.api().dashRegistraties(aan)
+            } catch (e: Exception) {
+                dashRegistraties = !aan; throw e
+            }
+            bericht = if (aan) "Registraties staan op het dashboard" else "Registraties staan niet meer op het dashboard"
+        }
+    }
+
     fun openDashboard(kopieer: Boolean) = doe {
         val url = prefs.api().dashboard()
         if (kopieer) {

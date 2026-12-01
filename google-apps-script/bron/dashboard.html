@@ -122,7 +122,6 @@
     </div>
     <button type="button" class="nu" id="deze" onclick="gaNaar(0, true)">Deze week</button>
     <select id="loc" onchange="teken()"><option value="">Alle locaties</option></select>
-    <label class="schakel" id="regschakel"><input type="checkbox" id="toonreg" onchange="regAanUit()"><span class="sl"></span>Registraties tonen</label>
     <input id="zoek" placeholder="Zoek op naam of opmerking…" oninput="teken()">
   </div>
   <div class="wrap" id="qrwrap" hidden>
@@ -282,15 +281,12 @@
     }
 
     var tab = 'm';
-    var regAan = lees('dashReg') !== 'uit';
-    $('toonreg').checked = regAan;
-    function regAanUit() { regAan = $('toonreg').checked; bewaar('dashReg', regAan ? '' : 'uit'); teken(); }
+    var regAan = true;   // aan/uit gebeurt in de app
     function toonTab(t) {
       tab = t;
       ['m', 'q'].forEach(function (x) { $('tab-' + x).classList.toggle('aan', x === t); });
       $('overzicht').hidden = t === 'q'; $('qrwrap').hidden = t !== 'q';
       var w = document.querySelector('.week'); w.hidden = t === 'q'; $('deze').hidden = t === 'q' || D.dezeWeek;
-      $('regschakel').hidden = t === 'q' || !D.registraties;
       if (t === 'q') tekenQr();
     }
     var KLEUR = { Sanitair: '#1B8A4B', Registratie: '#C62828', Vergaderzaal: '#1E5BB8', Bureau: '#17202A' };
@@ -401,7 +397,6 @@
     function teken() {
       $('tabs').hidden = !D.qrs;
       if (tab === 'q' && !D.qrs) tab = 'm';
-      $('regschakel').hidden = tab === 'q' || !D.registraties;
       $('regkaart').hidden = !D.registraties || !regAan;
       if (tab === 'q') { tekenQr(); return; }
       var m = filter(D.meldingen), r = filter(D.registraties || []);

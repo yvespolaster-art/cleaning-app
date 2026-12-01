@@ -45,7 +45,7 @@ fun InstellingenScreen(vm: AppViewModel) {
     }
 
     val context = LocalContext.current
-    LaunchedEffect(Unit) { vm.laadGebruikers() }
+    LaunchedEffect(Unit) { vm.laadGebruikers(); vm.laadDashInstelling() }
 
     val volledigeNaam = vm.prefs.naam
     var voornaam by remember { mutableStateOf(vm.voornaam) }
@@ -159,7 +159,16 @@ fun InstellingenScreen(vm: AppViewModel) {
         SectieTitel("Online dashboard")
         Kaart {
             Text("Bekijk op je pc alle binnenkomende meldingen en wie wat waar gekuist heeft (Registratie Sodexo).", fontSize = 14.sp)
-            Text("Iedereen met de link kan kijken: deel hem alleen met wie het mag zien.", color = Grijs, fontSize = 12.sp)
+            Text("Inloggen met je account van de app. Wie er inlogt, staat in het logboek.", color = Grijs, fontSize = 12.sp)
+            if (vm.rol == "Beheerder") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Registraties tonen op het dashboard", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Uit = niemand ziet de registraties op het dashboard (in de app blijven ze)", color = Grijs, fontSize = 12.sp)
+                    }
+                    Switch(checked = vm.dashRegistraties, onCheckedChange = { vm.zetDashRegistraties(it) })
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { vm.openDashboard(kopieer = false) }, enabled = !vm.bezig, shape = RoundedCornerShape(10.dp)) {
                     Text("Dashboard openen")

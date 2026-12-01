@@ -230,6 +230,13 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         return locatie(vraag(p).getJSONObject("data"))
     }
 
+    /** Registraties op het dashboard tonen: opvragen (aan = null) of zetten. */
+    suspend fun dashRegistraties(aan: Boolean? = null): Boolean {
+        val p = mutableMapOf("action" to "dashRegistraties")
+        if (aan != null) p["aan"] = if (aan) "1" else "0"
+        return vraag(p).optBoolean("data", true)
+    }
+
     /** Link naar het online dashboard (met geheime sleutel). */
     suspend fun dashboard(): String = vraag(mapOf("action" to "dashboard")).getJSONObject("data").tekst("url")
 

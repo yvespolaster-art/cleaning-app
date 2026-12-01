@@ -37,7 +37,7 @@ val versies = listOf(
             "QR-codes in de kleur van hun afdeling (groen, rood, blauw, zwart)",
             "QR-codes apart aanvinken en als PDF maken: 2 per blad (A6) met snijlijnen",
             "Beheerder kiest per gebruiker of die de registraties mag zien",
-            "Dashboard: meldingen en registraties per week (registraties met een schakelaar te verbergen)",
+            "Dashboard: meldingen en registraties per week; registraties op het dashboard aan/uit in de app (Instellingen)",
             "Sneller: de app toont meteen de laatste meldingen en haalt de nieuwe in één keer op",
             "Sneller inloggen (één stap minder, wachtwoord bewaren pas achteraf)",
             "Opgelost en vuilbakje: de melding verdwijnt meteen",
