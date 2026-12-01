@@ -36,10 +36,11 @@ object QrPdf {
     private val TEAL = Color.rgb(11, 110, 120)
     private val GRIJS = Color.rgb(86, 96, 107)
 
-    fun qr(tekst: String, grootte: Int = 600): Bitmap {
+    /** QR-code; met [logo] komt dat in het midden (extra foutcorrectie zodat hij toch scant). */
+    fun qr(tekst: String, grootte: Int = 600, logo: Bitmap? = null): Bitmap {
         val hints = mapOf(
             EncodeHintType.MARGIN to 1,
-            EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
+            EncodeHintType.ERROR_CORRECTION to if (logo != null) ErrorCorrectionLevel.H else ErrorCorrectionLevel.M,
             EncodeHintType.CHARACTER_SET to "UTF-8",
         )
         val m = QRCodeWriter().encode(tekst, BarcodeFormat.QR_CODE, grootte, grootte, hints)
@@ -49,7 +50,18 @@ object QrPdf {
                 px[y * grootte + x] = if (m.get(x, y)) Color.BLACK else Color.WHITE
             }
         }
-        return Bitmap.createBitmap(px, grootte, grootte, Bitmap.Config.ARGB_8888)
+        val bmp = Bitmap.createBitmap(px, grootte, grootte, Bitmap.Config.ARGB_8888)
+        if (logo == null) return bmp
+        val uit = bmp.copy(Bitmap.Config.ARGB_8888, true)
+        val c = Canvas(uit)
+        val lw = grootte * 0.30f
+        val lh = lw * logo.height / logo.width
+        val vak = RectF((grootte - lw) / 2f - grootte * 0.025f, (grootte - lh) / 2f - grootte * 0.02f,
+            (grootte + lw) / 2f + grootte * 0.025f, (grootte + lh) / 2f + grootte * 0.02f)
+        c.drawRoundRect(vak, grootte * 0.02f, grootte * 0.02f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        c.drawBitmap(logo, null, RectF((grootte - lw) / 2f, (grootte - lh) / 2f, (grootte + lw) / 2f, (grootte + lh) / 2f),
+            Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        return uit
     }
 
     private fun tekst(
@@ -91,7 +103,7 @@ object QrPdf {
                 c.drawRoundRect(RectF(50f, 60f, A4_B - 50f, 150f), 28f, 28f, vol)
                 c.drawRect(50f, 120f, A4_B - 50f, 150f, vol)
                 tekst(c, soort.stickerTitel, A4_B / 2f, 84f, 460, 32f, true, Color.WHITE)
-                c.drawBitmap(qr(link, 720), null, RectF(117f, 185f, 478f, 546f), scherp)
+                c.drawBitmap(qr(link, 720, sodexoLogo), null, RectF(117f, 185f, 478f, 546f), scherp)
                 val y = tekst(c, naam, A4_B / 2f, 575f, 460, 24f, true)
                 tekst(c, soort.stickerTekst, A4_B / 2f, y + 14f, 460, 17f, false, GRIJS)
                 if (sodexoLogo != null) {
@@ -122,7 +134,7 @@ object QrPdf {
                     val mid = x + celB / 2f
                     tekst(c, soort.stickerTitel, mid, y + 13f, (celB - 24).toInt(), 13f, true, Color.WHITE)
                     val q = 150f
-                    c.drawBitmap(qr(link, 450), null, RectF(mid - q / 2, y + 42f, mid + q / 2, y + 42f + q), scherp)
+                    c.drawBitmap(qr(link, 450, sodexoLogo), null, RectF(mid - q / 2, y + 42f, mid + q / 2, y + 42f + q), scherp)
                     val y2 = tekst(c, naam, mid, y + 198f, (celB - 24).toInt(), 12f, true)
                     tekst(c, soort.stickerTekst, mid, y2 + 4f, (celB - 24).toInt(), 9f, false, GRIJS)
                     if (sodexoLogo != null) {
