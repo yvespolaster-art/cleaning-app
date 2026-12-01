@@ -734,9 +734,7 @@ function dashboardGegevens(idToken, week, bezoek) {
     alleLocaties: locaties_().map(function (l) { return { id: l.id, naam: l.naam, soort: l.soort }; }),
     meldingen: meldingen_(false, 0).filter(binnen).sort(function (a, b) { return b.tijd - a.tijd; }),
     registraties: g.registraties ? registraties_(vanaf).filter(binnen) : null,
-    qrs: g.beheerder ? locaties_().map(function (l) {
-      return { id: l.id, naam: l.naam, soort: l.soort, link: WEB_APP_URL + '?loc=' + encodeURIComponent(l.id) };
-    }) : null
+    qrs: null   // QR-codes alleen in de app, niet op het dashboard
   };
 }
 
