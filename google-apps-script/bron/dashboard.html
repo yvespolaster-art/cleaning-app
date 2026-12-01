@@ -104,8 +104,9 @@
     <img src="<?= sodexoLogo ?>" alt="Sodexo">
   </header>
   <div class="balk">
-    <div class="tabs" id="tabs" hidden>
-      <button type="button" id="tab-o" class="aan" onclick="toonTab('o')">Overzicht</button>
+    <div class="tabs" id="tabs">
+      <button type="button" id="tab-m" class="aan" onclick="toonTab('m')">Meldingen</button>
+      <button type="button" id="tab-r" onclick="toonTab('r')">Registraties</button>
       <button type="button" id="tab-q" onclick="toonTab('q')">QR-codes</button>
     </div>
     <div class="week">
@@ -130,7 +131,7 @@
     </div>
   </div>
   <div class="wrap" id="overzicht">
-    <div class="kaart">
+    <div class="kaart" id="meldkaart">
       <h2><span class="stip" style="background:#E8590C"></span>Meldingen <span class="tel" id="tel-m"></span></h2>
       <p class="uitleg">Alles wat via de QR-codes gemeld werd deze week (sanitair, vergaderzalen, bureau's)</p>
       <div id="meld"></div>
@@ -273,12 +274,13 @@
       return html;
     }
 
-    var tab = 'o';
+    var tab = 'm';
     function toonTab(t) {
       tab = t;
-      $('tab-o').classList.toggle('aan', t === 'o'); $('tab-q').classList.toggle('aan', t === 'q');
-      $('overzicht').hidden = t !== 'o'; $('qrwrap').hidden = t !== 'q';
-      var w = document.querySelector('.week'); w.hidden = t !== 'o'; $('deze').hidden = t !== 'o' || D.dezeWeek;
+      ['m', 'r', 'q'].forEach(function (x) { $('tab-' + x).classList.toggle('aan', x === t); });
+      $('overzicht').hidden = t === 'q'; $('qrwrap').hidden = t !== 'q';
+      $('meldkaart').hidden = t !== 'm'; $('regkaart').hidden = t !== 'r' || !D.registraties;
+      var w = document.querySelector('.week'); w.hidden = t === 'q'; $('deze').hidden = t === 'q' || D.dezeWeek;
       if (t === 'q') tekenQr();
     }
     var KLEUR = { Sanitair: '#1B8A4B', Registratie: '#C62828', Vergaderzaal: '#1E5BB8', Bureau: '#17202A' };
@@ -387,8 +389,10 @@
     }
 
     function teken() {
-      $('tabs').hidden = !D.qrs;
-      $('regkaart').hidden = !D.registraties;
+      $('tab-q').hidden = !D.qrs;
+      $('tab-r').hidden = !D.registraties;
+      if ((tab === 'q' && !D.qrs) || (tab === 'r' && !D.registraties)) tab = 'm';
+      $('meldkaart').hidden = tab !== 'm'; $('regkaart').hidden = tab !== 'r';
       if (tab === 'q') { tekenQr(); return; }
       var m = filter(D.meldingen), r = filter(D.registraties || []);
       var open = m.filter(function (x) { return x.status === 'Open'; }).length;
