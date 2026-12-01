@@ -28,7 +28,7 @@ val versies = listOf(
         "1.${BuildConfig.VERSION_CODE}", "1 december 2026", listOf(
             "Nieuw tabblad QR met 4 soorten, elk in een eigen kleur: Sanitaire blokken (groen), Registratie (rood), Vergaderzalen (blauw) en Bureau's (zwart)",
             "Registratie Sodexo: de kuisploeg scant, vult enkel de naam in en vinkt aan wat er gedaan is (zoals de papieren lijst)",
-            "Vergaderzalen en bureau's krijgen een eigen scanpagina met passende keuzes",
+            "Vergaderzalen en bureau's krijgen een eigen scanpagina; de keuzes per soort pas je zelf aan (QR → Keuzes aanpassen)",
             "Vuilbakje bij complimenten op het beginscherm",
             "Ook een pushmelding als iemand laat weten dat alles in orde is (😊)",
             "Nieuw tabblad Registratie: registraties per week bekijken, wissen en als PDF bewaren; oudere weken in het archief",

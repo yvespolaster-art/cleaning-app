@@ -37,6 +37,35 @@ var SOORTEN = {
 };
 function soortVan_(s) { return SOORTEN[s] ? s : 'Sanitair'; }
 
+/** De keuzes op de scanpagina per soort: zelf aan te passen in de app (QR → Keuzes aanpassen). */
+function keuzes_() {
+  var bewaard = {};
+  try { bewaard = JSON.parse(PropertiesService.getScriptProperties().getProperty('KEUZES') || '{}'); } catch (e) { }
+  var uit = {};
+  ['Sanitair', 'Vergaderzaal', 'Bureau'].forEach(function (k) {
+    var lijst = (bewaard[k] && bewaard[k].length) ? bewaard[k] : SOORTEN[k].problemen;
+    uit[k] = lijst.filter(function (x) { return x !== 'Iets anders'; }).concat(['Iets anders']);
+  });
+  return uit;
+}
+function problemenVan_(soort) { soort = soortVan_(soort); return soort === 'Registratie' ? [] : keuzes_()[soort]; }
+
+function keuzesOpslaan_(soort, lijstJson) {
+  soort = soortVan_(soort);
+  if (soort === 'Registratie') throw new Error('Voor de registratie kun je geen keuzes aanpassen.');
+  var lijst = [];
+  try { lijst = JSON.parse(lijstJson || '[]'); } catch (e) { throw new Error('Ongeldige lijst'); }
+  lijst = lijst.map(schoon_).map(function (x) { return x.slice(0, 40); })
+    .filter(function (x, i, a) { return x && x !== 'Iets anders' && a.indexOf(x) === i; }).slice(0, 9);
+  if (!lijst.length) throw new Error('Zet minstens één keuze in de lijst.');
+  var props = PropertiesService.getScriptProperties();
+  var alles = {};
+  try { alles = JSON.parse(props.getProperty('KEUZES') || '{}'); } catch (e) { }
+  alles[soort] = lijst;
+  props.setProperty('KEUZES', JSON.stringify(alles));
+  return keuzes_();
+}
+
 /** Wat de kuisploeg kan aanvinken op een Registratie-QR (zoals de papieren lijst). */
 var TAKEN = [
   { k: 'handpapier', kort: 'Handpapier', ico: '🤲', groep: 'aangevuld', melding: 'Handdoekrol op' },
@@ -147,6 +176,10 @@ function api_(p) {
         return json_({ ok: true, data: logboekLijst_() });
       case 'logboekWissen':
         return json_({ ok: true, data: logboekWissen_() });
+      case 'keuzes':
+        return json_({ ok: true, data: keuzes_() });
+      case 'keuzesOpslaan':
+        return json_({ ok: true, data: keuzesOpslaan_(p.soort, p.lijst) });
       case 'registraties':
         return json_({ ok: true, data: registraties_(Number(p.since) || 0).filter(function (x) {
           return !Number(p.tot) || x.tijd < Number(p.tot);
@@ -374,7 +407,7 @@ function verstuurMelding(d) {
   var probleem = '';
   if (soort === 'Probleem') {
     probleem = String(d.probleem || '');
-    if (SOORTEN[soortVan_(loc.soort)].problemen.indexOf(probleem) < 0) throw new Error('Kies wat er aan de hand is.');
+    if (problemenVan_(loc.soort).indexOf(probleem) < 0) throw new Error('Kies wat er aan de hand is.');
   }
   var opmerking = schoon_(d.opmerking).slice(0, 500);
   if (!schoon_(d.naam)) throw new Error('Vul je naam in.');
@@ -466,7 +499,7 @@ function scanPagina_(locId) {
   t.locId = String(locId);
   t.locNaam = loc ? loc.naam : '';
   t.geldig = !!loc;
-  t.problemen = soort.problemen;
+  t.problemen = problemenVan_(loc && loc.soort);
   t.kleur = soort.kleur;
   t.soortTitel = soort.titel;
   t.logos = logos_();

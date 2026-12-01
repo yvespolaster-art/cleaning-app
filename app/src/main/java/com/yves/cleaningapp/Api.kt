@@ -237,6 +237,19 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         }
     }
 
+    /** De keuzes op de scanpagina per soort (Sanitair, Vergaderzaal, Bureau). */
+    suspend fun keuzes(): Map<String, List<String>> = leesKeuzes(vraag(mapOf("action" to "keuzes")).getJSONObject("data"))
+
+    suspend fun keuzesOpslaan(soort: QrSoort, lijst: List<String>): Map<String, List<String>> = leesKeuzes(
+        vraag(mapOf("action" to "keuzesOpslaan", "soort" to soort.code, "lijst" to org.json.JSONArray(lijst).toString()))
+            .getJSONObject("data"),
+    )
+
+    private fun leesKeuzes(o: JSONObject): Map<String, List<String>> = o.keys().asSequence().associateWith { k ->
+        val a = o.getJSONArray(k)
+        (0 until a.length()).map { a.getString(it) }
+    }
+
     suspend fun registratieVerwijderen(id: Long) {
         vraag(mapOf("action" to "registratieVerwijderen", "id" to id.toString()))
     }

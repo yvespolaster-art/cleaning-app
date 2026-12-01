@@ -42,6 +42,11 @@ fun LocatiesScreen(vm: AppViewModel) {
     var verwijder by remember { mutableStateOf<Locatie?>(null) }
     var soortNr by rememberSaveable { mutableIntStateOf(0) }
     val soort = QrSoort.entries[soortNr]
+    var keuzesVoor by remember { mutableStateOf<QrSoort?>(null) }
+    keuzesVoor?.let { s ->
+        KeuzesScherm(vm, s) { keuzesVoor = null }
+        return
+    }
 
     if (nieuw || bewerk != null) {
         val bestaand = bewerk
@@ -172,6 +177,15 @@ fun LocatiesScreen(vm: AppViewModel) {
                         }
                     }
                 }
+            }
+        }
+
+        if (soort != QrSoort.Registratie) {
+            item {
+                OutlinedButton(
+                    onClick = { keuzesVoor = soort }, modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                ) { Text("Keuzes bij het scannen aanpassen (${soort.label})", fontSize = 13.sp) }
             }
         }
 

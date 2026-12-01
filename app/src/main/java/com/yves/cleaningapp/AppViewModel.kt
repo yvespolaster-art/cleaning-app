@@ -408,6 +408,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         QrPdf.open(context, uri)
     }
 
+    /* ---------- Keuzes op de scanpagina ---------- */
+
+    var keuzes by mutableStateOf(mapOf<String, List<String>>())
+        private set
+
+    fun laadKeuzes() = doe { keuzes = prefs.api().keuzes() }
+
+    fun keuzesOpslaan(soort: QrSoort, lijst: List<String>, klaar: () -> Unit) = doe {
+        keuzes = prefs.api().keuzesOpslaan(soort, lijst)
+        klaar()
+        bericht = "Keuzes voor ${soort.label} opgeslagen. Ze staan meteen op de scanpagina."
+    }
+
     /* ---------- Online dashboard ---------- */
 
     fun openDashboard(kopieer: Boolean) = doe {
