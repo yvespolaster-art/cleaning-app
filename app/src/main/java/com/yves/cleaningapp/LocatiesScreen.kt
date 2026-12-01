@@ -103,17 +103,13 @@ fun LocatiesScreen(vm: AppViewModel) {
         if (gekozen != null) {
             item(key = "gekozen_${gekozen.id}") {
                 val link = vm.scanLink(gekozen.id)
-                val ctx = androidx.compose.ui.platform.LocalContext.current
-                val beeld = remember(link) {
-                    val logo = android.graphics.BitmapFactory.decodeResource(ctx.resources, R.drawable.sodexo_logo)
-                    QrPdf.qr(link, 480, logo).asImageBitmap()
-                }
+                val beeld = remember(link) { QrPdf.qr(link, 480).asImageBitmap() }
                 Kaart(Modifier.border(2.dp, gekozen.soort.kleur, RoundedCornerShape(16.dp))) {
                     Text(gekozen.soort.stickerTitel, color = gekozen.soort.kleur, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(
                             beeld, contentDescription = "QR-code voor ${gekozen.naam}",
-                            modifier = Modifier.size(110.dp), filterQuality = FilterQuality.Medium,
+                            modifier = Modifier.size(110.dp), filterQuality = FilterQuality.None,
                         )
                         Spacer(Modifier.width(14.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

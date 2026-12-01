@@ -33,7 +33,7 @@ val versies = listOf(
             "Ook een pushmelding als iemand laat weten dat alles in orde is (😊)",
             "Nieuw tabblad Registratie: registraties per week bekijken, wissen en als PDF bewaren; oudere weken in het archief",
             "Online dashboard met login en per week, met 2 tabellen: meldingen en registraties",
-            "Sodexo-logo in het midden van elke QR-code, op de stickers en onderaan het scanformulier",
+            "Sodexo-logo onderaan de QR-stickers en onderaan het scanformulier",
             "Sneller: de app toont meteen de laatste meldingen en haalt de nieuwe in één keer op",
             "Sneller inloggen (één stap minder, wachtwoord bewaren pas achteraf)",
             "Opgelost en vuilbakje: de melding verdwijnt meteen",
