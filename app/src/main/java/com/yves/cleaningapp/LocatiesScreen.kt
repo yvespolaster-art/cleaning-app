@@ -2,6 +2,10 @@ package com.yves.cleaningapp
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,21 +39,25 @@ fun LocatiesScreen(vm: AppViewModel) {
     var bewerk by remember { mutableStateOf<Locatie?>(null) }
     var gekozenId by remember { mutableStateOf<String?>(null) }
     var verwijder by remember { mutableStateOf<Locatie?>(null) }
+    var soortNr by rememberSaveable { mutableIntStateOf(0) }
+    val soort = QrSoort.entries[soortNr]
 
     if (nieuw || bewerk != null) {
         val bestaand = bewerk
         LocatieFormulier(
             bestaand = bestaand,
+            soort = bestaand?.soort ?: soort,
             bezig = vm.bezig,
             onAnnuleer = { nieuw = false; bewerk = null },
             onOpslaan = { g, v, r, p, n, pdf ->
-                vm.locatieOpslaan(bestaand?.id, g, v, r, p, n, pdf) { nieuw = false; bewerk = null }
+                vm.locatieOpslaan(bestaand?.id, g, v, r, p, n, bestaand?.soort ?: soort, pdf) { nieuw = false; bewerk = null }
             },
         )
         return
     }
 
-    val gesorteerd = vm.locaties.sortedWith(compareBy({ it.gebouw }, { it.verdieping }, { it.naam }))
+    val gesorteerd = vm.locaties.filter { it.soort == soort }
+        .sortedWith(compareBy({ it.gebouw }, { it.verdieping }, { it.naam }))
     val gekozen = gesorteerd.find { it.id == gekozenId } ?: gesorteerd.firstOrNull()
     val groepen = gesorteerd.groupBy { l ->
         listOf(l.gebouw, l.verdieping).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Overige" }
@@ -60,13 +68,43 @@ fun LocatiesScreen(vm: AppViewModel) {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Kop("Locaties & QR", vm.bezig, vm::laadLocaties) }
+        item { Kop("QR-codes", vm.bezig, vm::laadLocaties) }
+
+        item {
+            ScrollableTabRow(
+                selectedTabIndex = soortNr, edgePadding = 0.dp, containerColor = Color.Transparent,
+                indicator = { pos ->
+                    TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[soortNr]), color = soort.kleur, height = 3.dp)
+                },
+                divider = {},
+            ) {
+                QrSoort.entries.forEachIndexed { i, s ->
+                    val aantal = vm.locaties.count { it.soort == s }
+                    Tab(
+                        selected = i == soortNr,
+                        onClick = { soortNr = i; gekozenId = null },
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(10.dp).background(s.kleur, CircleShape))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    "${s.label} ($aantal)", fontSize = 14.sp,
+                                    fontWeight = if (i == soortNr) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (i == soortNr) s.kleur else Grijs,
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        }
 
         if (gekozen != null) {
             item(key = "gekozen_${gekozen.id}") {
                 val link = vm.scanLink(gekozen.id)
                 val beeld = remember(link) { QrPdf.qr(link, 480).asImageBitmap() }
-                Kaart {
+                Kaart(Modifier.border(2.dp, gekozen.soort.kleur, RoundedCornerShape(16.dp))) {
+                    Text(gekozen.soort.stickerTitel, color = gekozen.soort.kleur, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(
                             beeld, contentDescription = "QR-code voor ${gekozen.naam}",
@@ -77,6 +115,7 @@ fun LocatiesScreen(vm: AppViewModel) {
                             Text(gekozen.naam, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                             Button(
                                 onClick = { vm.qrPdf(listOf(gekozen), groot = true) },
+                                colors = ButtonDefaults.buttonColors(containerColor = gekozen.soort.kleur),
                                 shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(),
                                 contentPadding = PaddingValues(horizontal = 8.dp),
                             ) {
@@ -104,7 +143,9 @@ fun LocatiesScreen(vm: AppViewModel) {
         if (vm.locaties.isEmpty() && !vm.bezig) {
             item {
                 Text(
-                    "Nog geen QR-codes. Tik op '+ QR-code toevoegen' om te beginnen.",
+                    if (soort == QrSoort.Registratie)
+                        "Nog geen Registratie-QR's. Maak er één per sanitair blok: de kuisploeg scant hem na het kuisen en vinkt aan wat ze gedaan hebben."
+                    else "Nog geen QR-codes bij ${soort.label}. Tik op '+ QR toevoegen' om te beginnen.",
                     color = Grijs, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(24.dp),
                 )
             }
@@ -137,17 +178,18 @@ fun LocatiesScreen(vm: AppViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                 Button(
                     onClick = { nieuw = true }, modifier = Modifier.weight(1f).height(50.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = soort.kleur),
                     shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 6.dp),
-                ) { Text("+ QR-code toevoegen", fontSize = 13.sp) }
+                ) { Text("+ QR toevoegen", fontSize = 13.sp) }
                 OutlinedButton(
-                    onClick = { vm.qrPdf(vm.locaties, groot = false) },
-                    enabled = vm.locaties.isNotEmpty(),
+                    onClick = { vm.qrPdf(gesorteerd, groot = false) },
+                    enabled = gesorteerd.isNotEmpty(),
                     modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 6.dp),
                 ) {
                     Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Alle QR's (PDF)", fontSize = 13.sp)
+                    Text("Alle ${soort.label} (PDF)", fontSize = 12.sp, maxLines = 1)
                 }
             }
         }
@@ -172,18 +214,19 @@ fun LocatiesScreen(vm: AppViewModel) {
 @Composable
 private fun LocatieFormulier(
     bestaand: Locatie?,
+    soort: QrSoort,
     bezig: Boolean,
     onAnnuleer: () -> Unit,
     onOpslaan: (String, String, String, String, String, Boolean) -> Unit,
 ) {
     BackHandler(onBack = onAnnuleer)
-    val ruimtes = listOf("WC dames", "WC heren")
-    val plaatsen = listOf("Wasbak", "Toilet", "Ingang")
+    val ruimtes = soort.ruimtes
+    val plaatsen = soort.plaatsen
 
     var gebouw by remember { mutableStateOf(bestaand?.gebouw ?: "") }
     var verdieping by remember { mutableStateOf(bestaand?.verdieping ?: "Gelijkvloers") }
-    var ruimte by remember { mutableStateOf(bestaand?.ruimte ?: "WC dames") }
-    var plaats by remember { mutableStateOf(bestaand?.plaats ?: "Wasbak") }
+    var ruimte by remember { mutableStateOf(bestaand?.ruimte ?: ruimtes.firstOrNull() ?: "") }
+    var plaats by remember { mutableStateOf(bestaand?.plaats ?: plaatsen.first()) }
     var nummer by remember { mutableStateOf(bestaand?.nummer ?: "") }
     var ruimteAnders by remember { mutableStateOf(ruimte !in ruimtes) }
     var plaatsAnders by remember { mutableStateOf(plaats !in plaatsen) }
@@ -197,6 +240,13 @@ private fun LocatieFormulier(
             IconButton(onClick = onAnnuleer) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Terug") }
             Text(if (bestaand == null) "QR-code toevoegen" else "QR-code wijzigen", fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
+        Surface(shape = RoundedCornerShape(999.dp), color = soort.kleur) {
+            Text(
+                soort.stickerTitel.takeIf { soort == QrSoort.Registratie } ?: soort.label,
+                color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
         OutlinedTextField(
             gebouw, { gebouw = it }, label = { Text("Gebouw / hal (niet verplicht)") }, singleLine = true,
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
@@ -206,8 +256,8 @@ private fun LocatieFormulier(
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
         )
 
-        Text("Ruimte", fontWeight = FontWeight.SemiBold)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (ruimtes.isNotEmpty()) Text("Ruimte", fontWeight = FontWeight.SemiBold)
+        if (ruimtes.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ruimtes.forEach { r ->
                 FilterChip(selected = !ruimteAnders && ruimte == r, onClick = { ruimte = r; ruimteAnders = false }, label = { Text(r) })
             }
@@ -219,7 +269,7 @@ private fun LocatieFormulier(
         }
         if (ruimteAnders) {
             OutlinedTextField(
-                ruimte, { ruimte = it }, label = { Text("Welke ruimte? (bv. WC productie)") }, singleLine = true,
+                ruimte, { ruimte = it }, label = { Text(soort.ruimteLabel) }, singleLine = true,
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
             )
         }
@@ -250,7 +300,8 @@ private fun LocatieFormulier(
         Kaart {
             Text("Zo komt het op de sticker", fontSize = 12.sp, color = Grijs)
             Text(naam.ifBlank { "…" }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-            Text("Scan mij bij een probleem of compliment", fontSize = 12.sp, color = Grijs)
+            Text(soort.stickerTitel, fontSize = 12.sp, color = soort.kleur, fontWeight = FontWeight.SemiBold)
+            Text(soort.stickerTekst, fontSize = 12.sp, color = Grijs)
         }
 
         val ok = ruimte.isNotBlank() && !bezig
@@ -261,6 +312,7 @@ private fun LocatieFormulier(
             ) { Text("Opslaan") }
             Button(
                 onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), true) },
+                colors = ButtonDefaults.buttonColors(containerColor = soort.kleur),
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
             ) { Text("Opslaan & PDF") }
         }

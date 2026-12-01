@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F3F5F7; color: #17202A; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+  header { background: #0B6E78; color: #fff; padding: 16px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; flex: 1; }
+  header .bij { font-size: 12px; opacity: .85; }
+  header img { height: 30px; background: #fff; border-radius: 6px; padding: 3px 8px; }
+  .balk { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 14px 24px 0; }
+  select, input { height: 38px; border: 1px solid #D5D9DE; border-radius: 10px; padding: 0 10px; font: inherit; background: #fff; }
+  input { min-width: 220px; }
+  .wrap { padding: 14px 24px 32px; display: grid; gap: 16px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .kpi { background: #fff; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .kpi b { display: block; font-size: 28px; margin-top: 4px; }
+  .kpi span { color: #56606B; font-size: 13px; }
+  .kpi.rood b { color: #C2410C; }
+  .kpi.groen b { color: #1B6B4A; }
+  .twee { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 1000px) { .twee { grid-template-columns: 1fr; } }
+  .kaart { background: #fff; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); overflow-x: auto; }
+  .kaart h2 { margin: 0 0 10px; font-size: 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #EEF0F2; vertical-align: top; white-space: nowrap; }
+  th { font-size: 12px; color: #56606B; font-weight: 600; background: #FAFBFC; position: sticky; top: 0; }
+  td.v, th.v { text-align: center; }
+  td.v { color: #0F766E; font-weight: 700; }
+  td.lang { white-space: normal; min-width: 180px; }
+  .pil { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .open { background: #FFEDD5; color: #9A3412; }
+  .ok { background: #DCFCE7; color: #166534; }
+  .blij { background: #E0F2FE; color: #075985; }
+  .leeg { color: #56606B; padding: 10px 0; }
+  .oud { color: #C2410C; font-weight: 600; }
+  .scroll { max-height: 520px; overflow: auto; }
+</style>
+</head>
+<body>
+<? if (!toegang) { ?>
+  <div class="wrap"><div class="kaart"><h2>Geen toegang</h2><p>Open het dashboard via de knop in de app (Instellingen → Online dashboard).</p></div></div>
+<? } else { ?>
+  <header>
+    <h1>Cleaning Melding · Dashboard</h1>
+    <div class="bij" id="bij"></div>
+    <img src="<?= sodexoLogo ?>" alt="Sodexo">
+  </header>
+  <div class="balk">
+    <select id="dagen" onchange="periode()">
+      <option value="1">Vandaag</option>
+      <option value="7">Laatste 7 dagen</option>
+      <option value="31">Laatste 31 dagen</option>
+    </select>
+    <select id="loc" onchange="teken()"><option value="">Alle locaties</option></select>
+    <input id="zoek" placeholder="Zoek op naam of opmerking…" oninput="teken()">
+  </div>
+  <div class="wrap">
+    <div class="kpis" id="kpis"></div>
+    <div class="twee">
+      <div class="kaart"><h2>Open meldingen</h2><div class="scroll" id="open"></div></div>
+      <div class="kaart"><h2>Per locatie: laatst gekuist</h2><div class="scroll" id="perloc"></div></div>
+    </div>
+    <div class="kaart"><h2>Registraties Sodexo – wie heeft wat waar gekuist</h2><div class="scroll" id="reg"></div></div>
+    <div class="kaart"><h2>Alle meldingen in deze periode</h2><div class="scroll" id="meld"></div></div>
+  </div>
+
+  <script>
+    var D = <?!= dataJson ?>;
+    function $(id) { return document.getElementById(id); }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function twee(n) { return ('0' + n).slice(-2); }
+    function dag(ms) { var d = new Date(ms); return twee(d.getDate()) + '/' + twee(d.getMonth() + 1); }
+    function uur(ms) { var d = new Date(ms); return twee(d.getHours()) + ':' + twee(d.getMinutes()); }
+    function wanneer(ms) {
+      if (!ms) return '–';
+      var nu = new Date(), d = new Date(ms);
+      return (d.toDateString() === nu.toDateString() ? 'vandaag' : dag(ms)) + ' ' + uur(ms);
+    }
+    function sinds(ms) {
+      var min = Math.round((Date.now() - ms) / 60000);
+      if (min < 60) return min + ' min';
+      if (min < 1440) return Math.round(min / 60) + ' u';
+      return Math.round(min / 1440) + ' d';
+    }
+
+    $('dagen').value = String(D.dagen);
+    $('bij').textContent = 'Bijgewerkt ' + uur(D.gemaakt) + ' · vernieuwt elke minuut';
+    ['Sanitair', 'Registratie', 'Vergaderzaal', 'Bureau'].forEach(function (soort) {
+      var lijst = D.alleLocaties.filter(function (l) { return l.soort === soort; });
+      if (!lijst.length) return;
+      var g = document.createElement('optgroup'); g.label = soort === 'Registratie' ? 'Registratie Sodexo' : soort;
+      lijst.forEach(function (l) { var o = document.createElement('option'); o.value = l.id; o.textContent = l.naam; g.appendChild(o); });
+      $('loc').appendChild(g);
+    });
+    function naamVan(id) { var l = D.alleLocaties.filter(function (x) { return x.id === id; })[0]; return l ? l.naam : ''; }
+
+    function periode() {
+      var u = location.href.replace(/([?&])dagen=\d+/, '');
+      location.href = u + (u.indexOf('?') < 0 ? '?' : '&') + 'dagen=' + $('dagen').value;
+    }
+
+    function filter(lijst) {
+      var loc = $('loc').value, z = $('zoek').value.trim().toLowerCase(), ln = naamVan(loc);
+      return lijst.filter(function (x) {
+        if (loc && x.locatieId !== loc && x.locatie !== ln) return false;
+        if (!z) return true;
+        return [x.naam, x.opmerking, x.locatie, x.probleem, x.opgelostDoor].join(' ').toLowerCase().indexOf(z) >= 0;
+      });
+    }
+
+    function teken() {
+      var m = filter(D.meldingen), r = filter(D.registraties);
+      var open = m.filter(function (x) { return x.status === 'Open'; });
+      var inPeriode = m.filter(function (x) { return x.tijd >= D.vanaf; });
+      var problemen = inPeriode.filter(function (x) { return x.soort !== 'Blij'; });
+      var blij = inPeriode.filter(function (x) { return x.soort === 'Blij'; });
+      var opgelost = problemen.filter(function (x) { return x.status === 'Opgelost'; });
+
+      $('kpis').innerHTML =
+        '<div class="kpi rood"><span>Open meldingen</span><b>' + open.length + '</b></div>' +
+        '<div class="kpi"><span>Problemen gemeld</span><b>' + problemen.length + '</b></div>' +
+        '<div class="kpi groen"><span>Opgelost</span><b>' + opgelost.length + '</b></div>' +
+        '<div class="kpi groen"><span>Tevreden (😊)</span><b>' + blij.length + '</b></div>' +
+        '<div class="kpi"><span>Registraties Sodexo</span><b>' + r.length + '</b></div>';
+
+      $('open').innerHTML = open.length ? '<table><tr><th>Sinds</th><th>Probleem</th><th>Locatie</th><th>Gemeld door</th><th>Tel</th></tr>' +
+        open.map(function (x) {
+          var oud = Date.now() - x.tijd > 4 * 3600000;
+          return '<tr><td class="' + (oud ? 'oud' : '') + '">' + sinds(x.tijd) + '</td><td>' + esc(x.probleem) +
+            (x.opmerking ? '<br><small>' + esc(x.opmerking) + '</small>' : '') + '</td><td class="lang">' + esc(x.locatie) +
+            '</td><td>' + esc(x.naam) + (x.internNr ? ' (' + esc(x.internNr) + ')' : '') + '</td><td>' + esc(x.telefoon) + '</td></tr>';
+        }).join('') + '</table>' : '<p class="leeg">Geen open meldingen 🎉</p>';
+
+      // Laatste registratie per locatie
+      var laatst = {};
+      D.registraties.forEach(function (x) { if (!laatst[x.locatieId] || laatst[x.locatieId].tijd < x.tijd) laatst[x.locatieId] = x; });
+      var ln = naamVan($('loc').value);
+      var locs = D.locaties.filter(function (l) { return !$('loc').value || l.id === $('loc').value || l.naam === ln; });
+      $('perloc').innerHTML = locs.length ? '<table><tr><th>Locatie</th><th>Laatst gekuist</th><th>Door</th><th>Open</th></tr>' +
+        locs.map(function (l) {
+          var x = laatst[l.id];
+          var n = D.meldingen.filter(function (y) { return (y.locatieId === l.id || y.locatie === l.naam) && y.status === 'Open'; }).length;
+          return '<tr><td class="lang">' + esc(l.naam) + '</td><td' + (!x || Date.now() - x.tijd > 86400000 ? ' class="oud"' : '') + '>' +
+            (x ? wanneer(x.tijd) : 'niet in deze periode') + '</td><td>' + (x ? esc(x.naam) : '') + '</td><td>' +
+            (n ? '<span class="pil open">' + n + '</span>' : '') + '</td></tr>';
+        }).join('') + '</table>' : '<p class="leeg">Nog geen Registratie-QR\'s. Maak ze in de app bij QR → Registratie.</p>';
+
+      $('reg').innerHTML = r.length ? '<table><tr><th>Datum</th><th>Uur</th><th>Naam</th><th>Locatie</th>' +
+        D.taken.map(function (t) { return '<th class="v">' + esc(t.kort) + '</th>'; }).join('') + '</tr>' +
+        r.map(function (x) {
+          return '<tr><td>' + dag(x.tijd) + '</td><td>' + uur(x.tijd) + '</td><td>' + esc(x.naam) + '</td><td class="lang">' + esc(x.locatie) + '</td>' +
+            D.taken.map(function (t) { return '<td class="v">' + (x.taken.indexOf(t.k) >= 0 ? '✓' : '') + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</table>' : '<p class="leeg">Nog geen registraties in deze periode.</p>';
+
+      $('meld').innerHTML = inPeriode.length ? '<table><tr><th>Datum</th><th>Uur</th><th>Soort</th><th>Locatie</th><th>Opmerking</th><th>Gemeld door</th><th>Status</th><th>Opgelost door</th></tr>' +
+        inPeriode.map(function (x) {
+          var soort = x.soort === 'Blij' ? '<span class="pil blij">😊 Tevreden</span>' : esc(x.probleem);
+          var st = x.soort === 'Blij' ? '' : (x.status === 'Open' ? '<span class="pil open">Open</span>' : '<span class="pil ok">Opgelost</span>');
+          return '<tr><td>' + dag(x.tijd) + '</td><td>' + uur(x.tijd) + '</td><td>' + soort + '</td><td class="lang">' + esc(x.locatie) +
+            '</td><td class="lang">' + esc(x.opmerking) + '</td><td>' + esc(x.naam) + '</td><td>' + st + '</td><td>' +
+            (x.opgelostDoor ? esc(x.opgelostDoor) + ' · ' + wanneer(x.opgelostOp) : '') + '</td></tr>';
+        }).join('') + '</table>' : '<p class="leeg">Geen meldingen in deze periode.</p>';
+    }
+    teken();
+    setTimeout(function () { location.reload(); }, 60000);
+  </script>
+<? } ?>
+</body>
+</html>

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F5F6F7; color: #17202A; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: #fff; padding: 20px 20px 16px; border-bottom: 3px solid #2A295C; }
+  header img { height: 34px; display: block; margin-bottom: 10px; }
+  .titel { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #2A295C; }
+  h1 { margin: 4px 0 0; font-size: 21px; }
+  .sub { margin: 4px 0 0; font-size: 13px; color: #56606B; }
+  main { padding: 18px 20px 28px; max-width: 520px; margin: 0 auto; }
+  label.naam { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+  input { border: 1px solid #D5D9DE; border-radius: 12px; padding: 12px; font-size: 16px; font-family: inherit; width: 100%; height: 48px; }
+  h2 { margin: 22px 0 4px; font-size: 15px; }
+  .uitleg { margin: 0 0 10px; font-size: 12px; color: #56606B; }
+  .vakken { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .vak { min-height: 92px; border-radius: 14px; border: 1px solid #D5D9DE; background: #fff; display: flex; flex-direction: column;
+         align-items: center; justify-content: center; gap: 6px; font-weight: 600; font-size: 13px; font-family: inherit; color: #17202A;
+         cursor: pointer; text-align: center; padding: 8px 4px; position: relative; }
+  .vak .ico { font-size: 28px; line-height: 1; }
+  .vak.on { border: 2px solid #0F766E; background: #F0FDFA; color: #0F766E; }
+  .vak.on::after { content: "✓"; position: absolute; top: 6px; right: 8px; width: 20px; height: 20px; border-radius: 50%;
+                   background: #0F766E; color: #fff; font-size: 13px; line-height: 20px; }
+  .fout { color: #B42318; font-weight: 600; min-height: 1em; margin: 14px 0 0; }
+  .send { margin-top: 10px; width: 100%; height: 54px; border: none; border-radius: 14px; background: #0F766E; color: #fff;
+          font-weight: 600; font-size: 16px; font-family: inherit; cursor: pointer; }
+  .send:disabled { background: #9AA3AD; }
+  .klein { text-align: center; font-size: 12px; color: #56606B; margin: 8px 0 0; }
+  .klaar { text-align: center; padding-top: 36px; }
+  .klaar ul { list-style: none; padding: 0; margin: 14px 0 0; font-size: 15px; }
+  .klaar li { margin: 4px 0; }
+  .opnieuw { margin-top: 22px; background: #fff; color: #0F766E; border: 1px solid #0F766E; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body data-loc="<?= locId ?>">
+<? if (!geldig) { ?>
+  <main class="klaar">
+    <h1>Deze QR-code is niet meer geldig</h1>
+    <p class="sub">Laat het weten aan je verantwoordelijke.</p>
+  </main>
+<? } else { ?>
+  <header>
+    <img src="<?= sodexoLogo ?>" alt="Sodexo">
+    <p class="titel">Registratie Sodexo</p>
+    <h1><?= locNaam ?></h1>
+    <p class="sub" id="nu"></p>
+  </header>
+
+  <main id="formulier">
+    <label class="naam">Je naam *
+      <input id="naam" maxlength="80" placeholder="Voornaam en naam" autocomplete="name" oninput="bijwerken()">
+    </label>
+
+    <h2>Aangevuld</h2>
+    <p class="uitleg">Enkel aankruisen indien aangevuld</p>
+    <div class="vakken">
+      <? for (var i = 0; i < taken.length; i++) { if (taken[i].groep !== 'aangevuld') continue; ?>
+        <button type="button" class="vak" data-k="<?= taken[i].k ?>" onclick="wissel(this)"><span class="ico"><?= taken[i].ico ?></span><?= taken[i].kort ?></button>
+      <? } ?>
+    </div>
+
+    <h2>Gereinigd</h2>
+    <div class="vakken">
+      <? for (var i = 0; i < taken.length; i++) { if (taken[i].groep !== 'gereinigd') continue; ?>
+        <button type="button" class="vak" data-k="<?= taken[i].k ?>" onclick="wissel(this)"><span class="ico"><?= taken[i].ico ?></span><?= taken[i].kort ?></button>
+      <? } ?>
+    </div>
+
+    <p class="fout" id="fout"></p>
+    <button type="button" class="send" id="send" disabled onclick="verstuur()">Registreren</button>
+    <p class="klein">Datum en uur worden automatisch ingevuld</p>
+  </main>
+
+  <main id="klaar" class="klaar" hidden>
+    <svg width="84" height="84" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#22A06B"/><path d="M19 33l9 9 17-19" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1 id="klaar-titel">Geregistreerd</h1>
+    <p class="sub" id="klaar-tekst">Bezig met opslaan…</p>
+    <ul id="klaar-lijst"></ul>
+    <button type="button" class="send opnieuw" onclick="opnieuw()">Nieuwe registratie</button>
+  </main>
+
+  <script>
+    function $(id) { return document.getElementById(id); }
+    function tijd(d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+    function datum(d) { return d.toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' }); }
+    $('nu').textContent = datum(new Date()) + ' · ' + tijd(new Date());
+
+    try { $('naam').value = localStorage.getItem('sodexoNaam') || ''; } catch (e) { }
+
+    function gekozen() {
+      var r = [];
+      var v = document.querySelectorAll('.vak.on');
+      for (var i = 0; i < v.length; i++) r.push(v[i].getAttribute('data-k'));
+      return r;
+    }
+    function wissel(el) { el.classList.toggle('on'); bijwerken(); }
+    function bijwerken() {
+      $('send').disabled = !$('naam').value.trim() || !gekozen().length;
+      $('fout').textContent = '';
+    }
+    bijwerken();
+
+    function verstuur() {
+      var naam = $('naam').value.trim();
+      var taken = gekozen();
+      try { localStorage.setItem('sodexoNaam', naam); } catch (e) { }
+      $('send').disabled = true;
+      var lijst = $('klaar-lijst');
+      lijst.innerHTML = '';
+      var v = document.querySelectorAll('.vak.on');
+      for (var i = 0; i < v.length; i++) {
+        var li = document.createElement('li');
+        li.textContent = '✓ ' + v[i].textContent.trim();
+        lijst.appendChild(li);
+      }
+      $('klaar-titel').textContent = 'Geregistreerd om ' + tijd(new Date());
+      $('klaar-tekst').textContent = 'Bezig met opslaan…';
+      $('formulier').hidden = true;
+      $('klaar').hidden = false;
+      window.scrollTo(0, 0);
+      google.script.run
+        .withSuccessHandler(function (res) {
+          var t = 'Bedankt, ' + naam.split(' ')[0] + '! Goed opgeslagen.';
+          if (res && res.opgelost) t += ' ' + res.opgelost + (res.opgelost === 1 ? ' melding' : ' meldingen') + ' op deze plaats staan nu op opgelost.';
+          $('klaar-tekst').textContent = t;
+        })
+        .withFailureHandler(function (e) {
+          $('klaar').hidden = true;
+          $('formulier').hidden = false;
+          $('fout').textContent = String((e && e.message) || 'Opslaan mislukt, probeer opnieuw.').replace(/^Error:\s*/, '');
+          bijwerken();
+        })
+        .verstuurRegistratie({ locId: document.body.getAttribute('data-loc'), naam: naam, taken: taken });
+    }
+
+    function opnieuw() {
+      var v = document.querySelectorAll('.vak.on');
+      for (var i = 0; i < v.length; i++) v[i].classList.remove('on');
+      $('nu').textContent = datum(new Date()) + ' · ' + tijd(new Date());
+      $('klaar').hidden = true;
+      $('formulier').hidden = false;
+      bijwerken();
+    }
+  </script>
+<? } ?>
+</body>
+</html>

@@ -17,11 +17,35 @@ var TAB_LOGBOEK = 'Logboek';
 
 var KOP_MELDINGEN = ['ID', 'Tijd', 'LocatieID', 'Locatie', 'Soort', 'Probleem', 'Opmerking',
   'Naam', 'InternNr', 'Telefoon', 'Status', 'OpgelostDoor', 'OpgelostOp'];
-var KOP_LOCATIES = ['ID', 'Gebouw', 'Verdieping', 'Ruimte', 'Plaats', 'Nummer', 'Naam', 'Aangemaakt'];
+var KOP_LOCATIES = ['ID', 'Gebouw', 'Verdieping', 'Ruimte', 'Plaats', 'Nummer', 'Naam', 'Aangemaakt', 'Soort'];
+var TAB_REGISTRATIES = 'Registraties';
+var KOP_REGISTRATIES = ['ID', 'Tijd', 'LocatieID', 'Locatie', 'Naam', 'Handpapier', 'Zeep', 'Toiletpapier',
+  'Sanitair/douche', 'Vloer', 'Wekelijks'];
 var KOP_GEBRUIKERS = ['Email', 'Naam', 'Voornaam', 'Status', 'Rol', 'Aangevraagd', 'LaatstGezien', 'PushToken'];
 var KOP_LOGBOEK = ['Tijd', 'Email', 'Naam', 'Actie'];
 
 var PROBLEMEN = ['Zeep op', 'Handdoekrol op', 'WC-papier op', 'Vuil', 'Iets anders'];
+
+/** Soorten QR-codes: elk een eigen kleur en eigen keuzes op de scanpagina. */
+var SOORTEN = {
+  'Sanitair': { kleur: '#1B8A4B', titel: 'Sanitair blok', problemen: PROBLEMEN },
+  'Registratie': { kleur: '#C62828', titel: 'Registratie Sodexo', problemen: [] },
+  'Vergaderzaal': { kleur: '#1E5BB8', titel: 'Vergaderzaal',
+    problemen: ['Niet opgeruimd', 'Vuilbak vol', 'Tafel niet proper', 'Vloer vuil', 'Iets anders'] },
+  'Bureau': { kleur: '#17202A', titel: "Bureau",
+    problemen: ['Vuilbak vol', 'Bureau stoffig', 'Vloer vuil', 'Ramen vuil', 'Iets anders'] }
+};
+function soortVan_(s) { return SOORTEN[s] ? s : 'Sanitair'; }
+
+/** Wat de kuisploeg kan aanvinken op een Registratie-QR (zoals de papieren lijst). */
+var TAKEN = [
+  { k: 'handpapier', kort: 'Handpapier', ico: '🤲', groep: 'aangevuld', melding: 'Handdoekrol op' },
+  { k: 'zeep', kort: 'Zeep', ico: '🧴', groep: 'aangevuld', melding: 'Zeep op' },
+  { k: 'toiletpapier', kort: 'Toiletpapier', ico: '🧻', groep: 'aangevuld', melding: 'WC-papier op' },
+  { k: 'sanitair', kort: 'Sanitair / douche', ico: '🚽', groep: 'gereinigd', melding: 'Vuil' },
+  { k: 'vloer', kort: 'Vloer', ico: '🧹', groep: 'gereinigd', melding: 'Vuil' },
+  { k: 'wekelijks', kort: '1x per week', ico: '🧪', groep: 'gereinigd', melding: '' }
+];
 
 /** Firebase-project voor directe pushmeldingen (leeg = uit). */
 var FIREBASE_PROJECT = 'cleaning-melding-app';
@@ -66,6 +90,7 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.action) return api_(p);
   if (p.loc) return scanPagina_(p.loc);
+  if (p.dash) return dashboardPagina_(p.dash, Number(p.dagen) || 7);
   return HtmlService.createHtmlOutput('<p style="font-family:sans-serif">Cleaning app is actief.</p>');
 }
 
@@ -107,6 +132,8 @@ function api_(p) {
         return json_({ ok: true, data: logboekLijst_() });
       case 'logboekWissen':
         return json_({ ok: true, data: logboekWissen_() });
+      case 'dashboard':
+        return json_({ ok: true, data: { url: ScriptApp.getService().getUrl() + '?dash=' + dashSleutel_() } });
       case 'pushToken':
         return json_({ ok: true, data: pushTokenBewaren_(ik.email, p.push) });
       default:
@@ -326,7 +353,7 @@ function verstuurMelding(d) {
   var probleem = '';
   if (soort === 'Probleem') {
     probleem = String(d.probleem || '');
-    if (PROBLEMEN.indexOf(probleem) < 0) throw new Error('Kies wat er aan de hand is.');
+    if (SOORTEN[soortVan_(loc.soort)].problemen.indexOf(probleem) < 0) throw new Error('Kies wat er aan de hand is.');
   }
   var opmerking = schoon_(d.opmerking).slice(0, 500);
   if (!schoon_(d.naam)) throw new Error('Vul je naam in.');
@@ -410,11 +437,15 @@ function controleerFirebase() {
 
 function scanPagina_(locId) {
   var loc = locaties_().filter(function (l) { return l.id === String(locId); })[0];
+  if (loc && loc.soort === 'Registratie') return registratiePagina_(loc);
+  var soort = SOORTEN[soortVan_(loc && loc.soort)];
   var t = HtmlService.createTemplate(SCAN_HTML);
   t.locId = String(locId);
   t.locNaam = loc ? loc.naam : '';
   t.geldig = !!loc;
-  t.problemen = PROBLEMEN;
+  t.problemen = soort.problemen;
+  t.kleur = soort.kleur;
+  t.soortTitel = soort.titel;
   t.logos = logos_();
   t.sodexoLogo = SODEXO_LOGO;
   return t.evaluate()
@@ -455,7 +486,7 @@ function locatiesUitSheet_() {
   return rijen_(TAB_LOCATIES).rijen.filter(function (r) { return r[0] !== ''; }).map(function (r) {
     return {
       id: String(r[0]), gebouw: String(r[1]), verdieping: String(r[2]), ruimte: String(r[3]),
-      plaats: String(r[4]), nummer: String(r[5]), naam: String(r[6])
+      plaats: String(r[4]), nummer: String(r[5]), naam: String(r[6]), soort: soortVan_(String(r[8] || ''))
     };
   });
 }
@@ -466,28 +497,31 @@ function locatieOpslaan_(p) {
     schoon_(p.nummer), schoon_(p.naam)].map(function (s) { return s.slice(0, 100); });
   if (!waarden[2]) throw new Error('Kies een ruimte');
   if (!waarden[5]) throw new Error('Naam ontbreekt');
+  var soort = soortVan_(p.soort);
   return metSlot_(function () {
     var t = rijen_(TAB_LOCATIES);
+    if (t.sh.getRange(1, 9).getValue() !== 'Soort') t.sh.getRange(1, 9).setValue('Soort').setFontWeight('bold');
     var id = p.id ? String(p.id) : '';
     if (id) {
       for (var i = 0; i < t.rijen.length; i++) {
         if (String(t.rijen[i][0]) === id) {
           t.sh.getRange(i + 2, 2, 1, 6).setValues([waarden.map(tekst_)]);
+          t.sh.getRange(i + 2, 9).setValue(soort);
           vergeetLocaties_();
-          return locatieObj_(id, waarden);
+          return locatieObj_(id, waarden, soort);
         }
       }
       throw new Error('QR-code niet gevonden');
     }
     id = 'L' + Utilities.getUuid().replace(/-/g, '').slice(0, 9);
-    t.sh.appendRow([id].concat(waarden.map(tekst_)).concat([new Date()]));
+    t.sh.appendRow([id].concat(waarden.map(tekst_)).concat([new Date(), soort]));
     vergeetLocaties_();
-    return locatieObj_(id, waarden);
+    return locatieObj_(id, waarden, soort);
   });
 }
 
-function locatieObj_(id, w) {
-  return { id: id, gebouw: w[0], verdieping: w[1], ruimte: w[2], plaats: w[3], nummer: w[4], naam: w[5] };
+function locatieObj_(id, w, soort) {
+  return { id: id, gebouw: w[0], verdieping: w[1], ruimte: w[2], plaats: w[3], nummer: w[4], naam: w[5], soort: soort };
 }
 
 function locatieVerwijderen_(id) {
@@ -499,6 +533,97 @@ function locatieVerwijderen_(id) {
     }
     throw new Error('QR-code niet gevonden');
   });
+}
+
+/* ---------- Registratie Sodexo (digitale kuislijst) ---------- */
+
+function registratiePagina_(loc) {
+  var t = HtmlService.createTemplate(REG_HTML);
+  t.locId = loc.id;
+  t.locNaam = loc.naam;
+  t.geldig = true;
+  t.taken = TAKEN;
+  t.sodexoLogo = SODEXO_LOGO;
+  return t.evaluate()
+    .setTitle('Registratie Sodexo')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/** Wordt aangeroepen vanuit de registratiepagina. */
+function verstuurRegistratie(d) {
+  d = d || {};
+  var loc = locaties_().filter(function (l) { return l.id === String(d.locId); })[0];
+  if (!loc) throw new Error('Deze QR-code is niet meer geldig.');
+  var naam = schoon_(d.naam).slice(0, 80);
+  if (!naam) throw new Error('Vul je naam in.');
+  var gekozen = (d.taken || []).map(String);
+  var taken = TAKEN.filter(function (t) { return gekozen.indexOf(t.k) >= 0; });
+  if (!taken.length) throw new Error('Vink aan wat je gedaan hebt.');
+
+  var opgelost = 0;
+  metSlot_(function () {
+    tab_(TAB_REGISTRATIES).appendRow([Date.now(), new Date(), loc.id, loc.naam, tekst_(naam)].concat(
+      TAKEN.map(function (t) { return gekozen.indexOf(t.k) >= 0 ? 'x' : ''; })));
+    // Open meldingen op dezelfde plaats die hiermee opgelost zijn, meteen afsluiten
+    var problemen = taken.map(function (t) { return t.melding; }).filter(String);
+    if (!problemen.length) return;
+    var plaatsen = locaties_().filter(function (l) { return l.id === loc.id || l.naam === loc.naam; })
+      .map(function (l) { return l.id; });
+    var m = rijen_(TAB_MELDINGEN);
+    m.rijen.forEach(function (r, i) {
+      if (r[10] === 'Open' && plaatsen.indexOf(String(r[2])) >= 0 && problemen.indexOf(String(r[5])) >= 0) {
+        m.sh.getRange(i + 2, 11, 1, 3).setValues([['Opgelost', tekst_(naam + ' (registratie)'), new Date()]]);
+        opgelost++;
+      }
+    });
+  });
+  return { opgelost: opgelost };
+}
+
+function registraties_(sinds) {
+  return rijen_(TAB_REGISTRATIES).rijen
+    .filter(function (r) { return r[0] !== '' && ms_(r[1]) >= sinds; })
+    .map(function (r) {
+      var taken = TAKEN.filter(function (t, j) { return String(r[5 + j]).trim() !== ''; }).map(function (t) { return t.k; });
+      return { tijd: ms_(r[1]), locatieId: String(r[2]), locatie: String(r[3]), naam: String(r[4]), taken: taken };
+    })
+    .sort(function (a, b) { return b.tijd - a.tijd; });
+}
+
+/* ---------- Online dashboard ---------- */
+
+/** Geheime sleutel in de link van het dashboard (alleen wie de link heeft, kan kijken). */
+function dashSleutel_() {
+  var props = PropertiesService.getScriptProperties();
+  var k = props.getProperty('DASH_SLEUTEL');
+  if (!k) { k = Utilities.getUuid().replace(/-/g, ''); props.setProperty('DASH_SLEUTEL', k); }
+  return k;
+}
+
+function dashboardPagina_(sleutel, dagen) {
+  var t = HtmlService.createTemplate(DASH_HTML);
+  t.toegang = String(sleutel) === dashSleutel_();
+  t.sodexoLogo = SODEXO_LOGO;
+  t.dataJson = '{}';
+  if (t.toegang) {
+    dagen = Math.min(Math.max(dagen, 1), 31);
+    var start = new Date(); start.setHours(0, 0, 0, 0);
+    var vanaf = start.getTime() - (dagen - 1) * 86400000;
+    var data = {
+      gemaakt: Date.now(), dagen: dagen, vanaf: vanaf,
+      taken: TAKEN.map(function (x) { return { k: x.k, kort: x.kort }; }),
+      locaties: locaties_().filter(function (l) { return l.soort === 'Registratie'; })
+        .map(function (l) { return { id: l.id, naam: l.naam }; }),
+      meldingen: meldingen_(true, vanaf).sort(function (a, b) { return b.tijd - a.tijd; }),
+      registraties: registraties_(vanaf)
+    };
+    // Locatiefilter: alle plaatsen (ook sanitair, vergaderzalen, bureaus)
+    data.alleLocaties = locaties_().map(function (l) { return { id: l.id, naam: l.naam, soort: l.soort }; });
+    t.dataJson = JSON.stringify(data).replace(/</g, '\\u003c');
+  }
+  return t.evaluate()
+    .setTitle('Dashboard – Cleaning Melding')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 /* ---------- Hulpfuncties ---------- */
@@ -520,7 +645,7 @@ function tab_(naam) {
       return sh;
     }
     var kop = naam === TAB_MELDINGEN ? KOP_MELDINGEN : naam === TAB_LOCATIES ? KOP_LOCATIES :
-      naam === TAB_LOGBOEK ? KOP_LOGBOEK : KOP_GEBRUIKERS;
+      naam === TAB_LOGBOEK ? KOP_LOGBOEK : naam === TAB_REGISTRATIES ? KOP_REGISTRATIES : KOP_GEBRUIKERS;
     sh.getRange(1, 1, 1, kop.length).setValues([kop]).setFontWeight('bold');
     sh.setFrozenRows(1);
   }
@@ -553,4 +678,8 @@ function json_(obj) {
 }
 
 /* ---------- Scanpagina (HTML) ---------- */
-var SCAN_HTML = "<!DOCTYPE html>\n<html lang=\"nl\">\n<head>\n<base target=\"_top\">\n<meta charset=\"utf-8\">\n<style>\n  * { box-sizing: border-box; }\n  body { margin: 0; background: #F5F6F7; color: #17202A; font-family: -apple-system, \"Segoe UI\", Roboto, sans-serif; }\n  header { background: #fff; padding: 24px 20px 16px; border-bottom: 1px solid #E3E6EA; }\n  .sub { margin: 0; font-size: 13px; color: #56606B; }\n  h1 { margin: 4px 0 0; font-size: 22px; }\n  main { padding: 18px 20px 28px; max-width: 520px; margin: 0 auto; }\n  h2 { margin: 0 0 14px; font-size: 18px; text-align: center; }\n  .faces { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }\n  .face { height: 128px; border-radius: 18px; border: 1px solid #D5D9DE; background: #fff; display: flex; flex-direction: column;\n          align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 15px; font-family: inherit; color: #17202A; cursor: pointer; }\n  .face.on.blij { border: 3px solid #22A06B; }\n  .face.on.prob { border: 3px solid #E8590C; }\n  section { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }\n  .ok { margin: 0; text-align: center; color: #1B6B4A; font-weight: 600; }\n  .vraag { margin: 0; font-weight: 600; }\n  .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }\n  .chip { min-height: 50px; border-radius: 12px; border: 1px solid #D5D9DE; background: #fff; font-weight: 600; font-size: 14px; font-family: inherit; color: #17202A; cursor: pointer; }\n  .chip.on { border: 2px solid #0F766E; background: #F0FDFA; color: #0F766E; }\n  .chip.breed { grid-column: 1 / -1; }\n  label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }\n  textarea, input { border: 1px solid #D5D9DE; border-radius: 12px; padding: 12px; font-weight: 400; font-size: 16px; font-family: inherit; width: 100%; }\n  input { height: 46px; }\n  .twee { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }\n  .fout { color: #B42318; font-weight: 600; min-height: 1em; margin: 14px 0 0; }\n  .send { margin-top: 10px; width: 100%; height: 54px; border: none; border-radius: 14px; background: #0F766E; color: #fff; font-weight: 600; font-size: 16px; font-family: inherit; cursor: pointer; }\n  .send:disabled { background: #9AA3AD; }\n  .klein { text-align: center; font-size: 12px; color: #56606B; margin: 8px 0 0; }\n  .klaar { text-align: center; padding-top: 40px; }\n  [hidden] { display: none !important; }\n  .logos { display: flex; align-items: center; gap: 20px; margin-bottom: 14px; }\n  .logos img { height: 40px; max-width: 45%; object-fit: contain; }\n  .voet { max-width: 520px; margin: 0 auto; padding: 8px 20px 32px; text-align: center; }\n  .voet img { height: 34px; display: block; margin: 0 auto 6px; }\n  .voet p { margin: 0; font-size: 12px; color: #56606B; }\n</style>\n</head>\n<body data-loc=\"<?= locId ?>\">\n<? if (!geldig) { ?>\n  <main class=\"klaar\">\n    <h1>Deze QR-code is niet meer geldig</h1>\n    <p class=\"sub\">Laat het weten aan het cleaning-team.</p>\n  </main>\n<? } else { ?>\n  <header>\n    <? if (logos.length) { ?>\n      <div class=\"logos\"><? for (var j = 0; j < logos.length; j++) { ?><img src=\"<?= logos[j] ?>\" alt=\"\"><? } ?></div>\n    <? } ?>\n    <p class=\"sub\">Je scande de QR-code van</p>\n    <h1><?= locNaam ?></h1>\n  </header>\n\n  <main id=\"formulier\">\n    <h2>Hoe vind je het hier?</h2>\n    <div class=\"faces\">\n      <button type=\"button\" class=\"face blij\" id=\"b-blij\" onclick=\"kies('Blij')\">\n        <svg width=\"56\" height=\"56\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"30\" fill=\"#22A06B\"/><circle cx=\"23\" cy=\"26\" r=\"4\" fill=\"#fff\"/><circle cx=\"41\" cy=\"26\" r=\"4\" fill=\"#fff\"/><path d=\"M19 38c4 8 22 8 26 0\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>\n        Alles in orde\n      </button>\n      <button type=\"button\" class=\"face prob\" id=\"b-prob\" onclick=\"kies('Probleem')\">\n        <svg width=\"56\" height=\"56\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"30\" fill=\"#E8590C\"/><circle cx=\"23\" cy=\"26\" r=\"4\" fill=\"#fff\"/><circle cx=\"41\" cy=\"26\" r=\"4\" fill=\"#fff\"/><path d=\"M20 46c4-8 20-8 24 0\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>\n        Er is een probleem\n      </button>\n    </div>\n\n    <section id=\"s-blij\" hidden>\n      <p class=\"ok\">Fijn om te horen, bedankt!</p>\n      <label>Iets positiefs kwijt? (niet verplicht)\n        <textarea id=\"opm-blij\" rows=\"2\" maxlength=\"500\" placeholder=\"Bv. altijd netjes, goed bezig!\"></textarea>\n      </label>\n    </section>\n\n    <section id=\"s-prob\" hidden>\n      <p class=\"vraag\">Wat is er aan de hand?</p>\n      <div class=\"chips\">\n        <? for (var i = 0; i < problemen.length; i++) { ?>\n          <button type=\"button\" class=\"chip<?= i === problemen.length - 1 && problemen.length % 2 === 1 ? ' breed' : '' ?>\"\n                  data-p=\"<?= problemen[i] ?>\" onclick=\"kiesProbleem(this)\"><?= problemen[i] ?></button>\n        <? } ?>\n      </div>\n      <label>Opmerking (niet verplicht)\n        <textarea id=\"opm-prob\" rows=\"2\" maxlength=\"500\" placeholder=\"Bv. ook de vuilbak zit vol\"></textarea>\n      </label>\n    </section>\n\n    <section id=\"s-pers\" hidden>\n      <div class=\"twee\">\n        <label>Je naam *<input id=\"naam\" maxlength=\"80\" placeholder=\"Verplicht\" autocomplete=\"name\" oninput=\"bijwerken()\"></label>\n        <label>Intern nr<input id=\"nr\" maxlength=\"30\" placeholder=\"Niet verplicht\" inputmode=\"numeric\"></label>\n      </div>\n      <label>GSM of intern telefoonnr, zodat we je kunnen bellen\n        <input id=\"tel\" type=\"tel\" maxlength=\"30\" placeholder=\"Niet verplicht\" autocomplete=\"tel\">\n      </label>\n    </section>\n\n    <p class=\"fout\" id=\"fout\"></p>\n    <button type=\"button\" class=\"send\" id=\"send\" disabled onclick=\"verstuur()\">Versturen</button>\n    <p class=\"klein\">Velden met * zijn verplicht · geen app of login nodig</p>\n  </main>\n\n  <main id=\"klaar\" class=\"klaar\" hidden>\n    <svg width=\"88\" height=\"88\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"30\" fill=\"#22A06B\"/><path d=\"M19 33l9 9 17-19\" fill=\"none\" stroke=\"#fff\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>\n    <h1>Bedankt!</h1>\n    <p class=\"sub\" id=\"klaar-tekst\">Je melding is goed ontvangen.</p>\n  </main>\n\n  <footer class=\"voet\">\n    <img src=\"<?= sodexoLogo ?>\" alt=\"Sodexo\">\n    <p>Je melding gaat rechtstreeks naar het Sodexo cleaning-team</p>\n  </footer>\n\n  <script>\n    var soort = null, probleem = null;\n    function $(id) { return document.getElementById(id); }\n\n    function kies(s) {\n      soort = s;\n      $('b-blij').classList.toggle('on', s === 'Blij');\n      $('b-prob').classList.toggle('on', s === 'Probleem');\n      $('s-blij').hidden = s !== 'Blij';\n      $('s-prob').hidden = s !== 'Probleem';\n      $('s-pers').hidden = false;\n      bijwerken();\n    }\n\n    function kiesProbleem(el) {\n      probleem = el.getAttribute('data-p');\n      var chips = document.querySelectorAll('.chip');\n      for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('on', chips[i] === el);\n      bijwerken();\n    }\n\n    function bijwerken() {\n      var naamOk = $('naam') && $('naam').value.trim().length > 0;\n      $('send').disabled = !naamOk || !(soort === 'Blij' || (soort === 'Probleem' && probleem));\n      $('fout').textContent = '';\n    }\n\n    function verstuur() {\n      var knop = $('send');\n      var opm = soort === 'Blij' ? $('opm-blij').value : $('opm-prob').value;\n      if (soort === 'Probleem' && probleem === 'Iets anders' && !opm.trim()) {\n        $('fout').textContent = 'Beschrijf kort wat er aan de hand is.';\n        return;\n      }\n      knop.disabled = true;\n      // Meteen bedanken; het versturen loopt op de achtergrond verder\n      $('klaar-tekst').textContent = 'Je melding wordt verstuurd…';\n      $('formulier').hidden = true;\n      $('klaar').hidden = false;\n      window.scrollTo(0, 0);\n      google.script.run\n        .withSuccessHandler(function (res) {\n          $('klaar-tekst').textContent = (res && res.dubbel)\n            ? 'Dit probleem is al gemeld en we zijn ermee bezig. Bedankt!'\n            : 'Je melding is goed ontvangen.';\n        })\n        .withFailureHandler(function (e) {\n          $('klaar').hidden = true;\n          $('formulier').hidden = false;\n          $('fout').textContent = String((e && e.message) || 'Versturen mislukt, probeer opnieuw.').replace(/^Error:\\s*/, '');\n          knop.disabled = false;\n          knop.textContent = 'Versturen';\n        })\n        .verstuurMelding({\n          locId: document.body.getAttribute('data-loc'),\n          soort: soort,\n          probleem: soort === 'Probleem' ? probleem : '',\n          opmerking: soort === 'Blij' ? $('opm-blij').value : $('opm-prob').value,\n          naam: $('naam').value,\n          nr: $('nr').value,\n          tel: $('tel').value\n        });\n    }\n  </script>\n<? } ?>\n</body>\n</html>\n";
+var SCAN_HTML = "<!DOCTYPE html>\n<html lang=\"nl\">\n<head>\n<base target=\"_top\">\n<meta charset=\"utf-8\">\n<style>\n  * { box-sizing: border-box; }\n  body { margin: 0; background: #F5F6F7; color: #17202A; font-family: -apple-system, \"Segoe UI\", Roboto, sans-serif; }\n  header { background: #fff; padding: 20px 20px 16px; border-bottom: 1px solid #E3E6EA; border-top: 6px solid <?= kleur ?>; }\n  .soort { display: inline-block; margin: 0 0 6px; padding: 2px 10px; border-radius: 999px; background: <?= kleur ?>; color: #fff; font-size: 12px; font-weight: 700; }\n  .sub { margin: 0; font-size: 13px; color: #56606B; }\n  h1 { margin: 4px 0 0; font-size: 22px; }\n  main { padding: 18px 20px 28px; max-width: 520px; margin: 0 auto; }\n  h2 { margin: 0 0 14px; font-size: 18px; text-align: center; }\n  .faces { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }\n  .face { height: 128px; border-radius: 18px; border: 1px solid #D5D9DE; background: #fff; display: flex; flex-direction: column;\n          align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 15px; font-family: inherit; color: #17202A; cursor: pointer; }\n  .face.on.blij { border: 3px solid #22A06B; }\n  .face.on.prob { border: 3px solid #E8590C; }\n  section { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }\n  .ok { margin: 0; text-align: center; color: #1B6B4A; font-weight: 600; }\n  .vraag { margin: 0; font-weight: 600; }\n  .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }\n  .chip { min-height: 50px; border-radius: 12px; border: 1px solid #D5D9DE; background: #fff; font-weight: 600; font-size: 14px; font-family: inherit; color: #17202A; cursor: pointer; }\n  .chip.on { border: 2px solid #0F766E; background: #F0FDFA; color: #0F766E; }\n  .chip.breed { grid-column: 1 / -1; }\n  label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }\n  textarea, input { border: 1px solid #D5D9DE; border-radius: 12px; padding: 12px; font-weight: 400; font-size: 16px; font-family: inherit; width: 100%; }\n  input { height: 46px; }\n  .twee { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }\n  .fout { color: #B42318; font-weight: 600; min-height: 1em; margin: 14px 0 0; }\n  .send { margin-top: 10px; width: 100%; height: 54px; border: none; border-radius: 14px; background: #0F766E; color: #fff; font-weight: 600; font-size: 16px; font-family: inherit; cursor: pointer; }\n  .send:disabled { background: #9AA3AD; }\n  .klein { text-align: center; font-size: 12px; color: #56606B; margin: 8px 0 0; }\n  .klaar { text-align: center; padding-top: 40px; }\n  [hidden] { display: none !important; }\n  .logos { display: flex; align-items: center; gap: 20px; margin-bottom: 14px; }\n  .logos img { height: 40px; max-width: 45%; object-fit: contain; }\n  .voet { max-width: 520px; margin: 0 auto; padding: 8px 20px 32px; text-align: center; }\n  .voet img { height: 34px; display: block; margin: 0 auto 6px; }\n  .voet p { margin: 0; font-size: 12px; color: #56606B; }\n</style>\n</head>\n<body data-loc=\"<?= locId ?>\">\n<? if (!geldig) { ?>\n  <main class=\"klaar\">\n    <h1>Deze QR-code is niet meer geldig</h1>\n    <p class=\"sub\">Laat het weten aan het cleaning-team.</p>\n  </main>\n<? } else { ?>\n  <header>\n    <? if (logos.length) { ?>\n      <div class=\"logos\"><? for (var j = 0; j < logos.length; j++) { ?><img src=\"<?= logos[j] ?>\" alt=\"\"><? } ?></div>\n    <? } ?>\n    <p class=\"soort\"><?= soortTitel ?></p>\n    <p class=\"sub\">Je scande de QR-code van</p>\n    <h1><?= locNaam ?></h1>\n  </header>\n\n  <main id=\"formulier\">\n    <h2>Hoe vind je het hier?</h2>\n    <div class=\"faces\">\n      <button type=\"button\" class=\"face blij\" id=\"b-blij\" onclick=\"kies('Blij')\">\n        <svg width=\"56\" height=\"56\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"30\" fill=\"#22A06B\"/><circle cx=\"23\" cy=\"26\" r=\"4\" fill=\"#fff\"/><circle cx=\"41\" cy=\"26\" r=\"4\" fill=\"#fff\"/><path d=\"M19 38c4 8 22 8 26 0\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>\n        Alles in orde\n      </button>\n      <button type=\"button\" class=\"face prob\" id=\"b-prob\" onclick=\"kies('Probleem')\">\n        <svg width=\"56\" height=\"56\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"30\" fill=\"#E8590C\"/><circle cx=\"23\" cy=\"26\" r=\"4\" fill=\"#fff\"/><circle cx=\"41\" cy=\"26\" r=\"4\" fill=\"#fff\"/><path d=\"M20 46c4-8 20-8 24 0\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>\n        Er is een probleem\n      </button>\n    </div>\n\n    <section id=\"s-blij\" hidden>\n      <p class=\"ok\">Fijn om te horen, bedankt!</p>\n      <label>Iets positiefs kwijt? (niet verplicht)\n        <textarea id=\"opm-blij\" rows=\"2\" maxlength=\"500\" placeholder=\"Bv. altijd netjes, goed bezig!\"></textarea>\n      </label>\n    </section>\n\n    <section id=\"s-prob\" hidden>\n      <p class=\"vraag\">Wat is er aan de hand?</p>\n      <div class=\"chips\">\n        <? for (var i = 0; i < problemen.length; i++) { ?>\n          <button type=\"button\" class=\"chip<?= i === problemen.length - 1 && problemen.length % 2 === 1 ? ' breed' : '' ?>\"\n                  data-p=\"<?= problemen[i] ?>\" onclick=\"kiesProbleem(this)\"><?= problemen[i] ?></button>\n        <? } ?>\n      </div>\n      <label>Opmerking (niet verplicht)\n        <textarea id=\"opm-prob\" rows=\"2\" maxlength=\"500\" placeholder=\"Bv. ook de vuilbak zit vol\"></textarea>\n      </label>\n    </section>\n\n    <section id=\"s-pers\" hidden>\n      <div class=\"twee\">\n        <label>Je naam *<input id=\"naam\" maxlength=\"80\" placeholder=\"Verplicht\" autocomplete=\"name\" oninput=\"bijwerken()\"></label>\n        <label>Intern nr<input id=\"nr\" maxlength=\"30\" placeholder=\"Niet verplicht\" inputmode=\"numeric\"></label>\n      </div>\n      <label>GSM of intern telefoonnr, zodat we je kunnen bellen\n        <input id=\"tel\" type=\"tel\" maxlength=\"30\" placeholder=\"Niet verplicht\" autocomplete=\"tel\">\n      </label>\n    </section>\n\n    <p class=\"fout\" id=\"fout\"></p>\n    <button type=\"button\" class=\"send\" id=\"send\" disabled onclick=\"verstuur()\">Versturen</button>\n    <p class=\"klein\">Velden met * zijn verplicht · geen app of login nodig</p>\n  </main>\n\n  <main id=\"klaar\" class=\"klaar\" hidden>\n    <svg width=\"88\" height=\"88\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"30\" fill=\"#22A06B\"/><path d=\"M19 33l9 9 17-19\" fill=\"none\" stroke=\"#fff\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>\n    <h1>Bedankt!</h1>\n    <p class=\"sub\" id=\"klaar-tekst\">Je melding is goed ontvangen.</p>\n  </main>\n\n  <footer class=\"voet\">\n    <img src=\"<?= sodexoLogo ?>\" alt=\"Sodexo\">\n    <p>Je melding gaat rechtstreeks naar het Sodexo cleaning-team</p>\n  </footer>\n\n  <script>\n    var soort = null, probleem = null;\n    function $(id) { return document.getElementById(id); }\n\n    function kies(s) {\n      soort = s;\n      $('b-blij').classList.toggle('on', s === 'Blij');\n      $('b-prob').classList.toggle('on', s === 'Probleem');\n      $('s-blij').hidden = s !== 'Blij';\n      $('s-prob').hidden = s !== 'Probleem';\n      $('s-pers').hidden = false;\n      bijwerken();\n    }\n\n    function kiesProbleem(el) {\n      probleem = el.getAttribute('data-p');\n      var chips = document.querySelectorAll('.chip');\n      for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('on', chips[i] === el);\n      bijwerken();\n    }\n\n    function bijwerken() {\n      var naamOk = $('naam') && $('naam').value.trim().length > 0;\n      $('send').disabled = !naamOk || !(soort === 'Blij' || (soort === 'Probleem' && probleem));\n      $('fout').textContent = '';\n    }\n\n    function verstuur() {\n      var knop = $('send');\n      var opm = soort === 'Blij' ? $('opm-blij').value : $('opm-prob').value;\n      if (soort === 'Probleem' && probleem === 'Iets anders' && !opm.trim()) {\n        $('fout').textContent = 'Beschrijf kort wat er aan de hand is.';\n        return;\n      }\n      knop.disabled = true;\n      // Meteen bedanken; het versturen loopt op de achtergrond verder\n      $('klaar-tekst').textContent = 'Je melding wordt verstuurd…';\n      $('formulier').hidden = true;\n      $('klaar').hidden = false;\n      window.scrollTo(0, 0);\n      google.script.run\n        .withSuccessHandler(function (res) {\n          $('klaar-tekst').textContent = (res && res.dubbel)\n            ? 'Dit probleem is al gemeld en we zijn ermee bezig. Bedankt!'\n            : 'Je melding is goed ontvangen.';\n        })\n        .withFailureHandler(function (e) {\n          $('klaar').hidden = true;\n          $('formulier').hidden = false;\n          $('fout').textContent = String((e && e.message) || 'Versturen mislukt, probeer opnieuw.').replace(/^Error:\\s*/, '');\n          knop.disabled = false;\n          knop.textContent = 'Versturen';\n        })\n        .verstuurMelding({\n          locId: document.body.getAttribute('data-loc'),\n          soort: soort,\n          probleem: soort === 'Probleem' ? probleem : '',\n          opmerking: soort === 'Blij' ? $('opm-blij').value : $('opm-prob').value,\n          naam: $('naam').value,\n          nr: $('nr').value,\n          tel: $('tel').value\n        });\n    }\n  </script>\n<? } ?>\n</body>\n</html>\n";
+
+/* ---------- Registratiepagina en dashboard (HTML, bron in de map bron/) ---------- */
+var REG_HTML = "<!DOCTYPE html>\n<html lang=\"nl\">\n<head>\n<base target=\"_top\">\n<meta charset=\"utf-8\">\n<style>\n  * { box-sizing: border-box; }\n  body { margin: 0; background: #F5F6F7; color: #17202A; font-family: -apple-system, \"Segoe UI\", Roboto, sans-serif; }\n  header { background: #fff; padding: 20px 20px 16px; border-bottom: 3px solid #2A295C; }\n  header img { height: 34px; display: block; margin-bottom: 10px; }\n  .titel { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #2A295C; }\n  h1 { margin: 4px 0 0; font-size: 21px; }\n  .sub { margin: 4px 0 0; font-size: 13px; color: #56606B; }\n  main { padding: 18px 20px 28px; max-width: 520px; margin: 0 auto; }\n  label.naam { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }\n  input { border: 1px solid #D5D9DE; border-radius: 12px; padding: 12px; font-size: 16px; font-family: inherit; width: 100%; height: 48px; }\n  h2 { margin: 22px 0 4px; font-size: 15px; }\n  .uitleg { margin: 0 0 10px; font-size: 12px; color: #56606B; }\n  .vakken { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }\n  .vak { min-height: 92px; border-radius: 14px; border: 1px solid #D5D9DE; background: #fff; display: flex; flex-direction: column;\n         align-items: center; justify-content: center; gap: 6px; font-weight: 600; font-size: 13px; font-family: inherit; color: #17202A;\n         cursor: pointer; text-align: center; padding: 8px 4px; position: relative; }\n  .vak .ico { font-size: 28px; line-height: 1; }\n  .vak.on { border: 2px solid #0F766E; background: #F0FDFA; color: #0F766E; }\n  .vak.on::after { content: \"✓\"; position: absolute; top: 6px; right: 8px; width: 20px; height: 20px; border-radius: 50%;\n                   background: #0F766E; color: #fff; font-size: 13px; line-height: 20px; }\n  .fout { color: #B42318; font-weight: 600; min-height: 1em; margin: 14px 0 0; }\n  .send { margin-top: 10px; width: 100%; height: 54px; border: none; border-radius: 14px; background: #0F766E; color: #fff;\n          font-weight: 600; font-size: 16px; font-family: inherit; cursor: pointer; }\n  .send:disabled { background: #9AA3AD; }\n  .klein { text-align: center; font-size: 12px; color: #56606B; margin: 8px 0 0; }\n  .klaar { text-align: center; padding-top: 36px; }\n  .klaar ul { list-style: none; padding: 0; margin: 14px 0 0; font-size: 15px; }\n  .klaar li { margin: 4px 0; }\n  .opnieuw { margin-top: 22px; background: #fff; color: #0F766E; border: 1px solid #0F766E; }\n  [hidden] { display: none !important; }\n</style>\n</head>\n<body data-loc=\"<?= locId ?>\">\n<? if (!geldig) { ?>\n  <main class=\"klaar\">\n    <h1>Deze QR-code is niet meer geldig</h1>\n    <p class=\"sub\">Laat het weten aan je verantwoordelijke.</p>\n  </main>\n<? } else { ?>\n  <header>\n    <img src=\"<?= sodexoLogo ?>\" alt=\"Sodexo\">\n    <p class=\"titel\">Registratie Sodexo</p>\n    <h1><?= locNaam ?></h1>\n    <p class=\"sub\" id=\"nu\"></p>\n  </header>\n\n  <main id=\"formulier\">\n    <label class=\"naam\">Je naam *\n      <input id=\"naam\" maxlength=\"80\" placeholder=\"Voornaam en naam\" autocomplete=\"name\" oninput=\"bijwerken()\">\n    </label>\n\n    <h2>Aangevuld</h2>\n    <p class=\"uitleg\">Enkel aankruisen indien aangevuld</p>\n    <div class=\"vakken\">\n      <? for (var i = 0; i < taken.length; i++) { if (taken[i].groep !== 'aangevuld') continue; ?>\n        <button type=\"button\" class=\"vak\" data-k=\"<?= taken[i].k ?>\" onclick=\"wissel(this)\"><span class=\"ico\"><?= taken[i].ico ?></span><?= taken[i].kort ?></button>\n      <? } ?>\n    </div>\n\n    <h2>Gereinigd</h2>\n    <div class=\"vakken\">\n      <? for (var i = 0; i < taken.length; i++) { if (taken[i].groep !== 'gereinigd') continue; ?>\n        <button type=\"button\" class=\"vak\" data-k=\"<?= taken[i].k ?>\" onclick=\"wissel(this)\"><span class=\"ico\"><?= taken[i].ico ?></span><?= taken[i].kort ?></button>\n      <? } ?>\n    </div>\n\n    <p class=\"fout\" id=\"fout\"></p>\n    <button type=\"button\" class=\"send\" id=\"send\" disabled onclick=\"verstuur()\">Registreren</button>\n    <p class=\"klein\">Datum en uur worden automatisch ingevuld</p>\n  </main>\n\n  <main id=\"klaar\" class=\"klaar\" hidden>\n    <svg width=\"84\" height=\"84\" viewBox=\"0 0 64 64\" aria-hidden=\"true\"><circle cx=\"32\" cy=\"32\" r=\"30\" fill=\"#22A06B\"/><path d=\"M19 33l9 9 17-19\" fill=\"none\" stroke=\"#fff\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>\n    <h1 id=\"klaar-titel\">Geregistreerd</h1>\n    <p class=\"sub\" id=\"klaar-tekst\">Bezig met opslaan…</p>\n    <ul id=\"klaar-lijst\"></ul>\n    <button type=\"button\" class=\"send opnieuw\" onclick=\"opnieuw()\">Nieuwe registratie</button>\n  </main>\n\n  <script>\n    function $(id) { return document.getElementById(id); }\n    function tijd(d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }\n    function datum(d) { return d.toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' }); }\n    $('nu').textContent = datum(new Date()) + ' · ' + tijd(new Date());\n\n    try { $('naam').value = localStorage.getItem('sodexoNaam') || ''; } catch (e) { }\n\n    function gekozen() {\n      var r = [];\n      var v = document.querySelectorAll('.vak.on');\n      for (var i = 0; i < v.length; i++) r.push(v[i].getAttribute('data-k'));\n      return r;\n    }\n    function wissel(el) { el.classList.toggle('on'); bijwerken(); }\n    function bijwerken() {\n      $('send').disabled = !$('naam').value.trim() || !gekozen().length;\n      $('fout').textContent = '';\n    }\n    bijwerken();\n\n    function verstuur() {\n      var naam = $('naam').value.trim();\n      var taken = gekozen();\n      try { localStorage.setItem('sodexoNaam', naam); } catch (e) { }\n      $('send').disabled = true;\n      var lijst = $('klaar-lijst');\n      lijst.innerHTML = '';\n      var v = document.querySelectorAll('.vak.on');\n      for (var i = 0; i < v.length; i++) {\n        var li = document.createElement('li');\n        li.textContent = '✓ ' + v[i].textContent.trim();\n        lijst.appendChild(li);\n      }\n      $('klaar-titel').textContent = 'Geregistreerd om ' + tijd(new Date());\n      $('klaar-tekst').textContent = 'Bezig met opslaan…';\n      $('formulier').hidden = true;\n      $('klaar').hidden = false;\n      window.scrollTo(0, 0);\n      google.script.run\n        .withSuccessHandler(function (res) {\n          var t = 'Bedankt, ' + naam.split(' ')[0] + '! Goed opgeslagen.';\n          if (res && res.opgelost) t += ' ' + res.opgelost + (res.opgelost === 1 ? ' melding' : ' meldingen') + ' op deze plaats staan nu op opgelost.';\n          $('klaar-tekst').textContent = t;\n        })\n        .withFailureHandler(function (e) {\n          $('klaar').hidden = true;\n          $('formulier').hidden = false;\n          $('fout').textContent = String((e && e.message) || 'Opslaan mislukt, probeer opnieuw.').replace(/^Error:\\s*/, '');\n          bijwerken();\n        })\n        .verstuurRegistratie({ locId: document.body.getAttribute('data-loc'), naam: naam, taken: taken });\n    }\n\n    function opnieuw() {\n      var v = document.querySelectorAll('.vak.on');\n      for (var i = 0; i < v.length; i++) v[i].classList.remove('on');\n      $('nu').textContent = datum(new Date()) + ' · ' + tijd(new Date());\n      $('klaar').hidden = true;\n      $('formulier').hidden = false;\n      bijwerken();\n    }\n  </script>\n<? } ?>\n</body>\n</html>\n";
+var DASH_HTML = "<!DOCTYPE html>\n<html lang=\"nl\">\n<head>\n<base target=\"_top\">\n<meta charset=\"utf-8\">\n<style>\n  * { box-sizing: border-box; }\n  body { margin: 0; background: #F3F5F7; color: #17202A; font-family: -apple-system, \"Segoe UI\", Roboto, sans-serif; font-size: 14px; }\n  header { background: #0B6E78; color: #fff; padding: 16px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }\n  header h1 { margin: 0; font-size: 20px; flex: 1; }\n  header .bij { font-size: 12px; opacity: .85; }\n  header img { height: 30px; background: #fff; border-radius: 6px; padding: 3px 8px; }\n  .balk { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 14px 24px 0; }\n  select, input { height: 38px; border: 1px solid #D5D9DE; border-radius: 10px; padding: 0 10px; font: inherit; background: #fff; }\n  input { min-width: 220px; }\n  .wrap { padding: 14px 24px 32px; display: grid; gap: 16px; }\n  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }\n  .kpi { background: #fff; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }\n  .kpi b { display: block; font-size: 28px; margin-top: 4px; }\n  .kpi span { color: #56606B; font-size: 13px; }\n  .kpi.rood b { color: #C2410C; }\n  .kpi.groen b { color: #1B6B4A; }\n  .twee { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }\n  @media (max-width: 1000px) { .twee { grid-template-columns: 1fr; } }\n  .kaart { background: #fff; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); overflow-x: auto; }\n  .kaart h2 { margin: 0 0 10px; font-size: 16px; }\n  table { border-collapse: collapse; width: 100%; }\n  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #EEF0F2; vertical-align: top; white-space: nowrap; }\n  th { font-size: 12px; color: #56606B; font-weight: 600; background: #FAFBFC; position: sticky; top: 0; }\n  td.v, th.v { text-align: center; }\n  td.v { color: #0F766E; font-weight: 700; }\n  td.lang { white-space: normal; min-width: 180px; }\n  .pil { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }\n  .open { background: #FFEDD5; color: #9A3412; }\n  .ok { background: #DCFCE7; color: #166534; }\n  .blij { background: #E0F2FE; color: #075985; }\n  .leeg { color: #56606B; padding: 10px 0; }\n  .oud { color: #C2410C; font-weight: 600; }\n  .scroll { max-height: 520px; overflow: auto; }\n</style>\n</head>\n<body>\n<? if (!toegang) { ?>\n  <div class=\"wrap\"><div class=\"kaart\"><h2>Geen toegang</h2><p>Open het dashboard via de knop in de app (Instellingen → Online dashboard).</p></div></div>\n<? } else { ?>\n  <header>\n    <h1>Cleaning Melding · Dashboard</h1>\n    <div class=\"bij\" id=\"bij\"></div>\n    <img src=\"<?= sodexoLogo ?>\" alt=\"Sodexo\">\n  </header>\n  <div class=\"balk\">\n    <select id=\"dagen\" onchange=\"periode()\">\n      <option value=\"1\">Vandaag</option>\n      <option value=\"7\">Laatste 7 dagen</option>\n      <option value=\"31\">Laatste 31 dagen</option>\n    </select>\n    <select id=\"loc\" onchange=\"teken()\"><option value=\"\">Alle locaties</option></select>\n    <input id=\"zoek\" placeholder=\"Zoek op naam of opmerking…\" oninput=\"teken()\">\n  </div>\n  <div class=\"wrap\">\n    <div class=\"kpis\" id=\"kpis\"></div>\n    <div class=\"twee\">\n      <div class=\"kaart\"><h2>Open meldingen</h2><div class=\"scroll\" id=\"open\"></div></div>\n      <div class=\"kaart\"><h2>Per locatie: laatst gekuist</h2><div class=\"scroll\" id=\"perloc\"></div></div>\n    </div>\n    <div class=\"kaart\"><h2>Registraties Sodexo – wie heeft wat waar gekuist</h2><div class=\"scroll\" id=\"reg\"></div></div>\n    <div class=\"kaart\"><h2>Alle meldingen in deze periode</h2><div class=\"scroll\" id=\"meld\"></div></div>\n  </div>\n\n  <script>\n    var D = <?!= dataJson ?>;\n    function $(id) { return document.getElementById(id); }\n    function esc(s) { return String(s == null ? '' : s).replace(/[&<>\"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]; }); }\n    function twee(n) { return ('0' + n).slice(-2); }\n    function dag(ms) { var d = new Date(ms); return twee(d.getDate()) + '/' + twee(d.getMonth() + 1); }\n    function uur(ms) { var d = new Date(ms); return twee(d.getHours()) + ':' + twee(d.getMinutes()); }\n    function wanneer(ms) {\n      if (!ms) return '–';\n      var nu = new Date(), d = new Date(ms);\n      return (d.toDateString() === nu.toDateString() ? 'vandaag' : dag(ms)) + ' ' + uur(ms);\n    }\n    function sinds(ms) {\n      var min = Math.round((Date.now() - ms) / 60000);\n      if (min < 60) return min + ' min';\n      if (min < 1440) return Math.round(min / 60) + ' u';\n      return Math.round(min / 1440) + ' d';\n    }\n\n    $('dagen').value = String(D.dagen);\n    $('bij').textContent = 'Bijgewerkt ' + uur(D.gemaakt) + ' · vernieuwt elke minuut';\n    ['Sanitair', 'Registratie', 'Vergaderzaal', 'Bureau'].forEach(function (soort) {\n      var lijst = D.alleLocaties.filter(function (l) { return l.soort === soort; });\n      if (!lijst.length) return;\n      var g = document.createElement('optgroup'); g.label = soort === 'Registratie' ? 'Registratie Sodexo' : soort;\n      lijst.forEach(function (l) { var o = document.createElement('option'); o.value = l.id; o.textContent = l.naam; g.appendChild(o); });\n      $('loc').appendChild(g);\n    });\n    function naamVan(id) { var l = D.alleLocaties.filter(function (x) { return x.id === id; })[0]; return l ? l.naam : ''; }\n\n    function periode() {\n      var u = location.href.replace(/([?&])dagen=\\d+/, '');\n      location.href = u + (u.indexOf('?') < 0 ? '?' : '&') + 'dagen=' + $('dagen').value;\n    }\n\n    function filter(lijst) {\n      var loc = $('loc').value, z = $('zoek').value.trim().toLowerCase(), ln = naamVan(loc);\n      return lijst.filter(function (x) {\n        if (loc && x.locatieId !== loc && x.locatie !== ln) return false;\n        if (!z) return true;\n        return [x.naam, x.opmerking, x.locatie, x.probleem, x.opgelostDoor].join(' ').toLowerCase().indexOf(z) >= 0;\n      });\n    }\n\n    function teken() {\n      var m = filter(D.meldingen), r = filter(D.registraties);\n      var open = m.filter(function (x) { return x.status === 'Open'; });\n      var inPeriode = m.filter(function (x) { return x.tijd >= D.vanaf; });\n      var problemen = inPeriode.filter(function (x) { return x.soort !== 'Blij'; });\n      var blij = inPeriode.filter(function (x) { return x.soort === 'Blij'; });\n      var opgelost = problemen.filter(function (x) { return x.status === 'Opgelost'; });\n\n      $('kpis').innerHTML =\n        '<div class=\"kpi rood\"><span>Open meldingen</span><b>' + open.length + '</b></div>' +\n        '<div class=\"kpi\"><span>Problemen gemeld</span><b>' + problemen.length + '</b></div>' +\n        '<div class=\"kpi groen\"><span>Opgelost</span><b>' + opgelost.length + '</b></div>' +\n        '<div class=\"kpi groen\"><span>Tevreden (😊)</span><b>' + blij.length + '</b></div>' +\n        '<div class=\"kpi\"><span>Registraties Sodexo</span><b>' + r.length + '</b></div>';\n\n      $('open').innerHTML = open.length ? '<table><tr><th>Sinds</th><th>Probleem</th><th>Locatie</th><th>Gemeld door</th><th>Tel</th></tr>' +\n        open.map(function (x) {\n          var oud = Date.now() - x.tijd > 4 * 3600000;\n          return '<tr><td class=\"' + (oud ? 'oud' : '') + '\">' + sinds(x.tijd) + '</td><td>' + esc(x.probleem) +\n            (x.opmerking ? '<br><small>' + esc(x.opmerking) + '</small>' : '') + '</td><td class=\"lang\">' + esc(x.locatie) +\n            '</td><td>' + esc(x.naam) + (x.internNr ? ' (' + esc(x.internNr) + ')' : '') + '</td><td>' + esc(x.telefoon) + '</td></tr>';\n        }).join('') + '</table>' : '<p class=\"leeg\">Geen open meldingen 🎉</p>';\n\n      // Laatste registratie per locatie\n      var laatst = {};\n      D.registraties.forEach(function (x) { if (!laatst[x.locatieId] || laatst[x.locatieId].tijd < x.tijd) laatst[x.locatieId] = x; });\n      var ln = naamVan($('loc').value);\n      var locs = D.locaties.filter(function (l) { return !$('loc').value || l.id === $('loc').value || l.naam === ln; });\n      $('perloc').innerHTML = locs.length ? '<table><tr><th>Locatie</th><th>Laatst gekuist</th><th>Door</th><th>Open</th></tr>' +\n        locs.map(function (l) {\n          var x = laatst[l.id];\n          var n = D.meldingen.filter(function (y) { return (y.locatieId === l.id || y.locatie === l.naam) && y.status === 'Open'; }).length;\n          return '<tr><td class=\"lang\">' + esc(l.naam) + '</td><td' + (!x || Date.now() - x.tijd > 86400000 ? ' class=\"oud\"' : '') + '>' +\n            (x ? wanneer(x.tijd) : 'niet in deze periode') + '</td><td>' + (x ? esc(x.naam) : '') + '</td><td>' +\n            (n ? '<span class=\"pil open\">' + n + '</span>' : '') + '</td></tr>';\n        }).join('') + '</table>' : '<p class=\"leeg\">Nog geen Registratie-QR\\'s. Maak ze in de app bij QR → Registratie.</p>';\n\n      $('reg').innerHTML = r.length ? '<table><tr><th>Datum</th><th>Uur</th><th>Naam</th><th>Locatie</th>' +\n        D.taken.map(function (t) { return '<th class=\"v\">' + esc(t.kort) + '</th>'; }).join('') + '</tr>' +\n        r.map(function (x) {\n          return '<tr><td>' + dag(x.tijd) + '</td><td>' + uur(x.tijd) + '</td><td>' + esc(x.naam) + '</td><td class=\"lang\">' + esc(x.locatie) + '</td>' +\n            D.taken.map(function (t) { return '<td class=\"v\">' + (x.taken.indexOf(t.k) >= 0 ? '✓' : '') + '</td>'; }).join('') + '</tr>';\n        }).join('') + '</table>' : '<p class=\"leeg\">Nog geen registraties in deze periode.</p>';\n\n      $('meld').innerHTML = inPeriode.length ? '<table><tr><th>Datum</th><th>Uur</th><th>Soort</th><th>Locatie</th><th>Opmerking</th><th>Gemeld door</th><th>Status</th><th>Opgelost door</th></tr>' +\n        inPeriode.map(function (x) {\n          var soort = x.soort === 'Blij' ? '<span class=\"pil blij\">😊 Tevreden</span>' : esc(x.probleem);\n          var st = x.soort === 'Blij' ? '' : (x.status === 'Open' ? '<span class=\"pil open\">Open</span>' : '<span class=\"pil ok\">Opgelost</span>');\n          return '<tr><td>' + dag(x.tijd) + '</td><td>' + uur(x.tijd) + '</td><td>' + soort + '</td><td class=\"lang\">' + esc(x.locatie) +\n            '</td><td class=\"lang\">' + esc(x.opmerking) + '</td><td>' + esc(x.naam) + '</td><td>' + st + '</td><td>' +\n            (x.opgelostDoor ? esc(x.opgelostDoor) + ' · ' + wanneer(x.opgelostOp) : '') + '</td></tr>';\n        }).join('') + '</table>' : '<p class=\"leeg\">Geen meldingen in deze periode.</p>';\n    }\n    teken();\n    setTimeout(function () { location.reload(); }, 60000);\n  </script>\n<? } ?>\n</body>\n</html>\n";

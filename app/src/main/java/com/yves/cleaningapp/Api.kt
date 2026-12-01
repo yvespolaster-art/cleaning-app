@@ -34,6 +34,7 @@ data class Locatie(
     val plaats: String,
     val nummer: String,
     val naam: String,
+    val soort: QrSoort = QrSoort.Sanitair,
 )
 
 data class Gebruiker(
@@ -138,7 +139,7 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
     private fun locatie(o: JSONObject) = Locatie(
         id = o.tekst("id"), gebouw = o.tekst("gebouw"), verdieping = o.tekst("verdieping"),
         ruimte = o.tekst("ruimte"), plaats = o.tekst("plaats"), nummer = o.tekst("nummer"),
-        naam = o.tekst("naam"),
+        naam = o.tekst("naam"), soort = QrSoort.van(o.tekst("soort")),
     )
 
     private fun loginStatus(o: JSONObject) = LoginStatus(
@@ -200,15 +201,18 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
 
     suspend fun locatieOpslaan(
         id: String?, gebouw: String, verdieping: String, ruimte: String,
-        plaats: String, nummer: String, naam: String,
+        plaats: String, nummer: String, naam: String, soort: QrSoort,
     ): Locatie {
         val p = mutableMapOf(
             "action" to "locatieOpslaan", "gebouw" to gebouw, "verdieping" to verdieping,
-            "ruimte" to ruimte, "plaats" to plaats, "nummer" to nummer, "naam" to naam,
+            "ruimte" to ruimte, "plaats" to plaats, "nummer" to nummer, "naam" to naam, "soort" to soort.code,
         )
         if (id != null) p["id"] = id
         return locatie(vraag(p).getJSONObject("data"))
     }
+
+    /** Link naar het online dashboard (met geheime sleutel). */
+    suspend fun dashboard(): String = vraag(mapOf("action" to "dashboard")).getJSONObject("data").tekst("url")
 
     suspend fun locatieVerwijderen(id: String) {
         vraag(mapOf("action" to "locatieVerwijderen", "id" to id))

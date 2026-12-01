@@ -26,6 +26,12 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 val versies = listOf(
     Versie(
         "1.${BuildConfig.VERSION_CODE}", "1 december 2026", listOf(
+            "Nieuw tabblad QR met 4 soorten, elk in een eigen kleur: Sanitaire blokken (groen), Registratie (rood), Vergaderzalen (blauw) en Bureau's (zwart)",
+            "Registratie Sodexo: de kuisploeg scant, vult enkel de naam in en vinkt aan wat er gedaan is (zoals de papieren lijst)",
+            "Vergaderzalen en bureau's krijgen een eigen scanpagina met passende keuzes",
+            "Online dashboard (Instellingen): alle meldingen en wie wat waar gekuist heeft",
+            "Vuilbakje bij complimenten op het beginscherm",
+            "Sodexo-logo op de QR-stickers en onderaan het scanformulier",
             "Sneller: de app toont meteen de laatste meldingen en haalt de nieuwe in één keer op",
             "Sneller inloggen (één stap minder, wachtwoord bewaren pas achteraf)",
             "Opgelost en vuilbakje: de melding verdwijnt meteen",

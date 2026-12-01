@@ -332,10 +332,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun locatieOpslaan(
         id: String?, gebouw: String, verdieping: String, ruimte: String, plaats: String,
-        nummer: String, metPdf: Boolean, klaar: () -> Unit,
+        nummer: String, soort: QrSoort, metPdf: Boolean, klaar: () -> Unit,
     ) = doe {
         val naam = maakNaam(gebouw, verdieping, ruimte, plaats, nummer)
-        val l = prefs.api().locatieOpslaan(id, gebouw, verdieping, ruimte, plaats, nummer, naam)
+        val l = prefs.api().locatieOpslaan(id, gebouw, verdieping, ruimte, plaats, nummer, naam, soort)
         locaties = prefs.api().locaties()
         klaar()
         bericht = if (id == null) "QR-code toegevoegd" else "QR-code gewijzigd"
@@ -352,15 +352,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun maakQrPdf(lijst: List<Locatie>, groot: Boolean) {
         if (lijst.isEmpty()) throw ApiFout("Er zijn nog geen QR-codes")
-        val items = lijst.map { it.naam to scanLink(it.id) }
+        val items = lijst.map { Triple(it.naam, scanLink(it.id), it.soort) }
         val uri = withContext(Dispatchers.IO) {
+            val logo = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.sodexo_logo)
             QrPdf.bewaar(
-                context, QrPdf.stickers(items, groot),
-                if (lijst.size == 1) "QR ${lijst[0].naam}" else "Alle QR-codes",
+                context, QrPdf.stickers(items, groot, logo),
+                if (lijst.size == 1) "QR ${lijst[0].naam}" else "QR ${lijst[0].soort.label}",
             )
         }
         bericht = "PDF opgeslagen in Downloads"
         QrPdf.open(context, uri)
+    }
+
+    /* ---------- Online dashboard ---------- */
+
+    fun openDashboard(kopieer: Boolean) = doe {
+        val url = prefs.api().dashboard()
+        if (kopieer) {
+            val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Dashboard", url))
+            bericht = "Link gekopieerd. Plak hem in de browser op je pc."
+        } else {
+            context.startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
     }
 
     /* ---------- Gebruikers ---------- */

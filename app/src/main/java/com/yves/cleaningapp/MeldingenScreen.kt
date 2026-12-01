@@ -64,11 +64,16 @@ fun MeldingenScreen(vm: AppViewModel) {
 
         items(complimenten, key = { "c${it.id}" }) { m ->
             Kaart(kleur = Color(0xFFF0FBF5)) {
-                Text("\"${m.opmerking}\"", color = Color(0xFF1B6B4A), fontWeight = FontWeight.SemiBold)
-                Text(
-                    listOf(m.naam, m.locatie, tijdTekst(m.tijd)).filter { it.isNotBlank() }.joinToString(" · "),
-                    fontSize = 12.sp, color = Grijs,
-                )
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        Text("\"${m.opmerking}\"", color = Color(0xFF1B6B4A), fontWeight = FontWeight.SemiBold)
+                        Text(
+                            listOf(m.naam, m.locatie, tijdTekst(m.tijd)).filter { it.isNotBlank() }.joinToString(" · "),
+                            fontSize = 12.sp, color = Grijs,
+                        )
+                    }
+                    Vuilbak("Dit compliment") { vm.meldingVerwijderen(m) }
+                }
             }
         }
 

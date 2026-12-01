@@ -127,6 +127,20 @@ fun InstellingenScreen(vm: AppViewModel) {
             }
         }
 
+        SectieTitel("Online dashboard")
+        Kaart {
+            Text("Bekijk op je pc alle binnenkomende meldingen en wie wat waar gekuist heeft (Registratie Sodexo).", fontSize = 14.sp)
+            Text("Iedereen met de link kan kijken: deel hem alleen met wie het mag zien.", color = Grijs, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { vm.openDashboard(kopieer = false) }, enabled = !vm.bezig, shape = RoundedCornerShape(10.dp)) {
+                    Text("Dashboard openen")
+                }
+                OutlinedButton(onClick = { vm.openDashboard(kopieer = true) }, enabled = !vm.bezig, shape = RoundedCornerShape(10.dp)) {
+                    Text("Link kopiëren")
+                }
+            }
+        }
+
         SectieTitel("Meldingen")
         Kaart {
             Row(verticalAlignment = Alignment.CenterVertically) {

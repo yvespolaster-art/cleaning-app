@@ -63,7 +63,7 @@ private data class Tab(val label: String, val icoon: ImageVector)
 private val tabs = listOf(
     Tab("Meldingen", Icons.AutoMirrored.Filled.List),
     Tab("Archief", Icons.Outlined.Inventory2),
-    Tab("Locaties & QR", Icons.Outlined.QrCode2),
+    Tab("QR", Icons.Outlined.QrCode2),
     Tab("Instellingen", Icons.Outlined.Settings),
 )
 
