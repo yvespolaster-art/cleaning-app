@@ -49,6 +49,19 @@
   .wie { font-size: 12px; opacity: .9; }
   .wie a { color: #fff; cursor: pointer; text-decoration: underline; margin-left: 6px; }
   [hidden] { display: none !important; }
+  .tabs { display: flex; gap: 4px; background: #fff; border: 1px solid #D5D9DE; border-radius: 10px; padding: 3px; }
+  .tabs button { height: 32px; border: none; border-radius: 8px; background: transparent; font: inherit; font-weight: 600; padding: 0 14px; cursor: pointer; color: #56606B; }
+  .tabs button.aan { background: #0B6E78; color: #fff; }
+  .qrgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .qr { border: 2px solid var(--k); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; background: #fff; }
+  .qr .kop { background: var(--k); color: #fff; font-weight: 700; font-size: 13px; padding: 6px 10px; }
+  .qr canvas { width: 160px; height: 160px; margin: 12px auto 4px; image-rendering: pixelated; }
+  .qr .nm { font-weight: 600; text-align: center; padding: 0 10px; min-height: 36px; }
+  .qr .knoppen { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; }
+  .qr .knoppen button, .qr .knoppen a { height: 34px; border-radius: 8px; border: 1px solid #D5D9DE; background: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; color: #17202A; display: flex; align-items: center; justify-content: center; text-decoration: none; }
+  .qr .knoppen .hoofd { background: var(--k); color: #fff; border-color: var(--k); grid-column: 1 / -1; }
+  .groep { margin: 6px 0 10px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .gekopieerd { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #17202A; color: #fff; padding: 10px 16px; border-radius: 10px; font-weight: 600; }
   @media print { header, .balk { display: none; } body { background: #fff; } .kaart { box-shadow: none; } }
 </style>
 </head>
@@ -74,6 +87,10 @@
     <img src="<?= sodexoLogo ?>" alt="Sodexo">
   </header>
   <div class="balk">
+    <div class="tabs" id="tabs" hidden>
+      <button type="button" id="tab-o" class="aan" onclick="toonTab('o')">Overzicht</button>
+      <button type="button" id="tab-q" onclick="toonTab('q')">QR-codes</button>
+    </div>
     <div class="week">
       <button type="button" onclick="gaNaar(-7)" title="Vorige week">◀</button>
       <b id="weektitel"></b>
@@ -83,13 +100,20 @@
     <select id="loc" onchange="teken()"><option value="">Alle locaties</option></select>
     <input id="zoek" placeholder="Zoek op naam of opmerking…" oninput="teken()">
   </div>
-  <div class="wrap">
+  <div class="wrap" id="qrwrap" hidden>
+    <div class="kaart">
+      <h2>QR-codes</h2>
+      <p class="uitleg">Klik op Download om de QR als afbeelding te bewaren (om af te drukken of door te sturen), of deel de link.</p>
+      <div id="qrlijst"></div>
+    </div>
+  </div>
+  <div class="wrap" id="overzicht">
     <div class="kaart">
       <h2><span class="stip" style="background:#E8590C"></span>Meldingen <span class="tel" id="tel-m"></span></h2>
       <p class="uitleg">Alles wat via de QR-codes gemeld werd deze week (sanitair, vergaderzalen, bureau's)</p>
       <div id="meld"></div>
     </div>
-    <div class="kaart">
+    <div class="kaart" id="regkaart">
       <h2><span class="stip" style="background:#C62828"></span>Registraties Sodexo <span class="tel" id="tel-r"></span></h2>
       <p class="uitleg">Wie heeft wat waar gekuist deze week</p>
       <div id="reg"></div>
@@ -97,6 +121,8 @@
   </div>
   </div>
 
+  <div class="gekopieerd" id="melding" hidden></div>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script>
     var KEY = <?!= JSON.stringify(apiKey) ?>;
     var D = null, idToken = '', verversToken = '', weekVan = '';
@@ -224,8 +250,92 @@
       return html;
     }
 
+    var tab = 'o';
+    function toonTab(t) {
+      tab = t;
+      $('tab-o').classList.toggle('aan', t === 'o'); $('tab-q').classList.toggle('aan', t === 'q');
+      $('overzicht').hidden = t !== 'o'; $('qrwrap').hidden = t !== 'q';
+      var w = document.querySelector('.week'); w.hidden = t !== 'o'; $('deze').hidden = t !== 'o' || D.dezeWeek;
+      if (t === 'q') tekenQr();
+    }
+    var KLEUR = { Sanitair: '#1B8A4B', Registratie: '#C62828', Vergaderzaal: '#1E5BB8', Bureau: '#17202A' };
+    var SOORTNAAM = { Sanitair: 'Sanitaire blokken', Registratie: 'Registratie Sodexo', Vergaderzaal: 'Vergaderzalen', Bureau: "Bureau's" };
+    var TITEL = { Sanitair: 'Scan mij', Registratie: 'Registratie Sodexo', Vergaderzaal: 'Scan mij', Bureau: 'Scan mij' };
+    function qrMatrix(tekst) { var q = qrcode(0, 'M'); q.addData(tekst); q.make(); return q; }
+    function tekenQrOp(canvas, q, kleur, schaal, x0, y0) {
+      var n = q.getModuleCount(), c = canvas.getContext('2d');
+      c.fillStyle = '#fff'; c.fillRect(x0, y0, (n + 2) * schaal, (n + 2) * schaal);
+      c.fillStyle = kleur;
+      for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (q.isDark(r, k)) c.fillRect(x0 + (k + 1) * schaal, y0 + (r + 1) * schaal, schaal, schaal);
+    }
+    function tekenQr() {
+      if (typeof qrcode === 'undefined') { $('qrlijst').innerHTML = '<p class="leeg">QR-codes laden…</p>'; setTimeout(tekenQr, 500); return; }
+      var z = $('zoek').value.trim().toLowerCase();
+      var html = '';
+      ['Sanitair', 'Registratie', 'Vergaderzaal', 'Bureau'].forEach(function (soort) {
+        var lijst = D.qrs.filter(function (l) { return l.soort === soort && (!z || l.naam.toLowerCase().indexOf(z) >= 0); });
+        if (!lijst.length) return;
+        html += '<h3 class="groep"><span class="stip" style="background:' + KLEUR[soort] + '"></span>' + SOORTNAAM[soort] + ' (' + lijst.length + ')</h3><div class="qrgrid">';
+        lijst.forEach(function (l) {
+          html += '<div class="qr" style="--k:' + KLEUR[soort] + '"><div class="kop">' + TITEL[soort] + '</div><canvas data-id="' + esc(l.id) + '" width="160" height="160"></canvas>' +
+            '<div class="nm">' + esc(l.naam) + '</div><div class="knoppen">' +
+            '<button type="button" class="hoofd" onclick="downloadQr(\'' + esc(l.id) + '\')">Download</button>' +
+            '<button type="button" onclick="kopieer(\'' + esc(l.id) + '\')">Link kopiëren</button>' +
+            '<button type="button" onclick="deel(\'' + esc(l.id) + '\')">Delen</button>' +
+            '<a href="' + esc(l.link) + '" target="_blank" rel="noopener" style="grid-column: 1 / -1">Scanpagina openen</a></div></div>';
+        });
+        html += '</div>';
+      });
+      $('qrlijst').innerHTML = html || '<p class="leeg">Nog geen QR-codes. Maak ze in de app bij het tabblad QR.</p>';
+      var doeken = document.querySelectorAll('#qrlijst canvas');
+      for (var i = 0; i < doeken.length; i++) {
+        var l = qrVan(doeken[i].getAttribute('data-id')), q = qrMatrix(l.link), n = q.getModuleCount();
+        var schaal = Math.max(1, Math.floor(160 / (n + 2)));
+        doeken[i].width = doeken[i].height = (n + 2) * schaal;
+        tekenQrOp(doeken[i], q, KLEUR[l.soort], schaal, 0, 0);
+      }
+    }
+    function qrVan(id) { return D.qrs.filter(function (x) { return x.id === id; })[0]; }
+    function toast(t) { var m = $('melding'); m.textContent = t; m.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { m.hidden = true; }, 2500); }
+    /** Sticker als afbeelding: gekleurde kop, QR, naam (zoals de PDF in de app). */
+    function downloadQr(id) {
+      var l = qrVan(id), q = qrMatrix(l.link), n = q.getModuleCount(), kleur = KLEUR[l.soort];
+      var c = document.createElement('canvas'); c.width = 800; c.height = 1000;
+      var g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, 800, 1000);
+      g.fillStyle = kleur; g.fillRect(0, 0, 800, 130);
+      g.fillStyle = '#fff'; g.font = 'bold 56px Arial'; g.textAlign = 'center'; g.fillText(TITEL[l.soort], 400, 88);
+      var schaal = Math.floor(600 / (n + 2)), maat = (n + 2) * schaal;
+      tekenQrOp(c, q, kleur, schaal, (800 - maat) / 2, 170);
+      g.fillStyle = '#17202A'; g.font = 'bold 34px Arial';
+      g.fillText(l.naam.length > 40 ? l.naam.slice(0, 39) + '…' : l.naam, 400, 170 + maat + 70);
+      g.lineWidth = 12; g.strokeStyle = kleur; g.strokeRect(6, 6, 788, 988);
+      var a = document.createElement('a');
+      a.href = c.toDataURL('image/png'); a.download = 'QR ' + l.naam.replace(/[^\w\- ]+/g, ' ').trim() + '.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('QR-code gedownload');
+    }
+    function kopieer(id) {
+      var link = qrVan(id).link;
+      var klaar = function () { toast('Link gekopieerd'); };
+      var reserve = function () {
+        var t = document.createElement('textarea'); t.value = link; document.body.appendChild(t); t.select();
+        try { document.execCommand('copy'); klaar(); } catch (e) { prompt('Kopieer deze link:', link); }
+        t.remove();
+      };
+      if (navigator.clipboard) navigator.clipboard.writeText(link).then(klaar, reserve); else reserve();
+    }
+    function deel(id) {
+      var l = qrVan(id);
+      if (navigator.share) { navigator.share({ title: 'QR ' + l.naam, text: 'Melding doen voor ' + l.naam, url: l.link }).catch(function () { }); return; }
+      location.href = 'mailto:?subject=' + encodeURIComponent('QR-code ' + l.naam) + '&body=' + encodeURIComponent('Scan of open deze link om een melding te doen voor ' + l.naam + ':\n' + l.link);
+    }
+
     function teken() {
-      var m = filter(D.meldingen), r = filter(D.registraties);
+      $('tabs').hidden = !D.qrs;
+      $('regkaart').hidden = !D.registraties;
+      if (tab === 'q') { tekenQr(); return; }
+      var m = filter(D.meldingen), r = filter(D.registraties || []);
       var open = m.filter(function (x) { return x.status === 'Open'; }).length;
       $('tel-m').textContent = '(' + m.length + (open ? ', waarvan ' + open + ' open' : '') + ')';
       $('tel-r').textContent = '(' + r.length + ')';

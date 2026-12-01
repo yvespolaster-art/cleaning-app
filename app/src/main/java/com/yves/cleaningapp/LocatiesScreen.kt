@@ -43,6 +43,7 @@ fun LocatiesScreen(vm: AppViewModel) {
     var soortNr by rememberSaveable { mutableIntStateOf(0) }
     val soort = QrSoort.entries[soortNr]
     var keuzesVoor by remember { mutableStateOf<QrSoort?>(null) }
+    val aangevinkt = remember { mutableStateListOf<String>() }
     keuzesVoor?.let { s ->
         KeuzesScherm(vm, s) { keuzesVoor = null }
         return
@@ -76,6 +77,12 @@ fun LocatiesScreen(vm: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { Kop("QR-codes", vm.bezig, vm::laadLocaties) }
+        item {
+            Text(
+                "Vink QR-codes aan om ze samen als PDF te maken: 2 per A4-blad (formaat A6), met snijlijnen.",
+                fontSize = 12.sp, color = Grijs,
+            )
+        }
 
         item {
             ScrollableTabRow(
@@ -89,7 +96,7 @@ fun LocatiesScreen(vm: AppViewModel) {
                     val aantal = vm.locaties.count { it.soort == s }
                     Tab(
                         selected = i == soortNr,
-                        onClick = { soortNr = i; gekozenId = null },
+                        onClick = { soortNr = i; gekozenId = null; aangevinkt.clear() },
                         text = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(10.dp).background(s.kleur, CircleShape))
@@ -167,9 +174,14 @@ fun LocatiesScreen(vm: AppViewModel) {
                             val isGekozen = l.id == gekozen?.id
                             Row(
                                 Modifier.fillMaxWidth().clickable { gekozenId = l.id }
-                                    .padding(horizontal = 16.dp, vertical = 15.dp),
+                                    .padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                Checkbox(
+                                    checked = l.id in aangevinkt,
+                                    onCheckedChange = { if (it) aangevinkt.add(l.id) else aangevinkt.remove(l.id) },
+                                    colors = CheckboxDefaults.colors(checkedColor = l.soort.kleur),
+                                )
                                 Column(Modifier.weight(1f)) {
                                     Text(l.naam, fontSize = 15.sp)
                                     if (l.keuzes.isNotEmpty()) Text("Eigen keuzes", fontSize = 12.sp, color = l.soort.kleur, fontWeight = FontWeight.SemiBold)
@@ -200,15 +212,19 @@ fun LocatiesScreen(vm: AppViewModel) {
                     colors = ButtonDefaults.buttonColors(containerColor = soort.kleur),
                     shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 6.dp),
                 ) { Text("+ QR toevoegen", fontSize = 13.sp) }
+                val keuze = gesorteerd.filter { it.id in aangevinkt }
                 OutlinedButton(
-                    onClick = { vm.qrPdf(gesorteerd, groot = false) },
+                    onClick = { vm.qrPdf(keuze.ifEmpty { gesorteerd }, groot = false) },
                     enabled = gesorteerd.isNotEmpty(),
                     modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 6.dp),
                 ) {
                     Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Alle ${soort.label} (PDF)", fontSize = 12.sp, maxLines = 1)
+                    Text(
+                        if (keuze.isEmpty()) "Alle (PDF, 2 per blad)" else "${keuze.size} aangevinkt (PDF)",
+                        fontSize = 12.sp, maxLines = 1,
+                    )
                 }
             }
         }

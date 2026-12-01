@@ -140,8 +140,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         controleerStatus()
     }
 
+    /** Mag deze gebruiker de registraties zien? (in te stellen door de beheerder) */
+    var magRegistraties by mutableStateOf(true)
+        private set
+
     private fun bewaarProfiel(s: LoginStatus) {
         rol = s.rol
+        magRegistraties = s.registraties
         if (s.naam.isNotBlank()) prefs.naam = s.naam
         if (s.email.isNotBlank()) prefs.email = s.email
         val vn = s.voornaam.ifBlank { s.naam.substringBefore(' ') }
@@ -440,6 +445,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /* ---------- Gebruikers ---------- */
 
     fun laadGebruikers() = doe { gebruikers = prefs.api().gebruikers() }
+
+    fun gebruikerRegistraties(g: Gebruiker, aan: Boolean) {
+        gebruikers = gebruikers.map { if (it.email == g.email) it.copy(registraties = aan) else it }
+        doe {
+            try {
+                prefs.api().gebruikerRegistraties(g.email, aan)
+            } catch (e: Exception) {
+                gebruikers = prefs.api().gebruikers(); throw e
+            }
+            bericht = if (aan) "${g.naam} kan de registraties zien" else "${g.naam} kan de registraties niet meer zien"
+        }
+    }
 
     fun gebruikerZetten(g: Gebruiker, status: String) = doe {
         prefs.api().gebruikerZetten(g.id, status)

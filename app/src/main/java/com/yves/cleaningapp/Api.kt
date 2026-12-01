@@ -47,6 +47,8 @@ data class Gebruiker(
     val rol: String,
     val aangevraagd: Long,
     val laatstGezien: Long,
+    /** Mag registraties zien (app en dashboard). */
+    val registraties: Boolean = true,
 )
 
 data class LoginStatus(
@@ -55,6 +57,7 @@ data class LoginStatus(
     val naam: String,
     val voornaam: String = "",
     val email: String = "",
+    val registraties: Boolean = true,
     /** Open meldingen die meteen meekomen (sneller opstarten); null bij een oude server. */
     val meldingen: List<Melding>? = null,
 )
@@ -158,6 +161,7 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
 
     private fun loginStatus(o: JSONObject) = LoginStatus(
         o.tekst("status"), o.tekst("rol"), o.tekst("naam"), o.tekst("voornaam"), o.tekst("email"),
+        o.optBoolean("registraties", true),
         o.optJSONArray("meldingen")?.let { arr -> (0 until arr.length()).map { melding(arr.getJSONObject(it)) } },
     )
 
@@ -269,12 +273,17 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
             Gebruiker(
                 o.tekst("id"), o.tekst("naam"), o.tekst("email"), o.tekst("status"),
                 o.tekst("rol"), o.optLong("aangevraagd"), o.optLong("laatstGezien"),
+                o.optBoolean("registraties", true),
             )
         }
     }
 
     suspend fun pushToken(push: String) {
         vraag(mapOf("action" to "pushToken", "push" to push))
+    }
+
+    suspend fun gebruikerRegistraties(email: String, aan: Boolean) {
+        vraag(mapOf("action" to "gebruikerRegistraties", "doel" to email, "aan" to if (aan) "1" else "0"))
     }
 
     suspend fun gebruikerZetten(id: String, status: String) {

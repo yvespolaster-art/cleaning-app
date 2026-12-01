@@ -86,7 +86,7 @@ object QrPdf {
     private val scherp = Paint().apply { isFilterBitmap = false; isAntiAlias = false }
 
     /**
-     * Stickers met QR-code. [groot] = één grote sticker per blad, anders 6 per A4.
+     * Stickers met QR-code. [groot] = één grote sticker per blad, anders 2 per A4 (formaat A6) om te knippen.
      * [items] = (naam, link, soort). Elke soort heeft een eigen kleur en tekst.
      */
     fun stickers(items: List<Triple<String, String, QrSoort>>, groot: Boolean, sodexoLogo: Bitmap? = null): PdfDocument {
@@ -115,32 +115,39 @@ object QrPdf {
                 doc.finishPage(pagina)
             }
         } else {
-            val marge = 30f
-            val celB = (A4_B - 2 * marge) / 2f
-            val celH = (A4_H - 2 * marge) / 3f
+            // 2 stickers per A4 (elk ongeveer A6, iets kleiner) met snijlijnen: makkelijk te knippen
+            val sb = 280f; val sh = 396f
+            val x = (A4_B - sb) / 2f
+            val ys = floatArrayOf(14f, A4_H - 14f - sh)
             val snijlijn = Paint().apply {
-                style = Paint.Style.STROKE; strokeWidth = 0.8f; color = Color.LTGRAY
-                pathEffect = DashPathEffect(floatArrayOf(4f, 4f), 0f)
+                style = Paint.Style.STROKE; strokeWidth = 0.8f; color = Color.GRAY
+                pathEffect = DashPathEffect(floatArrayOf(5f, 4f), 0f)
             }
-            items.chunked(6).forEachIndexed { p, groep ->
+            items.chunked(2).forEachIndexed { p, groep ->
                 val pagina = doc.startPage(PdfDocument.PageInfo.Builder(A4_B, A4_H, p + 1).create())
                 val c = pagina.canvas
+                // snijlijnen over de hele breedte en hoogte
+                c.drawLine(0f, A4_H / 2f, A4_B.toFloat(), A4_H / 2f, snijlijn)
+                c.drawLine(x - 8f, 0f, x - 8f, A4_H.toFloat(), snijlijn)
+                c.drawLine(x + sb + 8f, 0f, x + sb + 8f, A4_H.toFloat(), snijlijn)
                 groep.forEachIndexed { i, (naam, link, soort) ->
-                    val x = marge + (i % 2) * celB
-                    val y = marge + (i / 2) * celH
-                    c.drawRect(x, y, x + celB, y + celH, snijlijn)
-                    vol.color = soort.kleurInt
-                    c.drawRoundRect(RectF(x + 8f, y + 8f, x + celB - 8f, y + 34f), 8f, 8f, vol)
-                    val mid = x + celB / 2f
-                    tekst(c, soort.stickerTitel, mid, y + 13f, (celB - 24).toInt(), 13f, true, Color.WHITE)
-                    val q = 150f
-                    c.drawBitmap(qr(link, 450, kleur = soort.kleurInt), null, RectF(mid - q / 2, y + 42f, mid + q / 2, y + 42f + q), scherp)
-                    val y2 = tekst(c, naam, mid, y + 198f, (celB - 24).toInt(), 12f, true)
-                    tekst(c, soort.stickerTekst, mid, y2 + 4f, (celB - 24).toInt(), 9f, false, GRIJS)
+                    val y = ys[i]
+                    val kleur = soort.kleurInt
+                    val rand = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f; color = kleur }
+                    c.drawRoundRect(RectF(x, y, x + sb, y + sh), 16f, 16f, rand)
+                    vol.color = kleur
+                    c.drawRoundRect(RectF(x, y, x + sb, y + 52f), 16f, 16f, vol)
+                    c.drawRect(x, y + 30f, x + sb, y + 52f, vol)
+                    val mid = x + sb / 2f
+                    tekst(c, soort.stickerTitel, mid, y + 13f, (sb - 20).toInt(), 21f, true, Color.WHITE)
+                    val q = 200f
+                    c.drawBitmap(qr(link, 600, kleur = kleur), null, RectF(mid - q / 2, y + 66f, mid + q / 2, y + 66f + q), scherp)
+                    val y2 = tekst(c, naam, mid, y + 278f, (sb - 24).toInt(), 15f, true)
+                    tekst(c, soort.stickerTekst, mid, y2 + 6f, (sb - 24).toInt(), 10.5f, false, GRIJS)
                     if (sodexoLogo != null) {
-                        val h = 18f
+                        val h = 24f
                         val w = h * sodexoLogo.width / sodexoLogo.height
-                        c.drawBitmap(sodexoLogo, null, RectF(mid - w / 2, y + celH - 30f, mid + w / 2, y + celH - 30f + h), Paint(Paint.FILTER_BITMAP_FLAG))
+                        c.drawBitmap(sodexoLogo, null, RectF(mid - w / 2, y + sh - 36f, mid + w / 2, y + sh - 36f + h), Paint(Paint.FILTER_BITMAP_FLAG))
                     }
                 }
                 doc.finishPage(pagina)

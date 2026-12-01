@@ -117,6 +117,12 @@ fun InstellingenScreen(vm: AppViewModel) {
                     }
                     if (g.rol != "Beheerder") Vuilbak("${g.naam} (toegang tot de app)") { vm.gebruikerZetten(g, "Verwijderd") }
                 }
+                if (g.rol != "Beheerder") {
+                    Row(Modifier.padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Mag registraties zien", fontSize = 13.sp, color = Grijs, modifier = Modifier.weight(1f))
+                        Switch(checked = g.registraties, onCheckedChange = { vm.gebruikerRegistraties(g, it) })
+                    }
+                }
             }
         }
 

@@ -81,6 +81,8 @@ fun App(vm: AppViewModel = viewModel()) {
     }
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val zichtbaar = tabs.filter { it.label != "Registratie" || vm.magRegistraties }
+    if (tab > zichtbaar.lastIndex) tab = 0
 
     Scaffold(
         containerColor = Achtergrond,
@@ -88,7 +90,7 @@ fun App(vm: AppViewModel = viewModel()) {
         bottomBar = {
             if (vm.toegang == "Actief") {
                 NavigationBar(containerColor = Color.White) {
-                    tabs.forEachIndexed { i, t ->
+                    zichtbaar.forEachIndexed { i, t ->
                         NavigationBarItem(
                             selected = tab == i,
                             onClick = { tab = i },
@@ -113,11 +115,11 @@ fun App(vm: AppViewModel = viewModel()) {
                 if (vm.toegang != "Actief") {
                     LoginScreen(vm)
                 } else {
-                    when (tab) {
-                        0 -> MeldingenScreen(vm)
-                        1 -> ArchiefScreen(vm)
-                        2 -> RegistratieScreen(vm)
-                        3 -> LocatiesScreen(vm)
+                    when (zichtbaar[tab].label) {
+                        "Meldingen" -> MeldingenScreen(vm)
+                        "Archief" -> ArchiefScreen(vm)
+                        "Registratie" -> RegistratieScreen(vm)
+                        "QR" -> LocatiesScreen(vm)
                         else -> InstellingenScreen(vm)
                     }
                 }
