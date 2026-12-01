@@ -25,7 +25,17 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 
 val versies = listOf(
     Versie(
-        "1.${BuildConfig.VERSION_CODE}", "30 november 2026", listOf(
+        "1.${BuildConfig.VERSION_CODE}", "1 december 2026", listOf(
+            "Sneller: de app toont meteen de laatste meldingen en haalt de nieuwe in één keer op",
+            "Sneller inloggen (één stap minder, wachtwoord bewaren pas achteraf)",
+            "Opgelost en vuilbakje: de melding verdwijnt meteen",
+            "Nieuwe pushmelding terwijl de app open staat? De lijst vernieuwt vanzelf",
+            "Knop in Instellingen om de batterijbesparing uit te zetten, zodat meldingen meteen binnenkomen",
+            "Scanformulier zegt meteen 'Bedankt!' na versturen",
+        ),
+    ),
+    Versie(
+        "1.11", "30 november 2026", listOf(
             "Updates worden nu via de browser gedownload, zodat Google Play Protect de app niet meer blokkeert",
             "Juiste versienummers en volgorde in 'Wat is er nieuw'",
         ),

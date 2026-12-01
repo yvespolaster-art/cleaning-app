@@ -134,6 +134,32 @@ fun InstellingenScreen(vm: AppViewModel) {
                 Switch(checked = meldingenAan, onCheckedChange = { meldingenAan = it; vm.prefs.meldingenAan = it })
             }
             Text("Je krijgt meteen een melding op je gsm zodra iemand een probleem meldt of toegang vraagt.", color = Grijs, fontSize = 12.sp)
+            val pm = context.getSystemService(android.os.PowerManager::class.java)
+            val batterijVrij = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+            HorizontalDivider()
+            if (batterijVrij) {
+                Text("✓ Batterijbesparing staat uit voor deze app: meldingen komen meteen binnen.", color = Teal, fontSize = 13.sp)
+            } else {
+                Text("Meldingen komen soms te laat?", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(
+                    "De gsm houdt de app in slaap om batterij te sparen. Zet de batterij voor Cleaning Melding op " +
+                        "'Onbeperkt' (of 'Niet optimaliseren'), dan komen meldingen meteen binnen.",
+                    color = Grijs, fontSize = 12.sp,
+                )
+                OutlinedButton(
+                    onClick = {
+                        try {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    android.net.Uri.fromParts("package", context.packageName, null),
+                                ),
+                            )
+                        } catch (_: Exception) { }
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                ) { Text("Batterij-instelling openen") }
+            }
         }
 
         SectieTitel("Google Sheet")

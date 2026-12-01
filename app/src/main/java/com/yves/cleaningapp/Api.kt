@@ -52,6 +52,24 @@ data class LoginStatus(
     val naam: String,
     val voornaam: String = "",
     val email: String = "",
+    /** Open meldingen die meteen meekomen (sneller opstarten); null bij een oude server. */
+    val meldingen: List<Melding>? = null,
+)
+
+fun Melding.naarJson(): JSONObject = JSONObject()
+    .put("id", id).put("tijd", tijd).put("locatieId", locatieId).put("locatie", locatie)
+    .put("soort", soort).put("probleem", probleem).put("opmerking", opmerking).put("naam", naam)
+    .put("internNr", internNr).put("telefoon", telefoon).put("status", status)
+    .put("opgelostDoor", opgelostDoor).put("opgelostOp", opgelostOp)
+
+private fun JSONObject.tekstVan(k: String): String = if (isNull(k)) "" else optString(k, "")
+
+fun meldingUitJson(o: JSONObject) = Melding(
+    id = o.optLong("id"), tijd = o.optLong("tijd"), locatieId = o.tekstVan("locatieId"),
+    locatie = o.tekstVan("locatie"), soort = o.tekstVan("soort"), probleem = o.tekstVan("probleem"),
+    opmerking = o.tekstVan("opmerking"), naam = o.tekstVan("naam"), internNr = o.tekstVan("internNr"),
+    telefoon = o.tekstVan("telefoon"), status = o.tekstVan("status"),
+    opgelostDoor = o.tekstVan("opgelostDoor"), opgelostOp = o.optLong("opgelostOp"),
 )
 
 data class LogItem(val tijd: Long, val email: String, val naam: String, val actie: String)
@@ -115,13 +133,7 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
 
     private fun JSONObject.tekst(k: String): String = if (isNull(k)) "" else optString(k, "")
 
-    private fun melding(o: JSONObject) = Melding(
-        id = o.optLong("id"), tijd = o.optLong("tijd"), locatieId = o.tekst("locatieId"),
-        locatie = o.tekst("locatie"), soort = o.tekst("soort"), probleem = o.tekst("probleem"),
-        opmerking = o.tekst("opmerking"), naam = o.tekst("naam"), internNr = o.tekst("internNr"),
-        telefoon = o.tekst("telefoon"), status = o.tekst("status"),
-        opgelostDoor = o.tekst("opgelostDoor"), opgelostOp = o.optLong("opgelostOp"),
-    )
+    private fun melding(o: JSONObject) = meldingUitJson(o)
 
     private fun locatie(o: JSONObject) = Locatie(
         id = o.tekst("id"), gebouw = o.tekst("gebouw"), verdieping = o.tekst("verdieping"),
@@ -129,12 +141,19 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         naam = o.tekst("naam"),
     )
 
-    private fun loginStatus(o: JSONObject) =
-        LoginStatus(o.tekst("status"), o.tekst("rol"), o.tekst("naam"), o.tekst("voornaam"), o.tekst("email"))
+    private fun loginStatus(o: JSONObject) = LoginStatus(
+        o.tekst("status"), o.tekst("rol"), o.tekst("naam"), o.tekst("voornaam"), o.tekst("email"),
+        o.optJSONArray("meldingen")?.let { arr -> (0 until arr.length()).map { melding(arr.getJSONObject(it)) } },
+    )
 
-    suspend fun aanmelden(): LoginStatus = loginStatus(vraag(mapOf("action" to "aanmelden")).getJSONObject("data"))
+    /** Inloggen; geeft meteen ook de open meldingen (en die sinds [sinds]) mee. */
+    suspend fun aanmelden(sinds: Long = 0): LoginStatus = loginStatus(
+        vraag(mapOf("action" to "aanmelden", "met" to "meldingen", "since" to sinds.toString())).getJSONObject("data"),
+    )
 
-    suspend fun status(): LoginStatus = loginStatus(vraag(mapOf("action" to "status")).getJSONObject("data"))
+    suspend fun status(sinds: Long = 0): LoginStatus = loginStatus(
+        vraag(mapOf("action" to "status", "met" to "meldingen", "since" to sinds.toString())).getJSONObject("data"),
+    )
 
     suspend fun afmelden() {
         vraag(mapOf("action" to "afmelden"))

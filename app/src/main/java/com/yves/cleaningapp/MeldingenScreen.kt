@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun MeldingenScreen(vm: AppViewModel) {
     val context = LocalContext.current
-    LaunchedEffect(Unit) { vm.laadMeldingen() }
+    LaunchedEffect(Unit) { vm.laadMeldingenAlsNodig() }
 
     val blij = vm.vandaag.count { it.isPositief }
     val problemen = vm.vandaag.count { !it.isPositief }

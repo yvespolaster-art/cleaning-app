@@ -43,5 +43,10 @@ class Prefs(context: Context) {
         get() = sp.getLong("laatst", 0L)
         set(v) = sp.edit().putLong("laatst", v).apply()
 
+    /** Laatst bekende meldingen, zodat de app meteen iets toont bij het openen. */
+    var meldingenCache: String
+        get() = tekst("cacheMeldingen", "[]")
+        set(v) = zet("cacheMeldingen", v)
+
     fun api() = Api(url) { Auth.idToken() }
 }

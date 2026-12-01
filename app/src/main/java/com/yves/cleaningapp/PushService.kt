@@ -36,6 +36,7 @@ class PushService : FirebaseMessagingService() {
         val titel = data["titel"] ?: bericht.notification?.title ?: "Nieuwe melding"
         val tekst = data["tekst"] ?: bericht.notification?.body ?: ""
         val id = data["id"]?.toLongOrNull() ?: 0L
+        Push.nieuw.tryEmit(id)   // staat de app open? dan vernieuwt de lijst meteen
         val prefs = Prefs(applicationContext)
         if (!prefs.meldingenAan) return
         if (id > 0) {
@@ -48,6 +49,9 @@ class PushService : FirebaseMessagingService() {
 }
 
 object Push {
+    /** Seintje aan de open app dat er een nieuwe melding is. */
+    val nieuw = kotlinx.coroutines.flow.MutableSharedFlow<Long>(extraBufferCapacity = 4)
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Vraagt het push-adres van deze gsm op en geeft het door aan de Google Sheet. */

@@ -53,6 +53,46 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var fout by mutableStateOf<String?>(null)
     var bericht by mutableStateOf<String?>(null)
 
+    init {
+        // Meteen de laatst bekende meldingen tonen; de verse lijst komt erachteraan.
+        toonMeldingen(leesCache())
+        // Nieuwe pushmelding terwijl de app open staat? Lijst meteen vernieuwen.
+        viewModelScope.launch {
+            Push.nieuw.collect { if (toegang == "Actief") stilVernieuwen() }
+        }
+    }
+
+    private fun leesCache(): List<Melding> = try {
+        val arr = org.json.JSONArray(prefs.meldingenCache)
+        (0 until arr.length()).map { meldingUitJson(arr.getJSONObject(it)) }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** Zet de lijst op het scherm, in de widget en in het geheugen van de gsm. */
+    private fun toonMeldingen(lijst: List<Melding>, bewaren: Boolean = false) {
+        val start = startVanVandaag()
+        val relevant = lijst.filter { it.isOpen || it.tijd >= start }
+        openMeldingen = relevant.filter { it.isOpen }.sortedByDescending { it.tijd }
+        vandaag = relevant.filter { it.tijd >= start }.sortedByDescending { it.tijd }
+        if (bewaren) {
+            val arr = org.json.JSONArray()
+            relevant.forEach { arr.put(it.naarJson()) }
+            prefs.meldingenCache = arr.toString()
+            WidgetData.bewaar(context, openMeldingen)
+            viewModelScope.launch { try { WidgetData.bijwerken(context) } catch (_: Exception) { } }
+            relevant.maxOfOrNull { it.id }?.let { if (it > prefs.laatstGezien) prefs.laatstGezien = it }
+        }
+    }
+
+    private var laatstGeladen = 0L
+
+    private fun stilVernieuwen() {
+        viewModelScope.launch {
+            try { vernieuwMeldingen() } catch (_: Exception) { }
+        }
+    }
+
     private fun doe(taak: suspend () -> Unit) {
         viewModelScope.launch {
             bezig = true
@@ -114,9 +154,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             zetToegang("Onbekend")
             return@doe
         }
-        val s = prefs.api().status()
+        laatstGeladen = System.currentTimeMillis()
+        val s = prefs.api().status(startVanVandaag())
         bewaarProfiel(s)
         zetToegang(if (s.status == "Onbekend") "Wacht" else s.status)
+        verwerkMeegestuurd(s)
     }
 
     fun loginMetGoogle(activity: Activity) = doe {
@@ -131,23 +173,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var opgeslagenWachtwoord by mutableStateOf("")
         private set
 
+    /** Meteen aanmelden bij de Sheet: die controleert zelf of het e-mailadres bevestigd is (1 stap minder). */
     private suspend fun naInloggen() {
-        if (!Auth.isBevestigd()) {
-            bevestigMail = true
-            return
-        }
+        laatstGeladen = System.currentTimeMillis()
+        val s = prefs.api().aanmelden(startVanVandaag())
         bevestigMail = false
-        val s = prefs.api().aanmelden()
         bewaarProfiel(s)
         zetToegang(s.status)
+        verwerkMeegestuurd(s)
         if (s.status == "Actief") bericht = "Welkom, ${voornaam.ifBlank { s.naam }}!"
+    }
+
+    /** De server stuurde de meldingen mee? Dan meteen tonen, anders apart ophalen (oude server). */
+    private suspend fun verwerkMeegestuurd(s: LoginStatus) {
+        if (s.status != "Actief") return
+        val lijst = s.meldingen
+        if (lijst != null) toonMeldingen(lijst, bewaren = true) else vernieuwMeldingen()
     }
 
     fun loginMetWachtwoord(activity: Activity, email: String, wachtwoord: String, onthouden: Boolean) = doe {
         if (email.isBlank() || wachtwoord.isBlank()) throw ApiFout("Vul je e-mail en wachtwoord in")
         Auth.loginMetWachtwoord(email, wachtwoord)
-        if (onthouden) Auth.onthoud(activity, email, wachtwoord)
         naInloggen()
+        // Pas daarna vragen om het wachtwoord te bewaren, zodat inloggen niet hoeft te wachten
+        if (onthouden) viewModelScope.launch { Auth.onthoud(activity, email, wachtwoord) }
     }
 
     fun registreer(
@@ -202,34 +251,53 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         zetToegang("Onbekend")
         openMeldingen = emptyList(); vandaag = emptyList(); archief = emptyList(); gebruikers = emptyList()
+        prefs.meldingenCache = "[]"
     }
 
     /* ---------- Meldingen ---------- */
 
     fun laadMeldingen() = doe { vernieuwMeldingen() }
 
+    /** Bij het openen van het tabblad: niet opnieuw laden als dat net al gebeurde. */
+    fun laadMeldingenAlsNodig() {
+        if (System.currentTimeMillis() - laatstGeladen > 20_000) laadMeldingen()
+    }
+
     private suspend fun vernieuwMeldingen() {
-        val start = startVanVandaag()
-        val lijst = prefs.api().meldingen(alleenOpen = true, sinds = start)
-        openMeldingen = lijst.filter { it.isOpen }.sortedByDescending { it.tijd }
-        WidgetData.bewaar(context, openMeldingen)
-        WidgetData.bijwerken(context)
-        vandaag = lijst.filter { it.tijd >= start }.sortedByDescending { it.tijd }
-        lijst.maxOfOrNull { it.id }?.let { if (it > prefs.laatstGezien) prefs.laatstGezien = it }
+        laatstGeladen = System.currentTimeMillis()
+        toonMeldingen(prefs.api().meldingen(alleenOpen = true, sinds = startVanVandaag()), bewaren = true)
     }
 
-    fun oplossen(m: Melding) = doe {
+    /** Verdwijnt meteen uit de lijst; het opslaan in de Sheet gebeurt op de achtergrond. */
+    fun oplossen(m: Melding) {
         openMeldingen = openMeldingen - m
-        prefs.api().oplossen(m.id)
-        vernieuwMeldingen()
+        WidgetData.bewaar(context, openMeldingen)
+        doe {
+            try {
+                prefs.api().oplossen(m.id)
+            } catch (e: Exception) {
+                stilVernieuwen()   // mislukt: de melding komt terug
+                throw e
+            }
+            vandaag = vandaag.map { if (it.id == m.id) it.copy(status = "Opgelost") else it }
+            toonMeldingen(vandaag + openMeldingen, bewaren = true)
+        }
     }
 
-    fun meldingVerwijderen(m: Melding) = doe {
-        prefs.api().meldingVerwijderen(m.id)
+    fun meldingVerwijderen(m: Melding) {
         openMeldingen = openMeldingen - m
         vandaag = vandaag - m
         archief = archief - m
-        bericht = "Melding verwijderd"
+        doe {
+            try {
+                prefs.api().meldingVerwijderen(m.id)
+            } catch (e: Exception) {
+                stilVernieuwen()
+                throw e
+            }
+            toonMeldingen(vandaag + openMeldingen, bewaren = true)
+            bericht = "Melding verwijderd"
+        }
     }
 
     fun laadLogboek() = doe { logboek = prefs.api().logboek() }
