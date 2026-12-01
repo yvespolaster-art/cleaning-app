@@ -45,6 +45,12 @@ jobs:
           ./gradlew assembleRelease --no-daemon --stacktrace
           cp app/build/outputs/apk/release/app-release.apk "Cleaning-1.${{ github.run_number }}.apk"
 
+      - name: Uitrollen of tegenhouden? (zie uitrollen.txt)
+        run: |
+          VRIJ=$(grep -v '^#' uitrollen.txt | tr -d ' \r' | grep . | head -1)
+          echo "VRIJ=${VRIJ:-nieuwste}" >> "$GITHUB_ENV"
+          if [ "${VRIJ:-nieuwste}" = "nieuwste" ]; then echo "TEGEN=false" >> "$GITHUB_ENV"; else echo "TEGEN=true" >> "$GITHUB_ENV"; fi
+
       - name: Release publiceren
         uses: softprops/action-gh-release@v2
         with:
@@ -52,4 +58,27 @@ jobs:
           name: Versie 1.${{ github.run_number }}
           body: Nieuwe versie van de Cleaning app. Installeer via de app of download de APK hieronder.
           files: Cleaning-1.${{ github.run_number }}.apk
-          make_latest: true
+          prerelease: ${{ env.TEGEN }}
+          make_latest: ${{ env.TEGEN == 'true' && 'false' || 'true' }}
+
+      - name: Tegenhouden - alleen de vrijgegeven versie aanbieden
+        if: env.TEGEN == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NR=${VRIJ#v}
+          for t in $(gh release list --limit 50 --json tagName -q '.[].tagName'); do
+            n=${t#v}
+            if [ "$n" -gt "$NR" ] 2>/dev/null; then gh release edit "$t" --prerelease --latest=false; fi
+          done
+          gh release edit "$VRIJ" --prerelease=false --latest
+
+      - name: Alles vrijgeven
+        if: env.TEGEN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for t in $(gh release list --limit 50 --json tagName,isPrerelease -q '.[] | select(.isPrerelease) | .tagName'); do
+            gh release edit "$t" --prerelease=false
+          done
+          gh release edit "v${{ github.run_number }}" --latest
