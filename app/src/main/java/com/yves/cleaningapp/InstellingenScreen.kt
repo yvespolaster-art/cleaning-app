@@ -1,6 +1,7 @@
 package com.yves.cleaningapp
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,6 +30,11 @@ import androidx.compose.ui.unit.sp
 fun InstellingenScreen(vm: AppViewModel) {
     var toonLogboek by remember { mutableStateOf(false) }
     var toonOver by remember { mutableStateOf(false) }
+    var keuzesVoor by remember { mutableStateOf<QrSoort?>(null) }
+    keuzesVoor?.let { s ->
+        KeuzesScherm(vm, s) { keuzesVoor = null }
+        return
+    }
     if (toonLogboek) {
         LogboekScherm(vm) { toonLogboek = false }
         return
@@ -124,6 +130,23 @@ fun InstellingenScreen(vm: AppViewModel) {
                     Text("Overzicht van alle logins, uitlogs en toegangen", color = Grijs, fontSize = 12.sp)
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Grijs)
+            }
+        }
+
+        SectieTitel("QR-code instellingen")
+        Kaart {
+            Text("Tik op een afdeling om de keuzes te veranderen die mensen zien na het scannen.", color = Grijs, fontSize = 12.sp)
+            QrSoort.entries.filter { it != QrSoort.Registratie }.forEach { s ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { keuzesVoor = s }.padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(12.dp).background(s.kleur, androidx.compose.foundation.shape.CircleShape))
+                    Spacer(Modifier.width(12.dp))
+                    Text(s.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text("Keuzes", color = Grijs, fontSize = 13.sp)
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Grijs)
+                }
             }
         }
 
