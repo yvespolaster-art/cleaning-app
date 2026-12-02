@@ -193,6 +193,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun verwerkMeegestuurd(s: LoginStatus) {
         if (s.status != "Actief") return
         laadLocatiesStil()
+        laadKleuren()
         val lijst = s.meldingen
         if (lijst != null) toonMeldingen(lijst, bewaren = true) else vernieuwMeldingen()
     }
@@ -343,9 +344,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var qrKleuren by mutableStateOf(QrSoort.entries.associateWith(prefs::qrKleur))
         private set
 
+    /** Kleur van een afdeling kiezen (voor iedereen, via de server). */
     fun qrKleurOpslaan(soort: QrSoort, kleur: Int) {
+        val oud = qrKleuren.getValue(soort)
         prefs.qrKleurOpslaan(soort, kleur)
         qrKleuren = qrKleuren + (soort to kleur)
+        doe {
+            try {
+                zetKleurenVanServer(prefs.api().kleuren(soort, kleurHex(kleur)))
+            } catch (e: Exception) {
+                prefs.qrKleurOpslaan(soort, oud); qrKleuren = qrKleuren + (soort to oud); throw e
+            }
+            bericht = "${soort.label} is nu ${KLEURPALET.firstOrNull { it.second == kleur }?.first?.lowercase() ?: "in een nieuwe kleur"}"
+        }
+    }
+
+    private fun zetKleurenVanServer(m: Map<String, String>) {
+        QrSoort.entries.forEach { s ->
+            kleurUitHex(m[s.code] ?: "")?.let { k -> prefs.qrKleurOpslaan(s, k); qrKleuren = qrKleuren + (s to k) }
+        }
+    }
+
+    fun laadKleuren() = viewModelScope.launch {
+        try { zetKleurenVanServer(prefs.api().kleuren()) } catch (_: Exception) { }
     }
 
     fun laadLocaties() = doe { locaties = prefs.api().locaties() }
@@ -354,7 +375,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun soortVan(m: Melding): QrSoort? = locaties.firstOrNull { it.id == m.locatieId }?.soort
 
     /** Kleur van de melding = de gekozen QR-kleur van die afdeling (alleen op het scherm). */
-    fun kleurVan(m: Melding): Int? = soortVan(m)?.let { qrKleuren[it] }
+    fun kleurVan(m: Melding): Int? {
+        val l = locaties.firstOrNull { it.id == m.locatieId } ?: return null
+        return kleurUitHex(l.kleur) ?: qrKleuren[l.soort]
+    }
 
     private var locatiesGeladen = false
     private fun laadLocatiesStil() {
@@ -371,9 +395,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun locatieOpslaan(
         id: String?, gebouw: String, verdieping: String, ruimte: String, plaats: String,
         nummer: String, soort: QrSoort, keuzes: List<String>, metPdf: Boolean, klaar: () -> Unit,
+        kleur: String = "",
     ) = doe {
         val naam = maakNaam(gebouw, verdieping, ruimte, plaats, nummer)
-        val l = prefs.api().locatieOpslaan(id, gebouw, verdieping, ruimte, plaats, nummer, naam, soort, keuzes)
+        val l = prefs.api().locatieOpslaan(id, gebouw, verdieping, ruimte, plaats, nummer, naam, soort, keuzes, kleur)
         locaties = prefs.api().locaties()
         klaar()
         bericht = if (id == null) "QR-code toegevoegd" else "QR-code gewijzigd"

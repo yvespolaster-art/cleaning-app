@@ -17,7 +17,7 @@ var TAB_LOGBOEK = 'Logboek';
 
 var KOP_MELDINGEN = ['ID', 'Tijd', 'LocatieID', 'Locatie', 'Soort', 'Probleem', 'Opmerking',
   'Naam', 'InternNr', 'Telefoon', 'Status', 'OpgelostDoor', 'OpgelostOp'];
-var KOP_LOCATIES = ['ID', 'Gebouw', 'Verdieping', 'Ruimte', 'Plaats', 'Nummer', 'Naam', 'Aangemaakt', 'Soort', 'Keuzes'];
+var KOP_LOCATIES = ['ID', 'Gebouw', 'Verdieping', 'Ruimte', 'Plaats', 'Nummer', 'Naam', 'Aangemaakt', 'Soort', 'Keuzes', 'Kleur'];
 var TAB_REGISTRATIES = 'Registraties';
 var KOP_REGISTRATIES = ['ID', 'Tijd', 'LocatieID', 'Locatie', 'Naam', 'Handpapier', 'Zeep', 'Toiletpapier',
   'Sanitair/douche', 'Vloer', 'Wekelijks'];
@@ -36,6 +36,26 @@ var SOORTEN = {
     problemen: ['Vuilbak vol', 'Bureau stoffig', 'Vloer vuil', 'Ramen vuil', 'Iets anders'] }
 };
 function soortVan_(s) { return SOORTEN[s] ? s : 'Sanitair'; }
+
+/** Kleuren per afdeling (alleen voor het scherm): te kiezen in de app, Instellingen → QR-code instellingen. */
+function kleuren_() {
+  var bewaard = {};
+  try { bewaard = JSON.parse(PropertiesService.getScriptProperties().getProperty('KLEUREN') || '{}'); } catch (e) { }
+  var uit = {};
+  Object.keys(SOORTEN).forEach(function (k) { uit[k] = geldigeKleur_(bewaard[k]) || SOORTEN[k].kleur; });
+  return uit;
+}
+function geldigeKleur_(k) { return /^#[0-9A-Fa-f]{6}$/.test(String(k || '')) ? String(k).toUpperCase() : ''; }
+function kleurZetten_(soort, kleur, door) {
+  if (!door.beheerder) throw new Error('Alleen de beheerder kan de kleuren veranderen.');
+  if (!geldigeKleur_(kleur)) throw new Error('Ongeldige kleur');
+  var props = PropertiesService.getScriptProperties();
+  var alles = {};
+  try { alles = JSON.parse(props.getProperty('KLEUREN') || '{}'); } catch (e) { }
+  alles[soortVan_(soort)] = geldigeKleur_(kleur);
+  props.setProperty('KLEUREN', JSON.stringify(alles));
+  return kleuren_();
+}
 
 /** De keuzes op de scanpagina per soort: zelf aan te passen in de app (QR → Keuzes aanpassen). */
 function keuzes_() {
@@ -199,6 +219,9 @@ function api_(p) {
       case 'logboekWissen':
         alleenBeheerder_(gebruiker);
         return json_({ ok: true, data: logboekWissen_() });
+      case 'kleuren':
+        if (p.soort) return json_({ ok: true, data: kleurZetten_(p.soort, p.kleur, gebruiker) });
+        return json_({ ok: true, data: kleuren_() });
       case 'keuzes':
         return json_({ ok: true, data: keuzes_() });
       case 'keuzesOpslaan':
@@ -617,7 +640,8 @@ function locatiesUitSheet_() {
     return {
       id: String(r[0]), gebouw: String(r[1]), verdieping: String(r[2]), ruimte: String(r[3]),
       plaats: String(r[4]), nummer: String(r[5]), naam: String(r[6]), soort: soortVan_(String(r[8] || '')),
-      keuzes: leesKeuzeLijst_(String(r[9] || ''))
+      keuzes: leesKeuzeLijst_(String(r[9] || '')),
+      kleur: geldigeKleur_(r[10])
     };
   });
 }
@@ -631,31 +655,33 @@ function locatieOpslaan_(p) {
   var soort = soortVan_(p.soort);
   var eigen = soort === 'Registratie' ? [] : leesKeuzeLijst_(p.keuzes);
   var eigenTekst = eigen.length ? JSON.stringify(eigen) : '';
+  var eigenKleur = geldigeKleur_(p.kleur);
   return metSlot_(function () {
     var t = rijen_(TAB_LOCATIES);
     if (t.sh.getRange(1, 9).getValue() !== 'Soort') t.sh.getRange(1, 9).setValue('Soort').setFontWeight('bold');
     if (t.sh.getRange(1, 10).getValue() !== 'Keuzes') t.sh.getRange(1, 10).setValue('Keuzes').setFontWeight('bold');
+    if (t.sh.getRange(1, 11).getValue() !== 'Kleur') t.sh.getRange(1, 11).setValue('Kleur').setFontWeight('bold');
     var id = p.id ? String(p.id) : '';
     if (id) {
       for (var i = 0; i < t.rijen.length; i++) {
         if (String(t.rijen[i][0]) === id) {
           t.sh.getRange(i + 2, 2, 1, 6).setValues([waarden.map(tekst_)]);
-          t.sh.getRange(i + 2, 9, 1, 2).setValues([[soort, eigenTekst]]);
+          t.sh.getRange(i + 2, 9, 1, 3).setValues([[soort, eigenTekst, eigenKleur]]);
           vergeetLocaties_();
-          return locatieObj_(id, waarden, soort, eigen);
+          return locatieObj_(id, waarden, soort, eigen, eigenKleur);
         }
       }
       throw new Error('QR-code niet gevonden');
     }
     id = 'L' + Utilities.getUuid().replace(/-/g, '').slice(0, 9);
-    t.sh.appendRow([id].concat(waarden.map(tekst_)).concat([new Date(), soort, eigenTekst]));
+    t.sh.appendRow([id].concat(waarden.map(tekst_)).concat([new Date(), soort, eigenTekst, eigenKleur]));
     vergeetLocaties_();
-    return locatieObj_(id, waarden, soort, eigen);
+    return locatieObj_(id, waarden, soort, eigen, eigenKleur);
   });
 }
 
-function locatieObj_(id, w, soort, keuzes) {
-  return { id: id, gebouw: w[0], verdieping: w[1], ruimte: w[2], plaats: w[3], nummer: w[4], naam: w[5], soort: soort, keuzes: keuzes || [] };
+function locatieObj_(id, w, soort, keuzes, kleur) {
+  return { id: id, gebouw: w[0], verdieping: w[1], ruimte: w[2], plaats: w[3], nummer: w[4], naam: w[5], soort: soort, keuzes: keuzes || [], kleur: kleur || '' };
 }
 
 function locatieVerwijderen_(id) {

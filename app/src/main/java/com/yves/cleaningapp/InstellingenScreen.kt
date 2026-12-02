@@ -21,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -146,12 +147,21 @@ fun InstellingenScreen(vm: AppViewModel) {
         SectieTitel("QR-code instellingen")
         Kaart {
             Text("Tik op een afdeling om de keuzes te veranderen die mensen zien na het scannen.", color = Grijs, fontSize = 12.sp)
+            if (beheerder) {
+                Text("Kleur per afdeling", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                Text("Voor de meldingen op het scherm, voor iedereen. De QR-codes en stickers blijven zwart.", color = Grijs, fontSize = 12.sp)
+                QrSoort.entries.forEach { s ->
+                    Text(s.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(vm.qrKleuren.getValue(s)), modifier = Modifier.padding(top = 8.dp))
+                    KleurVakjes(vm.qrKleuren.getValue(s)) { vm.qrKleurOpslaan(s, it) }
+                }
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            }
             QrSoort.entries.filter { it != QrSoort.Registratie }.forEach { s ->
                 Row(
                     Modifier.fillMaxWidth().clickable { keuzesVoor = s }.padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(12.dp).background(s.kleur, androidx.compose.foundation.shape.CircleShape))
+                    Box(Modifier.size(12.dp).background(Color(vm.qrKleuren.getValue(s)), androidx.compose.foundation.shape.CircleShape))
                     Spacer(Modifier.width(12.dp))
                     Text(s.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Text("Keuzes", color = Grijs, fontSize = 13.sp)

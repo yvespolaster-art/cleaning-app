@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AssignmentTurnedIn
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Groups
@@ -60,7 +61,6 @@ fun LocatiesScreen(vm: AppViewModel) {
     var soort by rememberSaveable { mutableStateOf(QrSoort.Registratie) }
     val kleurInt = vm.qrKleuren.getValue(soort)
     val kleur = Color(kleurInt)
-    var kleurKiezen by remember { mutableStateOf(false) }
     var keuzesVoor by remember { mutableStateOf<QrSoort?>(null) }
     val aangevinkt = remember { mutableStateListOf<String>() }
     keuzesVoor?.let { s ->
@@ -76,8 +76,8 @@ fun LocatiesScreen(vm: AppViewModel) {
             bezig = vm.bezig,
             onAnnuleer = { nieuw = false; bewerk = null },
             vm = vm,
-            onOpslaan = { g, v, r, p, n, keuzes, pdf ->
-                vm.locatieOpslaan(bestaand?.id, g, v, r, p, n, bestaand?.soort ?: soort, keuzes, pdf) { nieuw = false; bewerk = null }
+            onOpslaan = { g, v, r, p, n, keuzes, kl, pdf ->
+                vm.locatieOpslaan(bestaand?.id, g, v, r, p, n, bestaand?.soort ?: soort, keuzes, pdf, { nieuw = false; bewerk = null }, kl)
             },
         )
         return
@@ -135,13 +135,6 @@ fun LocatiesScreen(vm: AppViewModel) {
                         }
                     }
                 }
-                Spacer(Modifier.weight(1f))
-                IconButton(
-                    onClick = { kleurKiezen = true },
-                    modifier = Modifier.semantics { contentDescription = "QR-kleur kiezen voor ${soort.label}" },
-                ) {
-                    Box(Modifier.size(24.dp).background(kleur, CircleShape))
-                }
             }
         }
         item {
@@ -154,7 +147,7 @@ fun LocatiesScreen(vm: AppViewModel) {
         if (gekozen != null) {
             item(key = "gekozen_${gekozen.id}") {
                 val link = vm.scanLink(gekozen.id)
-                val beeld = remember(link, kleurInt) { QrPdf.qr(link, 480, kleur = kleurInt).asImageBitmap() }
+                val beeld = remember(link) { QrPdf.qr(link, 480).asImageBitmap() }   // QR altijd zwart (om af te drukken)
                 Kaart(Modifier.border(2.dp, kleur, RoundedCornerShape(16.dp))) {
                     Text(gekozen.soort.stickerTitel, color = kleur, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -268,17 +261,6 @@ fun LocatiesScreen(vm: AppViewModel) {
         }
     }
 
-    if (kleurKiezen) {
-        QrKleurKiezer(
-            soort, kleurInt,
-            onKies = {
-                vm.qrKleurOpslaan(soort, it)
-                kleurKiezen = false
-            },
-            onSluit = { kleurKiezen = false },
-        )
-    }
-
     verwijder?.let { l ->
         AlertDialog(
             onDismissRequest = { verwijder = null },
@@ -294,41 +276,6 @@ fun LocatiesScreen(vm: AppViewModel) {
     }
 }
 
-@Composable
-private fun QrKleurKiezer(soort: QrSoort, kleur: Int, onKies: (Int) -> Unit, onSluit: () -> Unit) {
-    val opties = listOf(
-        "Standaard" to soort.kleurInt,
-        "Donkerroze" to 0xFFA41560.toInt(),
-        "Donkergroen" to 0xFF17623D.toInt(),
-        "Donkerblauw" to 0xFF174787.toInt(),
-        "Bordeaux" to 0xFF831D38.toInt(),
-        "Donkerpaars" to 0xFF573481.toInt(),
-        "Zwart" to 0xFF000000.toInt(),
-    )
-    AlertDialog(
-        onDismissRequest = onSluit,
-        title = { Text("QR-kleur · ${soort.label}") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
-                opties.forEach { (naam, optie) ->
-                    Row(
-                        Modifier.fillMaxWidth().height(48.dp)
-                            .selectable(selected = kleur == optie, role = Role.RadioButton, onClick = { onKies(optie) }),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = kleur == optie, onClick = null)
-                        Spacer(Modifier.width(12.dp))
-                        Box(Modifier.size(20.dp).background(Color(optie), CircleShape))
-                        Spacer(Modifier.width(10.dp))
-                        Text(naam)
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onSluit) { Text("Sluiten") } },
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun LocatieFormulier(
@@ -337,7 +284,7 @@ private fun LocatieFormulier(
     bezig: Boolean,
     onAnnuleer: () -> Unit,
     vm: AppViewModel,
-    onOpslaan: (String, String, String, String, String, List<String>, Boolean) -> Unit,
+    onOpslaan: (String, String, String, String, String, List<String>, String, Boolean) -> Unit,
 ) {
     BackHandler(onBack = onAnnuleer)
     val ruimtes = soort.ruimtes
@@ -353,6 +300,8 @@ private fun LocatieFormulier(
     var plaatsAnders by remember { mutableStateOf(plaats !in plaatsen) }
     val naam = maakNaam(gebouw, verdieping, ruimte, plaats, nummer)
     var eigen by remember { mutableStateOf(bestaand?.keuzes?.isNotEmpty() == true) }
+    var eigenKleur by remember { mutableStateOf(kleurUitHex(bestaand?.kleur ?: "")) }
+    val eigenKleurHex = { eigenKleur?.let { kleurHex(it) } ?: "" }
     val eigenLijst = remember { mutableStateListOf<String>().apply { addAll(bestaand?.keuzes ?: emptyList()) } }
     LaunchedEffect(Unit) { if (soort != QrSoort.Registratie && vm.keuzes.isEmpty()) vm.laadKeuzes() }
     val keuzesVoorOpslaan = { if (eigen && soort != QrSoort.Registratie) eigenLijst.map { it.trim() }.filter { it.isNotBlank() } else emptyList() }
@@ -429,6 +378,22 @@ private fun LocatieFormulier(
             Text(soort.stickerTekst, fontSize = 12.sp, color = Grijs)
         }
 
+        Text("Kleur op het scherm", fontWeight = FontWeight.SemiBold)
+        Kaart {
+            Row(Modifier.fillMaxWidth().clickable { eigenKleur = null }, verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = eigenKleur == null, onClick = { eigenKleur = null })
+                Box(Modifier.size(16.dp).background(Color(vm.qrKleuren.getValue(soort)), CircleShape))
+                Spacer(Modifier.width(8.dp))
+                Text("Zoals de afdeling (alle ${soort.label} tegelijk)", fontSize = 14.sp)
+            }
+            Row(Modifier.fillMaxWidth().clickable { if (eigenKleur == null) eigenKleur = KLEURPALET.first().second }, verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = eigenKleur != null, onClick = { if (eigenKleur == null) eigenKleur = KLEURPALET.first().second })
+                Text("Eigen kleur voor deze QR (apart)", fontSize = 14.sp)
+            }
+            if (eigenKleur != null) KleurVakjes(eigenKleur!!) { eigenKleur = it }
+            Text("Alleen voor de meldingen op het scherm. De QR-code en de sticker blijven zwart.", color = Grijs, fontSize = 12.sp)
+        }
+
         if (soort != QrSoort.Registratie) {
             Text("Keuzes bij het scannen", fontWeight = FontWeight.SemiBold)
             Kaart {
@@ -457,14 +422,36 @@ private fun LocatieFormulier(
         val ok = ruimte.isNotBlank() && !bezig && (!eigen || eigenLijst.any { it.isNotBlank() } || soort == QrSoort.Registratie)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), false) },
+                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), false) },
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
             ) { Text("Opslaan") }
             Button(
-                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), true) },
+                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), true) },
                 colors = ButtonDefaults.buttonColors(containerColor = kleur, contentColor = Color.White),
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
             ) { Text("Opslaan & PDF") }
+        }
+    }
+}
+
+/** 8 grote kleurvakjes met naam eronder. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun KleurVakjes(gekozen: Int, onKies: (Int) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        KLEURPALET.forEach { (naam, k) ->
+            val aan = k == gekozen
+            Column(
+                Modifier.width(64.dp).selectable(selected = aan, role = Role.RadioButton, onClick = { onKies(k) }),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier.size(44.dp).background(Color(k), RoundedCornerShape(10.dp))
+                        .then(if (aan) Modifier.border(3.dp, Color(0xFF17202A), RoundedCornerShape(10.dp)) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) { if (aan) Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White) }
+                Text(naam, fontSize = 11.sp, color = if (aan) Color(0xFF17202A) else Grijs, fontWeight = if (aan) FontWeight.Bold else FontWeight.Normal)
+            }
         }
     }
 }

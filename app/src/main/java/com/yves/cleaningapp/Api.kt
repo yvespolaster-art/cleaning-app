@@ -37,6 +37,8 @@ data class Locatie(
     val soort: QrSoort = QrSoort.Sanitair,
     /** Eigen keuzes voor deze ene QR; leeg = die van de afdeling. */
     val keuzes: List<String> = emptyList(),
+    /** Eigen schermkleur van deze QR (#RRGGBB); leeg = kleur van de afdeling. */
+    val kleur: String = "",
 )
 
 data class Gebruiker(
@@ -157,6 +159,7 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         ruimte = o.tekst("ruimte"), plaats = o.tekst("plaats"), nummer = o.tekst("nummer"),
         naam = o.tekst("naam"), soort = QrSoort.van(o.tekst("soort")),
         keuzes = o.optJSONArray("keuzes")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+        kleur = o.optString("kleur", ""),
     )
 
     private fun loginStatus(o: JSONObject) = LoginStatus(
@@ -224,11 +227,13 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
     suspend fun locatieOpslaan(
         id: String?, gebouw: String, verdieping: String, ruimte: String,
         plaats: String, nummer: String, naam: String, soort: QrSoort, keuzes: List<String> = emptyList(),
+        kleur: String = "",
     ): Locatie {
         val p = mutableMapOf(
             "action" to "locatieOpslaan", "gebouw" to gebouw, "verdieping" to verdieping,
             "ruimte" to ruimte, "plaats" to plaats, "nummer" to nummer, "naam" to naam, "soort" to soort.code,
             "keuzes" to if (keuzes.isEmpty()) "" else org.json.JSONArray(keuzes).toString(),
+            "kleur" to kleur,
         )
         if (id != null) p["id"] = id
         return locatie(vraag(p).getJSONObject("data"))
@@ -254,6 +259,14 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
                 if (t == null) emptyList() else (0 until t.length()).map { i -> t.getString(i) },
             )
         }
+    }
+
+    /** Kleuren per afdeling: opvragen, of (met soort en kleur) zetten. */
+    suspend fun kleuren(soort: QrSoort? = null, kleur: String? = null): Map<String, String> {
+        val p = mutableMapOf("action" to "kleuren")
+        if (soort != null && kleur != null) { p["soort"] = soort.code; p["kleur"] = kleur }
+        val o = vraag(p).getJSONObject("data")
+        return o.keys().asSequence().associateWith { o.getString(it) }
     }
 
     /** De keuzes op de scanpagina per soort (Sanitair, Vergaderzaal, Bureau). */

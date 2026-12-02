@@ -7,8 +7,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.PorterDuff
@@ -109,9 +107,7 @@ object QrPdf {
             teken(it, links, false, verf)
         }
         sodexo?.let {
-            val verf = Paint(Paint.FILTER_BITMAP_FLAG).apply {
-                colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
-            }
+            val verf = Paint(Paint.FILTER_BITMAP_FLAG)   // Sodexo-logo in kleur, de rest zwart
             if (duracell == null) {
                 // alleen Sodexo: mooi in het midden
                 val schaal = minOf(maxBreedte / it.width, maxHoogte / it.height)

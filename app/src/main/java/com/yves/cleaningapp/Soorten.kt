@@ -45,3 +45,13 @@ enum class QrSoort(
         fun van(code: String): QrSoort = entries.firstOrNull { it.code.equals(code, true) } ?: Sanitair
     }
 }
+
+/** De 8 kleuren om uit te kiezen (alleen voor het scherm; afdrukken blijft zwart). */
+val KLEURPALET: List<Pair<String, Int>> = listOf(
+    "Groen" to 0xFF1B8A4B.toInt(), "Blauw" to 0xFF1E5BB8.toInt(), "Rood" to 0xFFC62828.toInt(),
+    "Oranje" to 0xFFE8590C.toInt(), "Paars" to 0xFF6D3FB5.toInt(), "Roze" to 0xFFC2185B.toInt(),
+    "Bruin" to 0xFF795548.toInt(), "Zwart" to 0xFF17202A.toInt(),
+)
+
+fun kleurHex(k: Int) = String.format("#%06X", 0xFFFFFF and k)
+fun kleurUitHex(h: String): Int? = try { if (h.isBlank()) null else android.graphics.Color.parseColor(h) } catch (_: Exception) { null }
