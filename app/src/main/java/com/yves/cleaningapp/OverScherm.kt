@@ -26,6 +26,7 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 val versies = listOf(
     Versie(
         "1.${BuildConfig.VERSION_CODE}", "1 december 2026", listOf(
+            "Nieuw logo van YP Software Solutions bij Over de app",
             "Nieuw tabblad QR met 4 soorten, elk in een eigen kleur: Sanitaire blokken (groen), Registratie (rood), Vergaderzalen (blauw) en Bureau's (zwart)",
             "Registratie Sodexo: de kuisploeg scant, vult enkel de naam in en vinkt aan wat er gedaan is (zoals de papieren lijst)",
             "Vergaderzalen en bureau's krijgen een eigen scanpagina; de keuzes pas je zelf aan: voor de hele afdeling tegelijk (Instellingen → QR-code instellingen) of apart per QR (Wijzigen)",
@@ -135,7 +136,11 @@ fun OverScherm(vm: AppViewModel, terug: () -> Unit) {
                     Woordmerk()
                     Text("Versie 1.${Updater.huidigeVersie}", color = Grijs, fontSize = 14.sp)
                     Spacer(Modifier.height(12.dp))
-                    MakerLogo()
+                    Image(
+                        painterResource(R.drawable.yp_logo), contentDescription = "YP Software Solutions",
+                        modifier = Modifier.fillMaxWidth(0.85f).aspectRatio(3f)
+                            .clip(RoundedCornerShape(12.dp)),
+                    )
                     Spacer(Modifier.height(8.dp))
                     Text("Ontwikkeld door Yves Polaster", fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     Text("In samenwerking met Sodexo en Duracell", color = Grijs, textAlign = TextAlign.Center)
