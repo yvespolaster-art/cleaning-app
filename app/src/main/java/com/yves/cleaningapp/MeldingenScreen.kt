@@ -142,7 +142,11 @@ private fun OpenKaart(
         val wie = listOf(m.naam, if (m.internNr.isNotBlank()) "nr ${m.internNr}" else "").filter { it.isNotBlank() }
         if (wie.isNotEmpty()) Text("Gemeld door " + wie.joinToString(" · "), fontSize = 13.sp, color = Grijs)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-            Button(onClick = onOpgelost, shape = RoundedCornerShape(10.dp)) {
+            Button(
+                onClick = onOpgelost, shape = RoundedCornerShape(10.dp),
+                colors = if (kleur != null) ButtonDefaults.buttonColors(containerColor = kleur, contentColor = Color.White)
+                else ButtonDefaults.buttonColors(),
+            ) {
                 Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Opgelost")

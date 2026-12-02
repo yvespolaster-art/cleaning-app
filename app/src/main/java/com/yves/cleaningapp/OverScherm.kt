@@ -27,7 +27,7 @@ val versies = listOf(
     Versie(
         "1.${BuildConfig.VERSION_CODE}", "1 december 2026", listOf(
             "Nieuw logo van YP Software Solutions bij Over de app",
-            "Meldingen krijgen de kleur van hun QR-afdeling (alleen op het scherm, afdrukken blijft zwart)",
+            "Meldingen en de knop Opgelost krijgen de kleur van hun QR-afdeling (alleen op het scherm, afdrukken blijft zwart)",
             "Op de QR-stickers staat alleen nog het Sodexo-logo",
             "Nieuw tabblad QR met 4 soorten, elk in een eigen kleur: Sanitaire blokken (groen), Registratie (rood), Vergaderzalen (blauw) en Bureau's (zwart)",
             "Registratie Sodexo: de kuisploeg scant, vult enkel de naam in en vinkt aan wat er gedaan is (zoals de papieren lijst)",
