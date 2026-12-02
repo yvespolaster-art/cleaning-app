@@ -1,6 +1,7 @@
 package com.yves.cleaningapp
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,26 +12,39 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AssignmentTurnedIn
+import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Wc
 import androidx.compose.material3.*
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+private val qrAfdelingen = listOf(
+    QrSoort.Registratie to Icons.Filled.AssignmentTurnedIn,
+    QrSoort.Sanitair to Icons.Filled.Wc,
+    QrSoort.Bureau to Icons.Filled.Computer,
+    QrSoort.Vergaderzaal to Icons.Filled.Groups,
+)
 
 @Composable
 fun LocatiesScreen(vm: AppViewModel) {
@@ -40,8 +54,10 @@ fun LocatiesScreen(vm: AppViewModel) {
     var bewerk by remember { mutableStateOf<Locatie?>(null) }
     var gekozenId by remember { mutableStateOf<String?>(null) }
     var verwijder by remember { mutableStateOf<Locatie?>(null) }
-    var soortNr by rememberSaveable { mutableIntStateOf(0) }
-    val soort = QrSoort.entries[soortNr]
+    var soort by rememberSaveable { mutableStateOf(QrSoort.Registratie) }
+    val kleurInt = vm.qrKleuren.getValue(soort)
+    val kleur = Color(kleurInt)
+    var kleurKiezen by remember { mutableStateOf(false) }
     var keuzesVoor by remember { mutableStateOf<QrSoort?>(null) }
     val aangevinkt = remember { mutableStateListOf<String>() }
     keuzesVoor?.let { s ->
@@ -78,47 +94,66 @@ fun LocatiesScreen(vm: AppViewModel) {
     ) {
         item { Kop("QR-codes", vm.bezig, vm::laadLocaties) }
         item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier.selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    qrAfdelingen.forEach { (afdeling, pictogram) ->
+                        val geselecteerd = soort == afdeling
+                        Surface(
+                            modifier = Modifier.size(48.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (geselecteerd) kleur else Color.White,
+                            contentColor = if (geselecteerd) Color.White else Grijs,
+                            border = if (geselecteerd) null else BorderStroke(1.dp, Color(0xFFD5D9DE)),
+                        ) {
+                            Box(
+                                Modifier.fillMaxSize()
+                                    .semantics { contentDescription = afdeling.label }
+                                    .selectable(
+                                        selected = geselecteerd,
+                                        role = Role.Tab,
+                                        onClick = {
+                                            if (soort != afdeling) {
+                                                soort = afdeling
+                                                gekozenId = null
+                                                aangevinkt.clear()
+                                            }
+                                        },
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(pictogram, contentDescription = null)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                IconButton(
+                    onClick = { kleurKiezen = true },
+                    modifier = Modifier.semantics { contentDescription = "QR-kleur kiezen voor ${soort.label}" },
+                ) {
+                    Box(Modifier.size(24.dp).background(kleur, CircleShape))
+                }
+            }
+        }
+        item {
             Text(
                 "Vink QR-codes aan om ze samen als PDF te maken: 2 per A4-blad (formaat A6), met snijlijnen.",
                 fontSize = 12.sp, color = Grijs,
             )
         }
 
-        item {
-            ScrollableTabRow(
-                selectedTabIndex = soortNr, edgePadding = 0.dp, containerColor = Color.Transparent,
-                indicator = { pos ->
-                    TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[soortNr]), color = soort.kleur, height = 3.dp)
-                },
-                divider = {},
-            ) {
-                QrSoort.entries.forEachIndexed { i, s ->
-                    val aantal = vm.locaties.count { it.soort == s }
-                    Tab(
-                        selected = i == soortNr,
-                        onClick = { soortNr = i; gekozenId = null; aangevinkt.clear() },
-                        text = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(10.dp).background(s.kleur, CircleShape))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    "${s.label} ($aantal)", fontSize = 14.sp,
-                                    fontWeight = if (i == soortNr) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (i == soortNr) s.kleur else Grijs,
-                                )
-                            }
-                        },
-                    )
-                }
-            }
-        }
-
         if (gekozen != null) {
             item(key = "gekozen_${gekozen.id}") {
                 val link = vm.scanLink(gekozen.id)
-                val beeld = remember(link) { QrPdf.qr(link, 480, kleur = gekozen.soort.kleurInt).asImageBitmap() }
-                Kaart(Modifier.border(2.dp, gekozen.soort.kleur, RoundedCornerShape(16.dp))) {
-                    Text(gekozen.soort.stickerTitel, color = gekozen.soort.kleur, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                val beeld = remember(link, kleurInt) { QrPdf.qr(link, 480, kleur = kleurInt).asImageBitmap() }
+                Kaart(Modifier.border(2.dp, kleur, RoundedCornerShape(16.dp))) {
+                    Text(gekozen.soort.stickerTitel, color = kleur, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(
                             beeld, contentDescription = "QR-code voor ${gekozen.naam}",
@@ -129,7 +164,7 @@ fun LocatiesScreen(vm: AppViewModel) {
                             Text(gekozen.naam, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                             Button(
                                 onClick = { vm.qrPdf(listOf(gekozen), groot = true) },
-                                colors = ButtonDefaults.buttonColors(containerColor = gekozen.soort.kleur),
+                                colors = ButtonDefaults.buttonColors(containerColor = kleur, contentColor = Color.White),
                                 shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(),
                                 contentPadding = PaddingValues(horizontal = 8.dp),
                             ) {
@@ -154,7 +189,7 @@ fun LocatiesScreen(vm: AppViewModel) {
             }
         }
 
-        if (vm.locaties.isEmpty() && !vm.bezig) {
+        if (gesorteerd.isEmpty() && !vm.bezig) {
             item {
                 Text(
                     if (soort == QrSoort.Registratie)
@@ -180,11 +215,11 @@ fun LocatiesScreen(vm: AppViewModel) {
                                 Checkbox(
                                     checked = l.id in aangevinkt,
                                     onCheckedChange = { if (it) aangevinkt.add(l.id) else aangevinkt.remove(l.id) },
-                                    colors = CheckboxDefaults.colors(checkedColor = l.soort.kleur),
+                                    colors = CheckboxDefaults.colors(checkedColor = kleur),
                                 )
                                 Column(Modifier.weight(1f)) {
                                     Text(l.naam, fontSize = 15.sp)
-                                    if (l.keuzes.isNotEmpty()) Text("Eigen keuzes", fontSize = 12.sp, color = l.soort.kleur, fontWeight = FontWeight.SemiBold)
+                                    if (l.keuzes.isNotEmpty()) Text("Eigen keuzes", fontSize = 12.sp, color = kleur, fontWeight = FontWeight.SemiBold)
                                 }
                                 if (isGekozen) Text("Getoond", color = Teal, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 else Text("QR ›", color = Grijs, fontSize = 13.sp)
@@ -209,7 +244,7 @@ fun LocatiesScreen(vm: AppViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                 Button(
                     onClick = { nieuw = true }, modifier = Modifier.weight(1f).height(50.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = soort.kleur),
+                    colors = ButtonDefaults.buttonColors(containerColor = kleur, contentColor = Color.White),
                     shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 6.dp),
                 ) { Text("+ QR toevoegen", fontSize = 13.sp) }
                 val keuze = gesorteerd.filter { it.id in aangevinkt }
@@ -230,6 +265,17 @@ fun LocatiesScreen(vm: AppViewModel) {
         }
     }
 
+    if (kleurKiezen) {
+        QrKleurKiezer(
+            soort, kleurInt,
+            onKies = {
+                vm.qrKleurOpslaan(soort, it)
+                kleurKiezen = false
+            },
+            onSluit = { kleurKiezen = false },
+        )
+    }
+
     verwijder?.let { l ->
         AlertDialog(
             onDismissRequest = { verwijder = null },
@@ -245,6 +291,41 @@ fun LocatiesScreen(vm: AppViewModel) {
     }
 }
 
+@Composable
+private fun QrKleurKiezer(soort: QrSoort, kleur: Int, onKies: (Int) -> Unit, onSluit: () -> Unit) {
+    val opties = listOf(
+        "Standaard" to soort.kleurInt,
+        "Donkerroze" to 0xFFA41560.toInt(),
+        "Donkergroen" to 0xFF17623D.toInt(),
+        "Donkerblauw" to 0xFF174787.toInt(),
+        "Bordeaux" to 0xFF831D38.toInt(),
+        "Donkerpaars" to 0xFF573481.toInt(),
+        "Zwart" to 0xFF000000.toInt(),
+    )
+    AlertDialog(
+        onDismissRequest = onSluit,
+        title = { Text("QR-kleur · ${soort.label}") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                opties.forEach { (naam, optie) ->
+                    Row(
+                        Modifier.fillMaxWidth().height(48.dp)
+                            .selectable(selected = kleur == optie, role = Role.RadioButton, onClick = { onKies(optie) }),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = kleur == optie, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Box(Modifier.size(20.dp).background(Color(optie), CircleShape))
+                        Spacer(Modifier.width(10.dp))
+                        Text(naam)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onSluit) { Text("Sluiten") } },
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun LocatieFormulier(
@@ -258,6 +339,7 @@ private fun LocatieFormulier(
     BackHandler(onBack = onAnnuleer)
     val ruimtes = soort.ruimtes
     val plaatsen = soort.plaatsen
+    val kleur = Color(vm.qrKleuren.getValue(soort))
 
     var gebouw by remember { mutableStateOf(bestaand?.gebouw ?: "") }
     var verdieping by remember { mutableStateOf(bestaand?.verdieping ?: "Gelijkvloers") }
@@ -280,7 +362,7 @@ private fun LocatieFormulier(
             IconButton(onClick = onAnnuleer) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Terug") }
             Text(if (bestaand == null) "QR-code toevoegen" else "QR-code wijzigen", fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
-        Surface(shape = RoundedCornerShape(999.dp), color = soort.kleur) {
+        Surface(shape = RoundedCornerShape(999.dp), color = kleur) {
             Text(
                 soort.stickerTitel.takeIf { soort == QrSoort.Registratie } ?: soort.label,
                 color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
@@ -340,7 +422,7 @@ private fun LocatieFormulier(
         Kaart {
             Text("Zo komt het op de sticker", fontSize = 12.sp, color = Grijs)
             Text(naam.ifBlank { "…" }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-            Text(soort.stickerTitel, fontSize = 12.sp, color = soort.kleur, fontWeight = FontWeight.SemiBold)
+            Text(soort.stickerTitel, fontSize = 12.sp, color = kleur, fontWeight = FontWeight.SemiBold)
             Text(soort.stickerTekst, fontSize = 12.sp, color = Grijs)
         }
 
@@ -366,7 +448,7 @@ private fun LocatieFormulier(
                     Text("Eigen keuzes voor deze QR (apart)", fontSize = 14.sp)
                 }
             }
-            if (eigen) KeuzeLijst(eigenLijst, soort.kleur)
+            if (eigen) KeuzeLijst(eigenLijst, kleur)
         }
 
         val ok = ruimte.isNotBlank() && !bezig && (!eigen || eigenLijst.any { it.isNotBlank() } || soort == QrSoort.Registratie)
@@ -377,7 +459,7 @@ private fun LocatieFormulier(
             ) { Text("Opslaan") }
             Button(
                 onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), true) },
-                colors = ButtonDefaults.buttonColors(containerColor = soort.kleur),
+                colors = ButtonDefaults.buttonColors(containerColor = kleur, contentColor = Color.White),
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
             ) { Text("Opslaan & PDF") }
         }

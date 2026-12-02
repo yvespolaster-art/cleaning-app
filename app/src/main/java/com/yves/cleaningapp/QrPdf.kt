@@ -7,8 +7,12 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
@@ -66,7 +70,7 @@ object QrPdf {
 
     private fun tekst(
         c: Canvas, s: String, midden: Float, boven: Float, breedte: Int,
-        grootte: Float, vet: Boolean, kleur: Int = Color.BLACK,
+        grootte: Float, vet: Boolean, kleur: Int = Color.BLACK, maxRegels: Int = Int.MAX_VALUE,
     ): Float {
         val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = grootte
@@ -75,6 +79,8 @@ object QrPdf {
         }
         val l = StaticLayout.Builder.obtain(s, 0, s.length, p, breedte)
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setMaxLines(maxRegels)
+            .setEllipsize(TextUtils.TruncateAt.END)
             .build()
         c.save()
         c.translate(midden - breedte / 2f, boven)
@@ -85,33 +91,57 @@ object QrPdf {
 
     private val scherp = Paint().apply { isFilterBitmap = false; isAntiAlias = false }
 
+    private fun stickerLogos(
+        canvas: Canvas, duracell: Bitmap?, sodexo: Bitmap?,
+        links: Float, rechts: Float, middenY: Float, maxBreedte: Float, maxHoogte: Float,
+    ) {
+        fun teken(logo: Bitmap, anker: Float, rechtsUitlijnen: Boolean, verf: Paint) {
+            val schaal = minOf(maxBreedte / logo.width, maxHoogte / logo.height)
+            val breedte = logo.width * schaal
+            val hoogte = logo.height * schaal
+            val x = if (rechtsUitlijnen) anker - breedte else anker
+            canvas.drawBitmap(logo, null, RectF(x, middenY - hoogte / 2, x + breedte, middenY + hoogte / 2), verf)
+        }
+        duracell?.let {
+            val verf = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+                colorFilter = PorterDuffColorFilter(Color.BLACK, PorterDuff.Mode.SRC_IN)
+            }
+            teken(it, links, false, verf)
+        }
+        sodexo?.let {
+            val verf = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+                colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+            }
+            teken(it, rechts, true, verf)
+        }
+    }
+
     /**
      * Stickers met QR-code. [groot] = één grote sticker per blad, anders 2 per A4 (formaat A6) om te knippen.
-     * [items] = (naam, link, soort). Elke soort heeft een eigen kleur en tekst.
+     * [items] = (naam, link, soort). De QR-code en beide logo's worden in zwart-wit afgedrukt.
      */
-    fun stickers(items: List<Triple<String, String, QrSoort>>, groot: Boolean, sodexoLogo: Bitmap? = null): PdfDocument {
+    fun stickers(
+        items: List<Triple<String, String, QrSoort>>,
+        groot: Boolean,
+        duracellLogo: Bitmap?,
+        sodexoLogo: Bitmap?,
+    ): PdfDocument {
         val doc = PdfDocument()
-        val vol = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        val vol = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
         if (groot) {
             items.forEachIndexed { i, (naam, link, soort) ->
-                val kleur = soort.kleurInt
                 val pagina = doc.startPage(PdfDocument.PageInfo.Builder(A4_B, A4_H, i + 1).create())
                 val c = pagina.canvas
-                val rand = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 6f; color = kleur }
+                val rand = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 6f; color = Color.BLACK }
                 c.drawRoundRect(RectF(50f, 60f, A4_B - 50f, A4_H - 60f), 28f, 28f, rand)
-                vol.color = kleur
                 c.drawRoundRect(RectF(50f, 60f, A4_B - 50f, 150f), 28f, 28f, vol)
                 c.drawRect(50f, 120f, A4_B - 50f, 150f, vol)
                 tekst(c, soort.stickerTitel, A4_B / 2f, 84f, 460, 32f, true, Color.WHITE)
-                c.drawBitmap(qr(link, 720, kleur = soort.kleurInt), null, RectF(117f, 185f, 478f, 546f), scherp)
-                val y = tekst(c, naam, A4_B / 2f, 575f, 460, 24f, true)
-                tekst(c, soort.stickerTekst, A4_B / 2f, y + 14f, 460, 17f, false, GRIJS)
-                if (sodexoLogo != null) {
-                    val h = 44f
-                    val w = h * sodexoLogo.width / sodexoLogo.height
-                    c.drawBitmap(sodexoLogo, null, RectF(A4_B / 2f - w / 2, A4_H - 180f, A4_B / 2f + w / 2, A4_H - 180f + h), Paint(Paint.FILTER_BITMAP_FLAG))
-                }
-                tekst(c, "Geen app nodig – richt gewoon je camera op de code", A4_B / 2f, A4_H - 120f, 460, 13f, false, GRIJS)
+                c.drawBitmap(qr(link, 720), null, RectF(117f, 185f, 478f, 546f), scherp)
+                val y = tekst(c, naam, A4_B / 2f, 566f, 460, 24f, true, maxRegels = 2)
+                tekst(c, soort.stickerTekst, A4_B / 2f, y + 8f, 460, 17f, false)
+                tekst(c, "Geen app nodig – richt gewoon je camera op de code", A4_B / 2f, A4_H - 154f, 460, 13f, false)
+                stickerLogos(c, duracellLogo, sodexoLogo, 73f, A4_B - 73f, A4_H - 99f, 162f, 39f)
                 doc.finishPage(pagina)
             }
         } else {
@@ -132,23 +162,17 @@ object QrPdf {
                 c.drawLine(x + sb + 8f, 0f, x + sb + 8f, A4_H.toFloat(), snijlijn)
                 groep.forEachIndexed { i, (naam, link, soort) ->
                     val y = ys[i]
-                    val kleur = soort.kleurInt
-                    val rand = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f; color = kleur }
+                    val rand = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f; color = Color.BLACK }
                     c.drawRoundRect(RectF(x, y, x + sb, y + sh), 16f, 16f, rand)
-                    vol.color = kleur
                     c.drawRoundRect(RectF(x, y, x + sb, y + 52f), 16f, 16f, vol)
                     c.drawRect(x, y + 30f, x + sb, y + 52f, vol)
                     val mid = x + sb / 2f
                     tekst(c, soort.stickerTitel, mid, y + 13f, (sb - 20).toInt(), 21f, true, Color.WHITE)
                     val q = 200f
-                    c.drawBitmap(qr(link, 600, kleur = kleur), null, RectF(mid - q / 2, y + 66f, mid + q / 2, y + 66f + q), scherp)
-                    val y2 = tekst(c, naam, mid, y + 278f, (sb - 24).toInt(), 15f, true)
-                    tekst(c, soort.stickerTekst, mid, y2 + 6f, (sb - 24).toInt(), 10.5f, false, GRIJS)
-                    if (sodexoLogo != null) {
-                        val h = 24f
-                        val w = h * sodexoLogo.width / sodexoLogo.height
-                        c.drawBitmap(sodexoLogo, null, RectF(mid - w / 2, y + sh - 36f, mid + w / 2, y + sh - 36f + h), Paint(Paint.FILTER_BITMAP_FLAG))
-                    }
+                    c.drawBitmap(qr(link, 600), null, RectF(mid - q / 2, y + 66f, mid + q / 2, y + 66f + q), scherp)
+                    val y2 = tekst(c, naam, mid, y + 276f, (sb - 24).toInt(), 15f, true, maxRegels = 2)
+                    tekst(c, soort.stickerTekst, mid, y2 + 5f, (sb - 24).toInt(), 10.5f, false)
+                    stickerLogos(c, duracellLogo, sodexoLogo, x + 14f, x + sb - 14f, y + sh - 24f, 94f, 25f)
                 }
                 doc.finishPage(pagina)
             }

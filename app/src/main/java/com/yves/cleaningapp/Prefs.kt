@@ -39,6 +39,12 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("notif", true)
         set(v) = sp.edit().putBoolean("notif", v).apply()
 
+    fun qrKleur(soort: QrSoort): Int = sp.getInt("qr_kleur_${soort.code}", soort.kleurInt)
+
+    fun qrKleurOpslaan(soort: QrSoort, kleur: Int) {
+        sp.edit().putInt("qr_kleur_${soort.code}", kleur).apply()
+    }
+
     var laatstGezien: Long
         get() = sp.getLong("laatst", 0L)
         set(v) = sp.edit().putLong("laatst", v).apply()

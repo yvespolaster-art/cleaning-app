@@ -339,6 +339,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /* ---------- Locaties / QR ---------- */
 
+    var qrKleuren by mutableStateOf(QrSoort.entries.associateWith(prefs::qrKleur))
+        private set
+
+    fun qrKleurOpslaan(soort: QrSoort, kleur: Int) {
+        prefs.qrKleurOpslaan(soort, kleur)
+        qrKleuren = qrKleuren + (soort to kleur)
+    }
+
     fun laadLocaties() = doe { locaties = prefs.api().locaties() }
 
     fun scanLink(id: String): String {
@@ -370,9 +378,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (lijst.isEmpty()) throw ApiFout("Er zijn nog geen QR-codes")
         val items = lijst.map { Triple(it.naam, scanLink(it.id), it.soort) }
         val uri = withContext(Dispatchers.IO) {
-            val logo = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.sodexo_logo)
+            val duracellLogo = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.duracell_logo)
+            val sodexoLogo = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.sodexo_logo)
             QrPdf.bewaar(
-                context, QrPdf.stickers(items, groot, logo),
+                context, QrPdf.stickers(items, groot, duracellLogo, sodexoLogo),
                 if (lijst.size == 1) "QR ${lijst[0].naam}" else "QR ${lijst[0].soort.label}",
             )
         }
