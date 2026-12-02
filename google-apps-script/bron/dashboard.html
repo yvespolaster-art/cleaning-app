@@ -70,10 +70,29 @@
   .groep { margin: 6px 0 10px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
   .gekopieerd { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #17202A; color: #fff; padding: 10px 16px; border-radius: 10px; font-weight: 600; }
   .qr .kop { display: flex; align-items: center; gap: 8px; }
-  .qr .kop input { width: 18px; height: 18px; accent-color: #fff; margin: 0; }
+  .qr .kop input { width: 18px; height: 18px; min-width: 0; padding: 0; accent-color: #fff; margin: 0; flex: none; }
   .qrbalk { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
   .qrbalk button { height: 38px; border-radius: 10px; border: 1px solid #D5D9DE; background: #fff; font: inherit; font-weight: 600; padding: 0 14px; cursor: pointer; }
   .qrbalk .hoofd { background: #0B6E78; color: #fff; border-color: #0B6E78; }
+  .qr .knoppen .rood { color: #B42318; grid-column: 1 / -1; }
+  .modal { position: fixed; inset: 0; background: rgba(23,32,42,.45); display: flex; align-items: flex-start; justify-content: center; padding: 30px 14px; overflow-y: auto; z-index: 10; }
+  .venster { background: #fff; border-radius: 16px; width: 100%; max-width: 520px; padding: 20px 22px; display: grid; gap: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.2); }
+  .venster h3 { margin: 0; font-size: 18px; }
+  .venster label { font-weight: 600; font-size: 13px; margin-top: 4px; }
+  .venster input { width: 100%; min-width: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { height: 34px; border-radius: 999px; border: 1px solid #D5D9DE; background: #fff; font: inherit; font-size: 13px; font-weight: 600; padding: 0 14px; cursor: pointer; }
+  .chips button.aan { background: var(--k, #0B6E78); border-color: var(--k, #0B6E78); color: #fff; }
+  .voorbeeld { background: #F3F5F7; border-radius: 10px; padding: 10px 12px; font-weight: 700; }
+  .voorbeeld small { display: block; font-weight: 400; color: #56606B; font-size: 12px; }
+  .vknoppen { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+  .vknoppen button { height: 40px; border-radius: 10px; border: 1px solid #D5D9DE; background: #fff; font: inherit; font-weight: 600; padding: 0 16px; cursor: pointer; }
+  .vknoppen .hoofd { background: #0B6E78; color: #fff; border-color: #0B6E78; }
+  .vknoppen .weg { background: #B42318; color: #fff; border-color: #B42318; }
+  .vknoppen button:disabled { opacity: .5; cursor: default; }
+  .koppel { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; cursor: pointer; }
+  .koppel input { width: 18px; height: 18px; min-width: 0; padding: 0; accent-color: #C62828; }
+  .vfout { color: #B42318; font-weight: 600; font-size: 13px; min-height: 1em; }
   #afdruk { display: none; }
   @media print {
     @page { size: A4; margin: 0; }
@@ -127,9 +146,10 @@
   <div class="wrap" id="qrwrap" hidden>
     <div class="kaart">
       <h2>QR-codes</h2>
-      <p class="uitleg">Klik op Download om de QR als afbeelding te bewaren (om af te drukken of door te sturen), of deel de link.</p>
+      <p class="uitleg">Alleen jij als beheerder ziet dit tabblad. Maak hier QR-codes aan, wijzig of verwijder ze, download de sticker of deel de link. Wat je hier doet, staat meteen ook in de app. De QR-codes en stickers zijn zwart om af te drukken, alleen het Sodexo-logo is in kleur.</p>
       <div class="qrbalk">
-        <button type="button" class="hoofd" id="afdrukknop" onclick="afdrukken()">Alle afdrukken (2 per blad, A6)</button>
+        <button type="button" class="hoofd" onclick="nieuweQr()">+ Nieuwe QR-code</button>
+        <button type="button" id="afdrukknop" onclick="afdrukken()">Alle afdrukken (2 per blad, A6)</button>
         <button type="button" onclick="alles(true)">Alles aanvinken</button>
         <button type="button" onclick="alles(false)">Niets aanvinken</button>
       </div>
@@ -148,6 +168,45 @@
       <div id="reg"></div>
     </div>
   </div>
+  </div>
+
+  <div class="modal" id="qrvenster" hidden onclick="if (event.target === this) sluitVenster()">
+    <div class="venster" role="dialog" aria-modal="true" aria-labelledby="vtitel">
+      <h3 id="vtitel">Nieuwe QR-code</h3>
+      <label>Afdeling</label>
+      <div class="chips" id="v-soort"></div>
+      <label for="v-gebouw">Gebouw / hal (niet verplicht)</label>
+      <input id="v-gebouw" oninput="voorbeeld()">
+      <label for="v-verdieping">Verdieping</label>
+      <input id="v-verdieping" oninput="voorbeeld()">
+      <label id="v-ruimtelabel">Ruimte</label>
+      <div class="chips" id="v-ruimtes"></div>
+      <input id="v-ruimte" oninput="voorbeeld()" aria-labelledby="v-ruimtelabel">
+      <label>Waar hangt de QR-code?</label>
+      <div class="chips" id="v-plaatsen"></div>
+      <input id="v-plaats" oninput="voorbeeld()" placeholder="Waar precies?" aria-label="Waar precies?">
+      <label for="v-nummer">Nummer of extra info (niet verplicht)</label>
+      <input id="v-nummer" oninput="voorbeeld()">
+      <div class="voorbeeld"><small>Naam op de sticker</small><span id="v-naam">…</span></div>
+      <label class="koppel" id="v-koppelrij"><input type="checkbox" id="v-koppel" checked onchange="voorbeeld()"> Maak ook meteen een Registratie-QR (rood) voor deze ruimte</label>
+      <div class="voorbeeld" id="v-regvb" style="border-left:4px solid #C62828"><small>Registratie-QR die mee gemaakt wordt</small><span id="v-regnaam">…</span></div>
+      <div class="vfout" id="v-fout"></div>
+      <div class="vknoppen">
+        <button type="button" onclick="sluitVenster()">Annuleren</button>
+        <button type="button" class="hoofd" id="v-opslaan" onclick="qrOpslaan()">Opslaan</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal" id="wegvenster" hidden onclick="if (event.target === this) this.hidden = true">
+    <div class="venster" role="alertdialog" aria-modal="true" aria-labelledby="wtitel">
+      <h3 id="wtitel">QR-code verwijderen?</h3>
+      <p id="wtekst" style="margin:0"></p>
+      <div class="vfout" id="w-fout"></div>
+      <div class="vknoppen">
+        <button type="button" onclick="$('wegvenster').hidden = true">Annuleren</button>
+        <button type="button" class="weg" id="w-ja" onclick="qrVerwijderenJa()">Verwijderen</button>
+      </div>
+    </div>
   </div>
 
   <div class="gekopieerd" id="melding" hidden></div>
@@ -290,6 +349,14 @@
       if (t === 'q') tekenQr();
     }
     var KLEUR = { Sanitair: '#1B8A4B', Registratie: '#C62828', Vergaderzaal: '#1E5BB8', Bureau: '#17202A' };
+    function kleurVan(l) { return l.kleur || (D && D.kleuren && D.kleuren[l.soort]) || KLEUR[l.soort]; }
+    function afdKleur(soort) { return (D && D.kleuren && D.kleuren[soort]) || KLEUR[soort]; }
+    var SOORT = {
+      Sanitair: { ruimtes: ['WC dames', 'WC heren', 'Douche'], ruimteLabel: 'Ruimte', plaatsen: ['Wasbak', 'Toilet', 'Ingang'], tekst: 'Bij een probleem of een compliment' },
+      Registratie: { ruimtes: ['WC dames', 'WC heren', 'Douche'], ruimteLabel: 'Ruimte', plaatsen: ['Ingang', 'Deur'], tekst: 'Kuisploeg: scan na het kuisen en vink aan wat je gedaan hebt' },
+      Vergaderzaal: { ruimtes: [], ruimteLabel: 'Naam van de vergaderzaal (bv. Zaal Brussel)', plaatsen: ['Deur', 'Tafel'], tekst: 'Vergaderzaal niet in orde? Laat het ons weten' },
+      Bureau: { ruimtes: [], ruimteLabel: 'Welk bureau? (bv. Bureau HR)', plaatsen: ['Deur', 'Bureau'], tekst: 'Bureau niet in orde? Laat het ons weten' }
+    };
     var SOORTNAAM = { Sanitair: 'Sanitaire blokken', Registratie: 'Registratie Sodexo', Vergaderzaal: 'Vergaderzalen', Bureau: "Bureau's" };
     var TITEL = { Sanitair: 'Scan mij', Registratie: 'Registratie Sodexo', Vergaderzaal: 'Scan mij', Bureau: 'Scan mij' };
     function qrMatrix(tekst) { var q = qrcode(0, 'M'); q.addData(tekst); q.make(); return q; }
@@ -306,24 +373,26 @@
       ['Sanitair', 'Registratie', 'Vergaderzaal', 'Bureau'].forEach(function (soort) {
         var lijst = D.qrs.filter(function (l) { return l.soort === soort && (!z || l.naam.toLowerCase().indexOf(z) >= 0); });
         if (!lijst.length) return;
-        html += '<h3 class="groep"><span class="stip" style="background:' + KLEUR[soort] + '"></span>' + SOORTNAAM[soort] + ' (' + lijst.length + ')</h3><div class="qrgrid">';
+        html += '<h3 class="groep"><span class="stip" style="background:' + afdKleur(soort) + '"></span>' + SOORTNAAM[soort] + ' (' + lijst.length + ')</h3><div class="qrgrid">';
         lijst.forEach(function (l) {
-          html += '<div class="qr" style="--k:' + KLEUR[soort] + '"><div class="kop"><input type="checkbox" aria-label="Aanvinken" data-v="' + esc(l.id) + '"' + (gekozen[l.id] ? ' checked' : '') + ' onchange="vink(this)">' + TITEL[soort] + '</div><canvas data-id="' + esc(l.id) + '" width="160" height="160"></canvas>' +
+          html += '<div class="qr" style="--k:' + kleurVan(l) + '"><div class="kop"><input type="checkbox" aria-label="Aanvinken" data-v="' + esc(l.id) + '"' + (gekozen[l.id] ? ' checked' : '') + ' onchange="vink(this)">' + TITEL[soort] + '</div><canvas data-id="' + esc(l.id) + '" width="160" height="160"></canvas>' +
             '<div class="nm">' + esc(l.naam) + '</div><div class="knoppen">' +
             '<button type="button" class="hoofd" onclick="downloadQr(\'' + esc(l.id) + '\')">Download</button>' +
             '<button type="button" onclick="kopieer(\'' + esc(l.id) + '\')">Link kopiëren</button>' +
             '<button type="button" onclick="deel(\'' + esc(l.id) + '\')">Delen</button>' +
-            '<a href="' + esc(l.link) + '" target="_blank" rel="noopener" style="grid-column: 1 / -1">Scanpagina openen</a></div></div>';
+            '<a href="' + esc(l.link) + '" target="_blank" rel="noopener">Scanpagina</a>' +
+            '<button type="button" onclick="wijzigQr(\'' + esc(l.id) + '\')">Wijzigen</button>' +
+            '<button type="button" class="rood" onclick="qrVerwijderen(\'' + esc(l.id) + '\')">Verwijderen</button></div></div>';
         });
         html += '</div>';
       });
-      $('qrlijst').innerHTML = html || '<p class="leeg">Nog geen QR-codes. Maak ze in de app bij het tabblad QR.</p>';
+      $('qrlijst').innerHTML = html || '<p class="leeg">Nog geen QR-codes. Klik op "+ Nieuwe QR-code".</p>';
       var doeken = document.querySelectorAll('#qrlijst canvas');
       for (var i = 0; i < doeken.length; i++) {
         var l = qrVan(doeken[i].getAttribute('data-id')), q = qrMatrix(l.link), n = q.getModuleCount();
         var schaal = Math.max(1, Math.floor(160 / (n + 2)));
         doeken[i].width = doeken[i].height = (n + 2) * schaal;
-        tekenQrOp(doeken[i], q, KLEUR[l.soort], schaal, 0, 0);
+        tekenQrOp(doeken[i], q, '#000', schaal, 0, 0);   // QR altijd zwart
       }
     }
     var gekozen = {};
@@ -357,24 +426,29 @@
       document.body.appendChild(a); a.click(); a.remove();
       toast('QR-code gedownload');
     }
+    /** Sticker zoals in de app: zwart (om af te drukken), alleen het Sodexo-logo in kleur. */
     function stickerBeeld(l) {
-      var q = qrMatrix(l.link), n = q.getModuleCount(), kleur = KLEUR[l.soort];
+      var q = qrMatrix(l.link), n = q.getModuleCount();
       var c = document.createElement('canvas'); c.width = 800; c.height = 1131;
       var g = c.getContext('2d');
-      g.fillStyle = '#fff'; g.fillRect(0, 0, 800, 1000);
-      g.fillStyle = kleur; g.fillRect(0, 0, 800, 130);
-      g.fillStyle = '#fff'; g.font = 'bold 56px Arial'; g.textAlign = 'center'; g.fillText(TITEL[l.soort], 400, 88);
-      var schaal = Math.floor(600 / (n + 2)), maat = (n + 2) * schaal;
-      tekenQrOp(c, q, kleur, schaal, (800 - maat) / 2, 170);
-      g.fillStyle = '#17202A'; g.font = 'bold 34px Arial';
-      g.fillText(l.naam.length > 40 ? l.naam.slice(0, 39) + '…' : l.naam, 400, 170 + maat + 70);
-      g.fillStyle = '#56606B'; g.font = '24px Arial';
-      g.fillText(l.soort === 'Registratie' ? 'Kuisploeg: scan na het kuisen' : 'Bij een probleem of een compliment', 400, 170 + maat + 115);
+      g.fillStyle = '#fff'; g.fillRect(0, 0, 800, 1131);
+      function rond(x, y, b, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + b, y, x + b, y + h, r); g.arcTo(x + b, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + b, y, r); g.closePath(); }
+      g.save(); rond(10, 10, 780, 1111, 48); g.clip();
+      g.fillStyle = '#000'; g.fillRect(0, 0, 800, 140); g.restore();
+      g.lineWidth = 12; g.strokeStyle = '#000'; rond(10, 10, 780, 1111, 48); g.stroke();
+      g.fillStyle = '#fff'; g.font = 'bold 60px Arial'; g.textAlign = 'center'; g.fillText(TITEL[l.soort], 400, 98);
+      var schaal = Math.floor(580 / (n + 2)), maat = (n + 2) * schaal;
+      tekenQrOp(c, q, '#000', schaal, (800 - maat) / 2, 175);
+      var y = 175 + maat + 70;
+      g.fillStyle = '#000'; g.font = 'bold 38px Arial';
+      var nm = l.naam; while (g.measureText(nm).width > 720 && nm.length > 4) nm = nm.slice(0, -2);
+      g.fillText(nm === l.naam ? nm : nm + '…', 400, y);
+      g.font = '28px Arial'; g.fillText(SOORT[l.soort].tekst, 400, y + 50);
+      if (l.soort !== 'Registratie') { g.font = '22px Arial'; g.fillText('Geen app nodig – richt gewoon je camera op de code', 400, 1131 - 150); }
       if (logoBeeld.complete && logoBeeld.naturalWidth) {
-        var lh = 60, lw = lh * logoBeeld.naturalWidth / logoBeeld.naturalHeight;
-        g.drawImage(logoBeeld, 400 - lw / 2, 1131 - 100, lw, lh);
+        var lh = 64, lw = lh * logoBeeld.naturalWidth / logoBeeld.naturalHeight;
+        g.drawImage(logoBeeld, 400 - lw / 2, 1131 - 110, lw, lh);   // Sodexo in kleur
       }
-      g.lineWidth = 12; g.strokeStyle = kleur; g.strokeRect(6, 6, 788, 1119);
       return c.toDataURL('image/png');
     }
     var logoBeeld = new Image(); logoBeeld.crossOrigin = 'anonymous'; logoBeeld.src = <?!= JSON.stringify(sodexoLogo) ?>;
@@ -392,6 +466,104 @@
       var l = qrVan(id);
       if (navigator.share) { navigator.share({ title: 'QR ' + l.naam, text: 'Melding doen voor ' + l.naam, url: l.link }).catch(function () { }); return; }
       location.href = 'mailto:?subject=' + encodeURIComponent('QR-code ' + l.naam) + '&body=' + encodeURIComponent('Scan of open deze link om een melding te doen voor ' + l.naam + ':\n' + l.link);
+    }
+
+    /* ---------- QR-codes aanmaken, wijzigen, verwijderen (alleen beheerder) ---------- */
+    var V = null;   // het formulier dat open staat
+    function nieuweQr() { openVenster({ soort: 'Sanitair', gebouw: '', verdieping: '', ruimte: 'WC dames', plaats: 'Wasbak', nummer: '' }); }
+    function wijzigQr(id) { openVenster(JSON.parse(JSON.stringify(qrVan(id)))); }
+    function openVenster(l) {
+      V = l;
+      $('vtitel').textContent = l.id ? 'QR-code wijzigen' : 'Nieuwe QR-code';
+      ['gebouw', 'verdieping', 'ruimte', 'plaats', 'nummer'].forEach(function (k) { $('v-' + k).value = l[k] || ''; });
+      $('v-fout').textContent = ''; $('v-opslaan').disabled = false; $('v-opslaan').textContent = 'Opslaan';
+      $('v-koppel').checked = true;
+      tekenVenster();
+      $('qrvenster').hidden = false;
+    }
+    function sluitVenster() { $('qrvenster').hidden = true; V = null; }
+    function chips(doel, lijst, gekozen, kleur, klik) {
+      $(doel).innerHTML = lijst.map(function (x, i) {
+        return '<button type="button" style="--k:' + kleur + '" class="' + (x.waarde === gekozen ? 'aan' : '') + '" data-i="' + i + '">' + esc(x.label) + '</button>';
+      }).join('');
+      Array.prototype.forEach.call($(doel).children, function (b) { b.onclick = function () { klik(lijst[+b.getAttribute('data-i')].waarde); }; });
+    }
+    function tekenVenster() {
+      var s = SOORT[V.soort], k = afdKleur(V.soort);
+      // Afdeling kan alleen gekozen worden bij een nieuwe QR (de sticker hangt al)
+      chips('v-soort', ['Sanitair', 'Registratie', 'Vergaderzaal', 'Bureau'].filter(function (x) { return !V.id || x === V.soort; })
+        .map(function (x) { return { waarde: x, label: SOORTNAAM[x] }; }), V.soort, k, function (x) {
+        V.soort = x; var n = SOORT[x];
+        $('v-ruimte').value = n.ruimtes[0] || ''; $('v-plaats').value = n.plaatsen[0] || '';
+        tekenVenster();
+      });
+      $('v-ruimtelabel').textContent = s.ruimtes.length ? 'Ruimte' : s.ruimteLabel;
+      var r = $('v-ruimte').value, p = $('v-plaats').value;
+      var rAnders = s.ruimtes.indexOf(r) < 0, pAnders = s.plaatsen.indexOf(p) < 0;
+      chips('v-ruimtes', s.ruimtes.map(function (x) { return { waarde: x, label: x }; }).concat(s.ruimtes.length ? [{ waarde: '\u0000', label: 'Andere' }] : []),
+        rAnders ? '\u0000' : r, k, function (x) { $('v-ruimte').value = x === '\u0000' ? '' : x; tekenVenster(); if (x === '\u0000') $('v-ruimte').focus(); });
+      $('v-ruimte').hidden = s.ruimtes.length > 0 && !rAnders;
+      $('v-ruimte').placeholder = s.ruimteLabel;
+      chips('v-plaatsen', s.plaatsen.map(function (x) { return { waarde: x, label: x }; }).concat([{ waarde: '\u0000', label: 'Andere' }]),
+        pAnders ? '\u0000' : p, k, function (x) { $('v-plaats').value = x === '\u0000' ? '' : x; tekenVenster(); if (x === '\u0000') $('v-plaats').focus(); });
+      $('v-plaats').hidden = !pAnders;
+      voorbeeld();
+    }
+    function maakNaam() {
+      var w = function (k) { return $('v-' + k).value.trim(); };
+      return [w('ruimte'), w('gebouw'), w('verdieping'), [w('plaats'), w('nummer')].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+    }
+    /** Bestaat er al een Registratie-QR voor dezelfde ruimte (gebouw + verdieping + ruimte)? */
+    function regBestaat() {
+      var z = function (x) { return String(x || '').trim().toLowerCase(); };
+      return D.qrs.some(function (l) { return l.soort === 'Registratie' && z(l.gebouw) === z($('v-gebouw').value) && z(l.verdieping) === z($('v-verdieping').value) && z(l.ruimte) === z($('v-ruimte').value); });
+    }
+    function regNaam() { return [$('v-ruimte').value.trim(), $('v-gebouw').value.trim(), $('v-verdieping').value.trim(), 'Ingang'].filter(Boolean).join(' · '); }
+    function voorbeeld() {
+      $('v-naam').textContent = maakNaam() || '…';
+      var kan = V && !V.id && V.soort === 'Sanitair';
+      $('v-koppelrij').hidden = !kan;
+      var bestaat = kan && regBestaat();
+      $('v-regvb').hidden = !kan || !$('v-koppel').checked;
+      $('v-regnaam').textContent = bestaat ? 'Er is al een Registratie-QR voor ' + ($('v-ruimte').value.trim() || 'deze ruimte') + ' – er komt geen tweede bij' : regNaam();
+    }
+    function qrOpslaan() {
+      var p = { id: V.id || '', soort: V.soort, naam: maakNaam(), keuzes: JSON.stringify(V.keuzes || []), kleur: V.kleur || '', ookRegistratie: $('v-koppel').checked ? '1' : '0' };
+      ['gebouw', 'verdieping', 'ruimte', 'plaats', 'nummer'].forEach(function (k) { p[k] = $('v-' + k).value.trim(); });
+      if (!p.ruimte) { $('v-fout').textContent = 'Vul de ruimte in.'; return; }
+      $('v-opslaan').disabled = true; $('v-opslaan').textContent = 'Opslaan…'; $('v-fout').textContent = '';
+      metToken(function (fout) {
+        if (fout) { $('v-fout').textContent = fout; $('v-opslaan').disabled = false; $('v-opslaan').textContent = 'Opslaan'; return; }
+        google.script.run
+          .withSuccessHandler(function (res) {
+            D.qrs = res.qrs; sluitVenster(); tekenQr();
+            toast(p.id ? 'QR-code gewijzigd' : (res.registratie && res.registratie.naam ? 'QR-code aangemaakt + Registratie-QR erbij' : 'QR-code aangemaakt'));
+          })
+          .withFailureHandler(function (e) { $('v-fout').textContent = String((e && e.message) || e).replace(/^Error:\s*/, ''); $('v-opslaan').disabled = false; $('v-opslaan').textContent = 'Opslaan'; })
+          .dashQrOpslaan(idToken, p);
+      });
+    }
+    var wegId = '';
+    function qrVerwijderen(id) {
+      wegId = id;
+      $('wtekst').textContent = '"' + qrVan(id).naam + '" wordt verwijderd. De sticker die er hangt werkt daarna niet meer. Oude meldingen blijven bewaard.';
+      $('w-fout').textContent = ''; $('w-ja').disabled = false;
+      $('wegvenster').hidden = false;
+    }
+    function qrVerwijderenJa() {
+      $('w-ja').disabled = true;
+      metToken(function (fout) {
+        if (fout) { $('w-fout').textContent = fout; $('w-ja').disabled = false; return; }
+        google.script.run
+          .withSuccessHandler(function (lijst) { D.qrs = lijst; delete gekozen[wegId]; $('wegvenster').hidden = true; tekenQr(); telKeuze(); toast('QR-code verwijderd'); })
+          .withFailureHandler(function (e) { $('w-fout').textContent = String((e && e.message) || e).replace(/^Error:\s*/, ''); $('w-ja').disabled = false; })
+          .dashQrVerwijderen(idToken, wegId);
+      });
+    }
+    /** Vers inlogbewijs halen (het verloopt na een uur) en dan verder. */
+    function metToken(verder) {
+      if (!verversToken) { verder(''); return; }
+      nieuwToken().then(function () { verder(''); }, function () { verder('Je login is verlopen. Log opnieuw in.'); });
     }
 
     function teken() {
