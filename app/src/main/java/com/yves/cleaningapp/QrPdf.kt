@@ -112,7 +112,14 @@ object QrPdf {
             val verf = Paint(Paint.FILTER_BITMAP_FLAG).apply {
                 colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
             }
-            teken(it, rechts, true, verf)
+            if (duracell == null) {
+                // alleen Sodexo: mooi in het midden
+                val schaal = minOf(maxBreedte / it.width, maxHoogte / it.height)
+                val b = it.width * schaal; val h = it.height * schaal; val mid = (links + rechts) / 2f
+                canvas.drawBitmap(it, null, RectF(mid - b / 2, middenY - h / 2, mid + b / 2, middenY + h / 2), verf)
+            } else {
+                teken(it, rechts, true, verf)
+            }
         }
     }
 

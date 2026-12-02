@@ -3,7 +3,9 @@ package com.yves.cleaningapp
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Phone
@@ -97,7 +99,10 @@ fun MeldingenScreen(vm: AppViewModel) {
         }
 
         items(vm.openMeldingen, key = { it.id }) { m ->
-            OpenKaart(m, onOpgelost = { vm.oplossen(m) }, onBel = { bel(context, m.telefoon) }, onVerwijder = { vm.meldingVerwijderen(m) })
+            OpenKaart(
+                m, vm.soortVan(m), vm.kleurVan(m),
+                onOpgelost = { vm.oplossen(m) }, onBel = { bel(context, m.telefoon) }, onVerwijder = { vm.meldingVerwijderen(m) },
+            )
         }
 
         item {
@@ -111,8 +116,22 @@ fun MeldingenScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun OpenKaart(m: Melding, onOpgelost: () -> Unit, onBel: () -> Unit, onVerwijder: () -> Unit) {
-    Kaart {
+private fun OpenKaart(
+    m: Melding, soort: QrSoort?, kleurInt: Int?,
+    onOpgelost: () -> Unit, onBel: () -> Unit, onVerwijder: () -> Unit,
+) {
+    // Kleur van de afdeling (QR-kleur): rand, lichte achtergrond en een labeltje
+    val kleur = kleurInt?.let { Color(it) }
+    Kaart(
+        modifier = if (kleur != null) Modifier.border(2.dp, kleur, RoundedCornerShape(14.dp)) else Modifier,
+        kleur = kleur?.copy(alpha = 0.07f)?.compositeOver(Color.White) ?: Color.White,
+    ) {
+        if (soort != null && kleur != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(soort.icoonVoorMelding(), contentDescription = null, tint = kleur, modifier = Modifier.size(18.dp))
+                Text(soort.label, color = kleur, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(m.probleem.ifBlank { "Probleem" }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
             Text(geledenTekst(m.tijd), fontSize = 12.sp, color = Grijs)

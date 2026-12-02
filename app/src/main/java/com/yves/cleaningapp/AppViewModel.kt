@@ -192,6 +192,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** De server stuurde de meldingen mee? Dan meteen tonen, anders apart ophalen (oude server). */
     private suspend fun verwerkMeegestuurd(s: LoginStatus) {
         if (s.status != "Actief") return
+        laadLocatiesStil()
         val lijst = s.meldingen
         if (lijst != null) toonMeldingen(lijst, bewaren = true) else vernieuwMeldingen()
     }
@@ -349,6 +350,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun laadLocaties() = doe { locaties = prefs.api().locaties() }
 
+    /** Soort (afdeling) van de QR-code waar de melding vandaan komt, als we die kennen. */
+    fun soortVan(m: Melding): QrSoort? = locaties.firstOrNull { it.id == m.locatieId }?.soort
+
+    /** Kleur van de melding = de gekozen QR-kleur van die afdeling (alleen op het scherm). */
+    fun kleurVan(m: Melding): Int? = soortVan(m)?.let { qrKleuren[it] }
+
+    private var locatiesGeladen = false
+    private fun laadLocatiesStil() {
+        if (locatiesGeladen) return
+        locatiesGeladen = true
+        viewModelScope.launch { try { locaties = prefs.api().locaties() } catch (_: Exception) { locatiesGeladen = false } }
+    }
+
     fun scanLink(id: String): String {
         val basis = prefs.url.trim()
         return basis + (if (basis.contains("?")) "&" else "?") + "loc=" + URLEncoder.encode(id, "UTF-8")
@@ -378,10 +392,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (lijst.isEmpty()) throw ApiFout("Er zijn nog geen QR-codes")
         val items = lijst.map { Triple(it.naam, scanLink(it.id), it.soort) }
         val uri = withContext(Dispatchers.IO) {
-            val duracellLogo = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.duracell_logo)
             val sodexoLogo = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.sodexo_logo)
             QrPdf.bewaar(
-                context, QrPdf.stickers(items, groot, duracellLogo, sodexoLogo),
+                context, QrPdf.stickers(items, groot, null, sodexoLogo),
                 if (lijst.size == 1) "QR ${lijst[0].naam}" else "QR ${lijst[0].soort.label}",
             )
         }

@@ -39,12 +39,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val qrAfdelingen = listOf(
+val qrAfdelingen = listOf(
     QrSoort.Registratie to Icons.Filled.AssignmentTurnedIn,
     QrSoort.Sanitair to Icons.Filled.Wc,
     QrSoort.Bureau to Icons.Filled.Computer,
     QrSoort.Vergaderzaal to Icons.Filled.Groups,
 )
+
+/** Pictogram van de afdeling (zelfde als in de balk bovenaan het QR-scherm). */
+fun QrSoort.icoonVoorMelding() = qrAfdelingen.first { it.first == this }.second
 
 @Composable
 fun LocatiesScreen(vm: AppViewModel) {
