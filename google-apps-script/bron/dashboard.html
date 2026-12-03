@@ -182,9 +182,6 @@
       <label id="v-ruimtelabel">Ruimte</label>
       <div class="chips" id="v-ruimtes"></div>
       <input id="v-ruimte" oninput="voorbeeld()" aria-labelledby="v-ruimtelabel">
-      <label>Waar hangt de QR-code?</label>
-      <div class="chips" id="v-plaatsen"></div>
-      <input id="v-plaats" oninput="voorbeeld()" placeholder="Waar precies?" aria-label="Waar precies?">
       <label for="v-nummer">Nummer of extra info (niet verplicht)</label>
       <input id="v-nummer" oninput="voorbeeld()">
       <div class="voorbeeld"><small>Naam op de sticker</small><span id="v-naam">…</span></div>
@@ -470,12 +467,12 @@
 
     /* ---------- QR-codes aanmaken, wijzigen, verwijderen (alleen beheerder) ---------- */
     var V = null;   // het formulier dat open staat
-    function nieuweQr() { openVenster({ soort: 'Sanitair', gebouw: '', verdieping: '', ruimte: 'WC dames', plaats: 'Wasbak', nummer: '' }); }
+    function nieuweQr() { openVenster({ soort: 'Sanitair', gebouw: '', verdieping: 'Gelijkvloers', ruimte: 'WC dames', nummer: '' }); }
     function wijzigQr(id) { openVenster(JSON.parse(JSON.stringify(qrVan(id)))); }
     function openVenster(l) {
       V = l;
       $('vtitel').textContent = l.id ? 'QR-code wijzigen' : 'Nieuwe QR-code';
-      ['gebouw', 'verdieping', 'ruimte', 'plaats', 'nummer'].forEach(function (k) { $('v-' + k).value = l[k] || ''; });
+      ['gebouw', 'verdieping', 'ruimte', 'nummer'].forEach(function (k) { $('v-' + k).value = l[k] || ''; });
       $('v-fout').textContent = ''; $('v-opslaan').disabled = false; $('v-opslaan').textContent = 'Opslaan';
       $('v-koppel').checked = true;
       tekenVenster();
@@ -494,31 +491,28 @@
       chips('v-soort', ['Sanitair', 'Registratie', 'Vergaderzaal', 'Bureau'].filter(function (x) { return !V.id || x === V.soort; })
         .map(function (x) { return { waarde: x, label: SOORTNAAM[x] }; }), V.soort, k, function (x) {
         V.soort = x; var n = SOORT[x];
-        $('v-ruimte').value = n.ruimtes[0] || ''; $('v-plaats').value = n.plaatsen[0] || '';
+        $('v-ruimte').value = n.ruimtes[0] || '';
         tekenVenster();
       });
       $('v-ruimtelabel').textContent = s.ruimtes.length ? 'Ruimte' : s.ruimteLabel;
-      var r = $('v-ruimte').value, p = $('v-plaats').value;
-      var rAnders = s.ruimtes.indexOf(r) < 0, pAnders = s.plaatsen.indexOf(p) < 0;
+      var r = $('v-ruimte').value;
+      var rAnders = s.ruimtes.indexOf(r) < 0;
       chips('v-ruimtes', s.ruimtes.map(function (x) { return { waarde: x, label: x }; }).concat(s.ruimtes.length ? [{ waarde: '\u0000', label: 'Andere' }] : []),
         rAnders ? '\u0000' : r, k, function (x) { $('v-ruimte').value = x === '\u0000' ? '' : x; tekenVenster(); if (x === '\u0000') $('v-ruimte').focus(); });
       $('v-ruimte').hidden = s.ruimtes.length > 0 && !rAnders;
       $('v-ruimte').placeholder = s.ruimteLabel;
-      chips('v-plaatsen', s.plaatsen.map(function (x) { return { waarde: x, label: x }; }).concat([{ waarde: '\u0000', label: 'Andere' }]),
-        pAnders ? '\u0000' : p, k, function (x) { $('v-plaats').value = x === '\u0000' ? '' : x; tekenVenster(); if (x === '\u0000') $('v-plaats').focus(); });
-      $('v-plaats').hidden = !pAnders;
       voorbeeld();
     }
     function maakNaam() {
       var w = function (k) { return $('v-' + k).value.trim(); };
-      return [w('ruimte'), w('gebouw'), w('verdieping'), [w('plaats'), w('nummer')].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+      return [w('ruimte'), w('gebouw'), w('verdieping'), w('nummer')].filter(Boolean).join(' · ');
     }
     /** Bestaat er al een Registratie-QR voor dezelfde ruimte (gebouw + verdieping + ruimte)? */
     function regBestaat() {
       var z = function (x) { return String(x || '').trim().toLowerCase(); };
       return D.qrs.some(function (l) { return l.soort === 'Registratie' && z(l.gebouw) === z($('v-gebouw').value) && z(l.verdieping) === z($('v-verdieping').value) && z(l.ruimte) === z($('v-ruimte').value); });
     }
-    function regNaam() { return [$('v-ruimte').value.trim(), $('v-gebouw').value.trim(), $('v-verdieping').value.trim(), 'Ingang'].filter(Boolean).join(' · '); }
+    function regNaam() { return [$('v-ruimte').value.trim(), $('v-gebouw').value.trim(), $('v-verdieping').value.trim()].filter(Boolean).join(' · '); }
     function voorbeeld() {
       $('v-naam').textContent = maakNaam() || '…';
       var kan = V && !V.id && V.soort === 'Sanitair';
@@ -529,7 +523,8 @@
     }
     function qrOpslaan() {
       var p = { id: V.id || '', soort: V.soort, naam: maakNaam(), keuzes: JSON.stringify(V.keuzes || []), kleur: V.kleur || '', ookRegistratie: $('v-koppel').checked ? '1' : '0' };
-      ['gebouw', 'verdieping', 'ruimte', 'plaats', 'nummer'].forEach(function (k) { p[k] = $('v-' + k).value.trim(); });
+      ['gebouw', 'verdieping', 'ruimte', 'nummer'].forEach(function (k) { p[k] = $('v-' + k).value.trim(); });
+      p.plaats = '';   // plaats (wasbak, deur, ...) wordt niet meer gevraagd
       if (!p.ruimte) { $('v-fout').textContent = 'Vul de ruimte in.'; return; }
       $('v-opslaan').disabled = true; $('v-opslaan').textContent = 'Opslaan…'; $('v-fout').textContent = '';
       metToken(function (fout) {

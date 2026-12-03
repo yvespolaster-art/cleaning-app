@@ -289,16 +289,14 @@ private fun LocatieFormulier(
 ) {
     BackHandler(onBack = onAnnuleer)
     val ruimtes = soort.ruimtes
-    val plaatsen = soort.plaatsen
     val kleur = Color(vm.qrKleuren.getValue(soort))
 
     var gebouw by remember { mutableStateOf(bestaand?.gebouw ?: "") }
     var verdieping by remember { mutableStateOf(bestaand?.verdieping ?: "Gelijkvloers") }
     var ruimte by remember { mutableStateOf(bestaand?.ruimte ?: ruimtes.firstOrNull() ?: "") }
-    var plaats by remember { mutableStateOf(bestaand?.plaats ?: plaatsen.first()) }
+    val plaats = ""   // plaats (wasbak, deur, ...) wordt niet meer gevraagd
     var nummer by remember { mutableStateOf(bestaand?.nummer ?: "") }
     var ruimteAnders by remember { mutableStateOf(ruimte !in ruimtes) }
-    var plaatsAnders by remember { mutableStateOf(plaats !in plaatsen) }
     val naam = maakNaam(gebouw, verdieping, ruimte, plaats, nummer)
     // Gekoppeld: bij een nieuwe QR van een sanitair blok meteen ook een Registratie-QR voor dezelfde ruimte
     val kanKoppelen = bestaand == null && soort == QrSoort.Sanitair
@@ -356,24 +354,6 @@ private fun LocatieFormulier(
             )
         }
 
-        Text("Waar hangt de QR-code?", fontWeight = FontWeight.SemiBold)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            plaatsen.forEach { p ->
-                FilterChip(selected = !plaatsAnders && plaats == p, onClick = { plaats = p; plaatsAnders = false }, label = { Text(p) })
-            }
-            FilterChip(
-                selected = plaatsAnders,
-                onClick = { if (!plaatsAnders) { plaatsAnders = true; plaats = "" } },
-                label = { Text("Andere") },
-            )
-        }
-        if (plaatsAnders) {
-            OutlinedTextField(
-                plaats, { plaats = it }, label = { Text("Waar precies?") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-            )
-        }
-
         OutlinedTextField(
             nummer, { nummer = it }, label = { Text("Nummer of extra info (niet verplicht)") }, singleLine = true,
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
@@ -402,7 +382,7 @@ private fun LocatieFormulier(
                         Text("Er is al een Registratie-QR voor ${ruimte.ifBlank { "deze ruimte" }} – er komt geen tweede bij.", color = Grijs, fontSize = 12.sp)
                     } else {
                         Text("Wordt mee gemaakt:", color = Grijs, fontSize = 12.sp)
-                        Text(maakNaam(gebouw, verdieping, ruimte, "Ingang", "").ifBlank { "…" }, fontWeight = FontWeight.SemiBold, color = rood, fontSize = 14.sp)
+                        Text(maakNaam(gebouw, verdieping, ruimte, "", "").ifBlank { "…" }, fontWeight = FontWeight.SemiBold, color = rood, fontSize = 14.sp)
                     }
                 }
             }

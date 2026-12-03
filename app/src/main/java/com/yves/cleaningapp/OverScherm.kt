@@ -31,6 +31,7 @@ val versies = listOf(
             "QR-codes en stickers zwart om af te drukken, alleen het Sodexo-logo in kleur",
             "Nieuwe QR voor een sanitair blok maakt meteen ook de Registratie-QR voor die ruimte (vinkje)",
             "Kleur per afdeling staat nu op een aparte pagina in Instellingen",
+            "Bij een nieuwe QR-code wordt niet meer gevraagd waar ze hangt (wasbak, deur, ...)",
             "Op de QR-stickers staat alleen nog het Sodexo-logo",
             "Nieuw tabblad QR met 4 soorten, elk in een eigen kleur: Sanitaire blokken (groen), Registratie (rood), Vergaderzalen (blauw) en Bureau's (zwart)",
             "Registratie Sodexo: de kuisploeg scant, vult enkel de naam in en vinkt aan wat er gedaan is (zoals de papieren lijst)",
