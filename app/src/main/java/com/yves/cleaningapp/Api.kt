@@ -227,16 +227,18 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
     suspend fun locatieOpslaan(
         id: String?, gebouw: String, verdieping: String, ruimte: String,
         plaats: String, nummer: String, naam: String, soort: QrSoort, keuzes: List<String> = emptyList(),
-        kleur: String = "",
-    ): Locatie {
+        kleur: String = "", ookRegistratie: Boolean = true,
+    ): Pair<Locatie, Boolean> {
         val p = mutableMapOf(
             "action" to "locatieOpslaan", "gebouw" to gebouw, "verdieping" to verdieping,
             "ruimte" to ruimte, "plaats" to plaats, "nummer" to nummer, "naam" to naam, "soort" to soort.code,
             "keuzes" to if (keuzes.isEmpty()) "" else org.json.JSONArray(keuzes).toString(),
-            "kleur" to kleur,
+            "kleur" to kleur, "ookRegistratie" to if (ookRegistratie) "1" else "0",
         )
         if (id != null) p["id"] = id
-        return locatie(vraag(p).getJSONObject("data"))
+        val d = vraag(p).getJSONObject("data")
+        // true = er werd meteen ook een gekoppelde Registratie-QR gemaakt
+        return locatie(d) to (d.optJSONObject("registratie") != null)
     }
 
     /** Registraties op het dashboard tonen: opvragen (aan = null) of zetten. */

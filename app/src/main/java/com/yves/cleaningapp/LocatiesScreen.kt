@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -76,8 +77,8 @@ fun LocatiesScreen(vm: AppViewModel) {
             bezig = vm.bezig,
             onAnnuleer = { nieuw = false; bewerk = null },
             vm = vm,
-            onOpslaan = { g, v, r, p, n, keuzes, kl, pdf ->
-                vm.locatieOpslaan(bestaand?.id, g, v, r, p, n, bestaand?.soort ?: soort, keuzes, pdf, { nieuw = false; bewerk = null }, kl)
+            onOpslaan = { g, v, r, p, n, keuzes, kl, metReg, pdf ->
+                vm.locatieOpslaan(bestaand?.id, g, v, r, p, n, bestaand?.soort ?: soort, keuzes, pdf, { nieuw = false; bewerk = null }, kl, metReg)
             },
         )
         return
@@ -284,7 +285,7 @@ private fun LocatieFormulier(
     bezig: Boolean,
     onAnnuleer: () -> Unit,
     vm: AppViewModel,
-    onOpslaan: (String, String, String, String, String, List<String>, String, Boolean) -> Unit,
+    onOpslaan: (String, String, String, String, String, List<String>, String, Boolean, Boolean) -> Unit,
 ) {
     BackHandler(onBack = onAnnuleer)
     val ruimtes = soort.ruimtes
@@ -299,6 +300,13 @@ private fun LocatieFormulier(
     var ruimteAnders by remember { mutableStateOf(ruimte !in ruimtes) }
     var plaatsAnders by remember { mutableStateOf(plaats !in plaatsen) }
     val naam = maakNaam(gebouw, verdieping, ruimte, plaats, nummer)
+    // Gekoppeld: bij een nieuwe QR van een sanitair blok meteen ook een Registratie-QR voor dezelfde ruimte
+    val kanKoppelen = bestaand == null && soort == QrSoort.Sanitair
+    var metRegistratie by remember { mutableStateOf(true) }
+    val zelfde = { a: String, b: String -> a.trim().equals(b.trim(), ignoreCase = true) }
+    val regBestaat = vm.locaties.any {
+        it.soort == QrSoort.Registratie && zelfde(it.gebouw, gebouw) && zelfde(it.verdieping, verdieping) && zelfde(it.ruimte, ruimte)
+    }
     var eigen by remember { mutableStateOf(bestaand?.keuzes?.isNotEmpty() == true) }
     var eigenKleur by remember { mutableStateOf(kleurUitHex(bestaand?.kleur ?: "")) }
     val eigenKleurHex = { eigenKleur?.let { kleurHex(it) } ?: "" }
@@ -378,6 +386,28 @@ private fun LocatieFormulier(
             Text(soort.stickerTekst, fontSize = 12.sp, color = Grijs)
         }
 
+        if (kanKoppelen) {
+            val rood = Color(vm.qrKleuren.getValue(QrSoort.Registratie))
+            Kaart {
+                Row(
+                    Modifier.fillMaxWidth().toggleable(value = metRegistratie, role = Role.Checkbox, onValueChange = { metRegistratie = it }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = metRegistratie, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = rood))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Maak ook meteen een Registratie-QR (rood) voor deze ruimte", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
+                if (metRegistratie) {
+                    if (regBestaat) {
+                        Text("Er is al een Registratie-QR voor ${ruimte.ifBlank { "deze ruimte" }} – er komt geen tweede bij.", color = Grijs, fontSize = 12.sp)
+                    } else {
+                        Text("Wordt mee gemaakt:", color = Grijs, fontSize = 12.sp)
+                        Text(maakNaam(gebouw, verdieping, ruimte, "Ingang", "").ifBlank { "…" }, fontWeight = FontWeight.SemiBold, color = rood, fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+
         Text("Kleur op het scherm", fontWeight = FontWeight.SemiBold)
         Kaart {
             Row(Modifier.fillMaxWidth().clickable { eigenKleur = null }, verticalAlignment = Alignment.CenterVertically) {
@@ -422,11 +452,11 @@ private fun LocatieFormulier(
         val ok = ruimte.isNotBlank() && !bezig && (!eigen || eigenLijst.any { it.isNotBlank() } || soort == QrSoort.Registratie)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), false) },
+                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie, false) },
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
             ) { Text("Opslaan") }
             Button(
-                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), true) },
+                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie, true) },
                 colors = ButtonDefaults.buttonColors(containerColor = kleur, contentColor = Color.White),
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
             ) { Text("Opslaan & PDF") }
