@@ -92,6 +92,8 @@
   .vknoppen button:disabled { opacity: .5; cursor: default; }
   .koppel { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; cursor: pointer; }
   .koppel input { width: 18px; height: 18px; min-width: 0; padding: 0; accent-color: #C62828; }
+  .naamuitleg { font-size: 12px; color: #56606B; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: -4px; }
+  .naamuitleg button { border: none; background: none; color: #0B6E78; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 0; }
   .vfout { color: #B42318; font-weight: 600; font-size: 13px; min-height: 1em; }
   #afdruk { display: none; }
   @media print {
@@ -184,7 +186,10 @@
       <input id="v-ruimte" oninput="voorbeeld()" aria-labelledby="v-ruimtelabel">
       <label for="v-nummer">Nummer of extra info (niet verplicht)</label>
       <input id="v-nummer" oninput="voorbeeld()">
-      <div class="voorbeeld"><small>Naam op de sticker</small><span id="v-naam">…</span></div>
+      <label for="v-eigennaam">Naam van de QR-code (zo komt het op de sticker)</label>
+      <input id="v-eigennaam" maxlength="100" oninput="V.eigenNaam = this.value; voorbeeld()" placeholder="Bv. WC heren bij de kantine">
+      <div class="naamuitleg"><span id="v-naamuitleg">Wordt automatisch gemaakt. Typ hier om zelf een naam te kiezen.</span>
+        <button type="button" id="v-naamauto" onclick="V.eigenNaam = null; voorbeeld()">Terug naar automatische naam</button></div>
       <label class="koppel" id="v-koppelrij"><input type="checkbox" id="v-koppel" checked onchange="voorbeeld()"> Maak ook meteen een Registratie-QR (rood) voor deze ruimte</label>
       <div class="voorbeeld" id="v-regvb" style="border-left:4px solid #C62828"><small>Registratie-QR die mee gemaakt wordt</small><span id="v-regnaam">…</span></div>
       <div class="vfout" id="v-fout"></div>
@@ -475,6 +480,10 @@
       ['gebouw', 'verdieping', 'ruimte', 'nummer'].forEach(function (k) { $('v-' + k).value = l[k] || ''; });
       $('v-fout').textContent = ''; $('v-opslaan').disabled = false; $('v-opslaan').textContent = 'Opslaan';
       $('v-koppel').checked = true;
+      // Bestaande QR met een afwijkende naam houdt die als eigen naam
+      var oudAuto = [l.ruimte, l.gebouw, l.verdieping, [l.plaats, l.nummer].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+      V.eigenNaam = (l.id && l.naam && l.naam !== maakNaam() && l.naam !== oudAuto) ? l.naam : null;
+      $('v-eigennaam').value = V.eigenNaam || '';
       tekenVenster();
       $('qrvenster').hidden = false;
     }
@@ -514,7 +523,11 @@
     }
     function regNaam() { return [$('v-ruimte').value.trim(), $('v-gebouw').value.trim(), $('v-verdieping').value.trim()].filter(Boolean).join(' · '); }
     function voorbeeld() {
-      $('v-naam').textContent = maakNaam() || '…';
+      var eigen = V && V.eigenNaam != null && V.eigenNaam !== '';
+      if (!eigen && document.activeElement !== $('v-eigennaam')) $('v-eigennaam').value = maakNaam();
+      if (!eigen && document.activeElement === $('v-eigennaam') && V) V.eigenNaam = null;
+      $('v-naamuitleg').textContent = eigen ? 'Eigen naam' : 'Wordt automatisch gemaakt. Typ hier om zelf een naam te kiezen.';
+      $('v-naamauto').hidden = !eigen;
       var kan = V && !V.id && V.soort === 'Sanitair';
       $('v-koppelrij').hidden = !kan;
       var bestaat = kan && regBestaat();
@@ -522,7 +535,7 @@
       $('v-regnaam').textContent = bestaat ? 'Er is al een Registratie-QR voor ' + ($('v-ruimte').value.trim() || 'deze ruimte') + ' – er komt geen tweede bij' : regNaam();
     }
     function qrOpslaan() {
-      var p = { id: V.id || '', soort: V.soort, naam: maakNaam(), keuzes: JSON.stringify(V.keuzes || []), kleur: V.kleur || '', ookRegistratie: $('v-koppel').checked ? '1' : '0' };
+      var p = { id: V.id || '', soort: V.soort, naam: (V.eigenNaam || '').trim() || maakNaam(), keuzes: JSON.stringify(V.keuzes || []), kleur: V.kleur || '', ookRegistratie: $('v-koppel').checked ? '1' : '0' };
       ['gebouw', 'verdieping', 'ruimte', 'nummer'].forEach(function (k) { p[k] = $('v-' + k).value.trim(); });
       p.plaats = '';   // plaats (wasbak, deur, ...) wordt niet meer gevraagd
       if (!p.ruimte) { $('v-fout').textContent = 'Vul de ruimte in.'; return; }

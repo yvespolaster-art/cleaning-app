@@ -395,9 +395,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun locatieOpslaan(
         id: String?, gebouw: String, verdieping: String, ruimte: String, plaats: String,
         nummer: String, soort: QrSoort, keuzes: List<String>, metPdf: Boolean, klaar: () -> Unit,
-        kleur: String = "", ookRegistratie: Boolean = true,
+        kleur: String = "", ookRegistratie: Boolean = true, eigenNaam: String = "",
     ) = doe {
-        val naam = maakNaam(gebouw, verdieping, ruimte, plaats, nummer)
+        // Zelf gekozen naam gaat voor; anders automatisch uit ruimte, gebouw, verdieping, nummer
+        val naam = eigenNaam.trim().ifBlank { maakNaam(gebouw, verdieping, ruimte, plaats, nummer) }
         val (l, metReg) = prefs.api().locatieOpslaan(id, gebouw, verdieping, ruimte, plaats, nummer, naam, soort, keuzes, kleur, ookRegistratie)
         locaties = prefs.api().locaties()
         klaar()

@@ -77,8 +77,8 @@ fun LocatiesScreen(vm: AppViewModel) {
             bezig = vm.bezig,
             onAnnuleer = { nieuw = false; bewerk = null },
             vm = vm,
-            onOpslaan = { g, v, r, p, n, keuzes, kl, metReg, pdf ->
-                vm.locatieOpslaan(bestaand?.id, g, v, r, p, n, bestaand?.soort ?: soort, keuzes, pdf, { nieuw = false; bewerk = null }, kl, metReg)
+            onOpslaan = { g, v, r, p, n, keuzes, kl, metReg, pdf, nm ->
+                vm.locatieOpslaan(bestaand?.id, g, v, r, p, n, bestaand?.soort ?: soort, keuzes, pdf, { nieuw = false; bewerk = null }, kl, metReg, nm)
             },
         )
         return
@@ -285,7 +285,7 @@ private fun LocatieFormulier(
     bezig: Boolean,
     onAnnuleer: () -> Unit,
     vm: AppViewModel,
-    onOpslaan: (String, String, String, String, String, List<String>, String, Boolean, Boolean) -> Unit,
+    onOpslaan: (String, String, String, String, String, List<String>, String, Boolean, Boolean, String) -> Unit,
 ) {
     BackHandler(onBack = onAnnuleer)
     val ruimtes = soort.ruimtes
@@ -297,7 +297,12 @@ private fun LocatieFormulier(
     val plaats = ""   // plaats (wasbak, deur, ...) wordt niet meer gevraagd
     var nummer by remember { mutableStateOf(bestaand?.nummer ?: "") }
     var ruimteAnders by remember { mutableStateOf(ruimte !in ruimtes) }
-    val naam = maakNaam(gebouw, verdieping, ruimte, plaats, nummer)
+    val autoNaam = maakNaam(gebouw, verdieping, ruimte, plaats, nummer)
+    // Zelf gekozen naam (null = automatisch). Een bestaande QR met een afwijkende naam houdt die naam.
+    var eigenNaam by remember {
+        mutableStateOf(bestaand?.let { b -> b.naam.takeIf { it != maakNaam(b.gebouw, b.verdieping, b.ruimte, b.plaats, b.nummer) } })
+    }
+    val naam = eigenNaam ?: autoNaam
     // Gekoppeld: bij een nieuwe QR van een sanitair blok meteen ook een Registratie-QR voor dezelfde ruimte
     val kanKoppelen = bestaand == null && soort == QrSoort.Sanitair
     var metRegistratie by remember { mutableStateOf(true) }
@@ -360,8 +365,18 @@ private fun LocatieFormulier(
         )
 
         Kaart {
-            Text("Zo komt het op de sticker", fontSize = 12.sp, color = Grijs)
-            Text(naam.ifBlank { "…" }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text("Naam van de QR-code (zo komt het op de sticker)", fontSize = 12.sp, color = Grijs)
+            OutlinedTextField(
+                naam, { eigenNaam = it.take(100) },
+                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                placeholder = { Text("Bv. WC heren bij de kantine") },
+                supportingText = {
+                    Text(if (eigenNaam == null) "Wordt automatisch gemaakt. Tik erin om zelf een naam te kiezen." else "Eigen naam")
+                },
+            )
+            if (eigenNaam != null) {
+                TextButton(onClick = { eigenNaam = null }) { Text("Terug naar automatische naam") }
+            }
             Text(soort.stickerTitel, fontSize = 12.sp, color = kleur, fontWeight = FontWeight.SemiBold)
             Text(soort.stickerTekst, fontSize = 12.sp, color = Grijs)
         }
@@ -432,11 +447,11 @@ private fun LocatieFormulier(
         val ok = ruimte.isNotBlank() && !bezig && (!eigen || eigenLijst.any { it.isNotBlank() } || soort == QrSoort.Registratie)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie, false) },
+                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie, false, eigenNaam ?: "") },
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
             ) { Text("Opslaan") }
             Button(
-                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie, true) },
+                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie, true, eigenNaam ?: "") },
                 colors = ButtonDefaults.buttonColors(containerColor = kleur, contentColor = Color.White),
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
             ) { Text("Opslaan & PDF") }
