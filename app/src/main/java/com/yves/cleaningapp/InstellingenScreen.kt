@@ -32,6 +32,11 @@ fun InstellingenScreen(vm: AppViewModel) {
     var toonLogboek by remember { mutableStateOf(false) }
     var toonOver by remember { mutableStateOf(false) }
     var keuzesVoor by remember { mutableStateOf<QrSoort?>(null) }
+    var toonKleuren by remember { mutableStateOf(false) }
+    if (toonKleuren) {
+        KleurenScherm(vm) { toonKleuren = false }
+        return
+    }
     keuzesVoor?.let { s ->
         KeuzesScherm(vm, s) { keuzesVoor = null }
         return
@@ -148,13 +153,19 @@ fun InstellingenScreen(vm: AppViewModel) {
         Kaart {
             Text("Tik op een afdeling om de keuzes te veranderen die mensen zien na het scannen.", color = Grijs, fontSize = 12.sp)
             if (beheerder) {
-                Text("Kleur per afdeling", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
-                Text("Voor de meldingen op het scherm, voor iedereen. De QR-codes en stickers blijven zwart.", color = Grijs, fontSize = 12.sp)
-                QrSoort.entries.forEach { s ->
-                    Text(s.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(vm.qrKleuren.getValue(s)), modifier = Modifier.padding(top = 8.dp))
-                    KleurVakjes(vm.qrKleuren.getValue(s)) { vm.qrKleurOpslaan(s, it) }
+                Row(
+                    Modifier.fillMaxWidth().clickable { toonKleuren = true }.padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(Modifier.width(48.dp), horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
+                        QrSoort.entries.forEach { s ->
+                            Box(Modifier.size(14.dp).background(Color(vm.qrKleuren.getValue(s)), androidx.compose.foundation.shape.CircleShape))
+                        }
+                    }
+                    Text("Kleur per afdeling", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Grijs)
                 }
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                HorizontalDivider()
             }
             QrSoort.entries.filter { it != QrSoort.Registratie }.forEach { s ->
                 Row(
