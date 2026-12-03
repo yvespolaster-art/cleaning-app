@@ -95,6 +95,11 @@
   .naamuitleg { font-size: 12px; color: #56606B; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: -4px; }
   .naamuitleg button { border: none; background: none; color: #0B6E78; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 0; }
   .vfout { color: #B42318; font-weight: 600; font-size: 13px; min-height: 1em; }
+  .yp { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 6px; }
+  .yp img { height: 46px; border-radius: 8px; }
+  .yp span, .voet span { font-size: 11px; color: #56606B; text-align: center; }
+  .voet { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; padding: 10px 24px 28px; }
+  .voet img { height: 40px; border-radius: 8px; }
   #afdruk { display: none; }
   @media print {
     @page { size: A4; margin: 0; }
@@ -106,7 +111,7 @@
     #afdruk .lijn { position: absolute; left: 0; right: 0; top: 148.5mm; border-top: 0.3mm dashed #999; }
     #afdruk img { position: absolute; left: 50%; transform: translateX(-50%); width: 99mm; height: 140mm; }
     #afdruk img.b1 { top: 4mm; } #afdruk img.b2 { top: 153mm; }
-    header, .balk { display: none; } .kaart { box-shadow: none; }
+    header, .balk, .voet { display: none; } .kaart { box-shadow: none; }
   }
 </style>
 </head>
@@ -121,6 +126,7 @@
       <div class="fout" id="loginfout"></div>
       <button type="button" class="knop" id="loginknop" onclick="login()">Inloggen</button>
       <a onclick="vergeten()">Wachtwoord vergeten of log je in de app in met Google?</a>
+      <div class="yp"><img src="<?= ypLogo ?>" alt="YP Software Solutions"><span>Een app van YP Software Solutions</span></div>
     </div>
   </div>
 
@@ -170,6 +176,10 @@
       <div id="reg"></div>
     </div>
   </div>
+  <footer class="voet">
+    <img src="<?= ypLogo ?>" alt="YP Software Solutions">
+    <span>Cleaning Melding is ontwikkeld door Yves Polaster en is eigendom van YP Software Solutions.</span>
+  </footer>
   </div>
 
   <div class="modal" id="qrvenster" hidden onclick="if (event.target === this) sluitVenster()">
