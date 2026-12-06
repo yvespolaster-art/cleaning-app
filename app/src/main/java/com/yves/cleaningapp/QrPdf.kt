@@ -183,6 +183,32 @@ object QrPdf {
         return doc
     }
 
+    /**
+     * Sticker voor de overzichts-QR (bv. in het bureau): het cleaning-team scant hem
+     * en ziet meteen alle open meldingen in de app.
+     */
+    fun overzichtSticker(link: String, sodexoLogo: Bitmap?): PdfDocument {
+        val doc = PdfDocument()
+        val vol = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+        val pagina = doc.startPage(PdfDocument.PageInfo.Builder(A4_B, A4_H, 1).create())
+        val c = pagina.canvas
+        val rand = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 6f; color = Color.BLACK }
+        c.drawRoundRect(RectF(50f, 60f, A4_B - 50f, A4_H - 60f), 28f, 28f, rand)
+        c.drawRoundRect(RectF(50f, 60f, A4_B - 50f, 150f), 28f, 28f, vol)
+        c.drawRect(50f, 120f, A4_B - 50f, 150f, vol)
+        tekst(c, "Openstaande meldingen", A4_B / 2f, 84f, 460, 30f, true, Color.WHITE)
+        c.drawBitmap(qr(link, 720), null, RectF(117f, 185f, 478f, 546f), scherp)
+        val y = tekst(c, "Cleaning-team: scan mij", A4_B / 2f, 566f, 460, 24f, true)
+        tekst(
+            c, "Je ziet meteen wat er binnengekomen is. Tik op Opgelost als het in orde is: je naam wordt automatisch bewaard.",
+            A4_B / 2f, y + 8f, 440, 16f, false,
+        )
+        tekst(c, "Werkt met de Cleaning app (ingelogd)", A4_B / 2f, A4_H - 154f, 460, 13f, false, GRIJS)
+        stickerLogos(c, null, sodexoLogo, 73f, A4_B - 73f, A4_H - 99f, 162f, 39f)
+        doc.finishPage(pagina)
+        return doc
+    }
+
     /** Lijst van meldingen als PDF (voor het archief). */
     fun archief(meldingen: List<Melding>, titel: String): PdfDocument {
         val doc = PdfDocument()

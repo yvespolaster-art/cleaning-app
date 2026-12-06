@@ -286,8 +286,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 stilVernieuwen()   // mislukt: de melding komt terug
                 throw e
             }
-            vandaag = vandaag.map { if (it.id == m.id) it.copy(status = "Opgelost") else it }
+            val door = prefs.naam.ifBlank { voornaam }
+            vandaag = vandaag.map {
+                if (it.id == m.id) it.copy(status = "Opgelost", opgelostDoor = door, opgelostOp = System.currentTimeMillis()) else it
+            }
             toonMeldingen(vandaag + openMeldingen, bewaren = true)
+            if (door.isNotBlank()) bericht = "Opgelost door $door"
         }
     }
 
@@ -427,6 +431,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 context, QrPdf.stickers(items, groot, null, sodexoLogo),
                 if (lijst.size == 1) "QR ${lijst[0].naam}" else "QR ${lijst[0].soort.label}",
             )
+        }
+        bericht = "PDF opgeslagen in Downloads"
+        QrPdf.open(context, uri)
+    }
+
+    /** Link voor de overzichts-QR (bv. in het bureau): opent de open meldingen in de app. */
+    fun overzichtLink(): String {
+        val basis = prefs.url.trim()
+        return basis + (if (basis.contains("?")) "&" else "?") + "overzicht=1"
+    }
+
+    fun overzichtPdf() = doe {
+        val uri = withContext(Dispatchers.IO) {
+            val sodexoLogo = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.sodexo_logo)
+            QrPdf.bewaar(context, QrPdf.overzichtSticker(overzichtLink(), sodexoLogo), "QR Overzicht meldingen")
         }
         bericht = "PDF opgeslagen in Downloads"
         QrPdf.open(context, uri)

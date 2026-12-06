@@ -105,6 +105,34 @@ fun MeldingenScreen(vm: AppViewModel) {
             )
         }
 
+        val opgelost = vm.vandaag.filter { !it.isPositief && it.status == "Opgelost" }.sortedByDescending { it.opgelostOp }
+        if (opgelost.isNotEmpty()) {
+            item {
+                Text(
+                    "Vandaag opgelost (${opgelost.size})", fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+            items(opgelost, key = { "o${it.id}" }) { m ->
+                Kaart(kleur = Color(0xFFF0FBF5)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color(0xFF22A06B), modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("${m.probleem.ifBlank { "Probleem" }} · ${m.locatie}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(
+                                listOf(
+                                    m.opgelostDoor.ifBlank { "?" }.let { "door $it" },
+                                    if (m.opgelostOp > 0) "om ${tijdTekst(m.opgelostOp)}" else "",
+                                ).filter { it.isNotBlank() }.joinToString(" "),
+                                fontSize = 12.sp, color = Color(0xFF1B6B4A),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             Text(
                 "Opgeloste meldingen gaan meteen naar het Archief.",

@@ -83,6 +83,15 @@ fun App(vm: AppViewModel = viewModel()) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val zichtbaar = tabs.filter { it.label != "Registratie" || vm.magRegistraties }
     if (tab > zichtbaar.lastIndex) tab = 0
+    // Overzichts-QR gescand: meteen naar de open meldingen en vers ophalen
+    var linkVerwerkt by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(Link.naarMeldingen) {
+        if (Link.naarMeldingen != linkVerwerkt) {
+            linkVerwerkt = Link.naarMeldingen
+            tab = 0
+            if (vm.toegang == "Actief") vm.laadMeldingen()
+        }
+    }
 
     Scaffold(
         containerColor = Achtergrond,

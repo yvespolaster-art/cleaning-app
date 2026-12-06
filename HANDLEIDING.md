@@ -62,6 +62,12 @@ Je kan iemand ook toelaten in de Sheet zelf: zet in het tabblad *Gebruikers* de 
 2. Kies de ruimte en waar de code hangt en tik op **Opslaan & PDF**. De sticker staat dan in je map *Downloads*.
 3. Met **Alle QR-codes downloaden (PDF)** krijg je alle stickers, 6 per A4-blad.
 
+## Stap 6 – Overzichts-QR voor het bureau
+1. Ga in de app naar **QR** en tik op **Overzichts-QR voor het bureau (PDF)**. Hang die sticker bv. in het bureau.
+2. Iemand van het cleaning-team scant hem met de camera van zijn gsm en tikt op **Open de Cleaning app**. De app opent meteen op de open meldingen.
+3. Tik op **Opgelost** als het in orde is. De naam van wie ingelogd is, wordt automatisch bewaard. Onderaan zie je **Vandaag opgelost** met wie het deed en om hoe laat.
+4. ⚠️ Plak hiervoor eerst de nieuwe `google-apps-script/Code.gs` in Apps Script en maak een nieuwe versie van de implementatie (zie Stap 1, *Het script later aanpassen?*).
+
 ## Directe pushmeldingen
 - Bij elk nieuw probleem stuurt de Google Sheet via **Firebase** (project *Cleaning melding app*) meteen een melding naar iedereen met toegang. Bij een nieuwe toegangsaanvraag gebeurt dat ook.
 - De app gebruikt de pakketnaam `be.cleaning.meldingen`. Staat een oudere app met die naam op je gsm, verwijder die dan eerst.

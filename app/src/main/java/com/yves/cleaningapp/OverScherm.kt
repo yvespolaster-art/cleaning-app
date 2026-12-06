@@ -25,7 +25,13 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 
 val versies = listOf(
     Versie(
-        "1.${BuildConfig.VERSION_CODE}", "1 december 2026", listOf(
+        "1.${BuildConfig.VERSION_CODE}", "6 december 2026", listOf(
+            "Overzichts-QR voor het bureau: scannen opent meteen de open meldingen in de app (QR → Overzichts-QR voor het bureau)",
+            "Bij Meldingen zie je nu ook 'Vandaag opgelost' met wie het opgelost heeft en om hoe laat",
+        ),
+    ),
+    Versie(
+        "1.52", "1 december 2026", listOf(
             "Nieuw logo van YP Software Solutions bij Over de app",
             "Kleur per afdeling kiezen in Instellingen (voor iedereen), of een eigen kleur per QR bij Wijzigen; meldingen en Opgelost krijgen die kleur",
             "QR-codes en stickers zwart om af te drukken, alleen het Sodexo-logo in kleur",

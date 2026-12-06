@@ -169,6 +169,7 @@ function doGet(e) {
   if (p.action) return api_(p);
   if (p.loc) return scanPagina_(p.loc);
   if (p.dash || p.dashboard) return dashboardPagina_();
+  if (p.overzicht) return overzichtPagina_();
   if (p.voorbeeld === 'registratie') return registratiePagina_({ id: 'voorbeeld', naam: 'Voorbeeld · WC dames · Gelijkvloers' });
   return HtmlService.createHtmlOutput('<p style="font-family:sans-serif">Cleaning app is actief.</p>');
 }
@@ -604,6 +605,30 @@ function scanPagina_(locId) {
   t.sodexoLogo = SODEXO_LOGO;
   return t.evaluate()
     .setTitle('Melding – Cleaning')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/**
+ * Overzichts-QR (bv. in het bureau): opent de Cleaning app op de open meldingen.
+ * Wie de app niet heeft, komt op de downloadpagina.
+ */
+var APP_PAKKET = 'be.cleaning.meldingen';
+var APP_DOWNLOAD = 'https://github.com/yvespolaster-art/cleaning-app/releases/latest';
+function overzichtPagina_() {
+  var intent = 'intent://meldingen#Intent;scheme=cleaningmelding;package=' + APP_PAKKET +
+    ';S.browser_fallback_url=' + encodeURIComponent(APP_DOWNLOAD) + ';end';
+  var html = '<!DOCTYPE html><html lang="nl"><head><base target="_top"><meta charset="utf-8">' +
+    '<style>body{margin:0;background:#F5F6F7;color:#17202A;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center}' +
+    'main{max-width:460px;margin:0 auto;padding:48px 24px}img{height:36px;margin-bottom:18px}h1{font-size:22px;margin:0 0 8px}' +
+    'p{color:#56606B;font-size:14px;margin:0 0 22px}a.knop{display:block;height:58px;line-height:58px;border-radius:14px;background:#0B6E78;' +
+    'color:#fff;font-weight:600;font-size:17px;text-decoration:none}a.klein{display:inline-block;margin-top:18px;color:#0B6E78;font-size:13px}</style>' +
+    '</head><body><main><img src="' + SODEXO_LOGO + '" alt="Sodexo">' +
+    '<h1>Openstaande meldingen</h1><p>Tik op de knop om de open meldingen te bekijken in de Cleaning app.</p>' +
+    '<a class="knop" id="open" href="' + intent + '">Open de Cleaning app</a>' +
+    '<a class="klein" href="' + APP_DOWNLOAD + '">App nog niet geïnstalleerd? Download ze hier</a>' +
+    '</main><script>try{window.top.location.href=document.getElementById("open").href;}catch(e){}</script></body></html>';
+  return HtmlService.createHtmlOutput(html)
+    .setTitle('Meldingen – Cleaning')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 

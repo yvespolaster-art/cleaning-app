@@ -260,6 +260,21 @@ fun LocatiesScreen(vm: AppViewModel) {
                 }
             }
         }
+
+        item {
+            OutlinedButton(
+                onClick = { vm.overzichtPdf() }, modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Overzichts-QR voor het bureau (PDF)", fontSize = 13.sp)
+            }
+            Text(
+                "Hang deze QR-code bv. in het bureau. Het cleaning-team scant hem en ziet meteen de open meldingen in de app.",
+                fontSize = 12.sp, color = Grijs, modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
 
     verwijder?.let { l ->
