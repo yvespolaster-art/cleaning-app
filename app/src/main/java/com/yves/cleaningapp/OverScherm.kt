@@ -27,6 +27,7 @@ val versies = listOf(
     Versie(
         "1.${BuildConfig.VERSION_CODE}", "6 december 2026", listOf(
             "Overzichts-QR voor de kuisploeg: één pagina met alle meldingen (open, vandaag opgelost, complimenten), afvinken met je naam, zonder app (QR → Overzichts-QR voor de kuisploeg)",
+            "NFC-tags: bij elke QR-code en voor de kuisploeg-pagina kan je de link op een NFC-tag zetten (QR → Op NFC-tag zetten); gsm ertegen houden opent de pagina",
             "Bij Meldingen zie je nu ook 'Vandaag opgelost' met wie het opgelost heeft en om hoe laat",
         ),
     ),

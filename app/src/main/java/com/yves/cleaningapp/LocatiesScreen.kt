@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Wc
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -58,6 +59,7 @@ fun LocatiesScreen(vm: AppViewModel) {
     var nieuw by remember { mutableStateOf(false) }
     var bewerk by remember { mutableStateOf<Locatie?>(null) }
     var gekozenId by remember { mutableStateOf<String?>(null) }
+    var nfc by remember { mutableStateOf<Pair<String, String>?>(null) }   // (titel, link)
     var verwijder by remember { mutableStateOf<Locatie?>(null) }
     var soort by rememberSaveable { mutableStateOf(QrSoort.Registratie) }
     val kleurInt = vm.qrKleuren.getValue(soort)
@@ -169,6 +171,15 @@ fun LocatiesScreen(vm: AppViewModel) {
                                 Spacer(Modifier.width(6.dp))
                                 Text("Download PDF")
                             }
+                            OutlinedButton(
+                                onClick = { nfc = gekozen.naam to link },
+                                shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                            ) {
+                                Icon(Icons.Filled.Nfc, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Op NFC-tag zetten", fontSize = 13.sp)
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 OutlinedButton(
                                     onClick = { bewerk = gekozen }, shape = RoundedCornerShape(10.dp),
@@ -270,12 +281,22 @@ fun LocatiesScreen(vm: AppViewModel) {
                 Spacer(Modifier.width(4.dp))
                 Text("Overzichts-QR voor de kuisploeg (PDF)", fontSize = 13.sp)
             }
+            OutlinedButton(
+                onClick = { nfc = "Pagina voor de kuisploeg (alle meldingen)" to vm.overzichtLink() },
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(48.dp), shape = RoundedCornerShape(12.dp),
+            ) {
+                Icon(Icons.Filled.Nfc, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Kuisploeg-pagina op NFC-tag zetten", fontSize = 13.sp)
+            }
             Text(
                 "Eén QR-code voor de kuisploeg: scannen toont alle meldingen op één pagina, zonder app. Ze vullen hun naam in en vinken af wat opgelost is.",
                 fontSize = 12.sp, color = Grijs, modifier = Modifier.padding(top = 4.dp),
             )
         }
     }
+
+    nfc?.let { (titel, link) -> NfcDialoog(titel, link) { nfc = null } }
 
     verwijder?.let { l ->
         AlertDialog(

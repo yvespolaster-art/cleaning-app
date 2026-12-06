@@ -69,6 +69,14 @@ Je kan iemand ook toelaten in de Sheet zelf: zet in het tabblad *Gebruikers* de 
 4. ⚠️ Plak hiervoor eerst de nieuwe `google-apps-script/Code.gs` in Apps Script en maak een nieuwe versie van de implementatie (zie Stap 1, *Het script later aanpassen?*).
 5. Iedereen met de link kan de pagina openen. Hang de sticker dus enkel op plaatsen voor de kuisploeg. Telefoonnummers van melders staan er niet op.
 
+## Stap 7 – NFC-tags (niet verplicht)
+Naast of in plaats van een QR-sticker kan je een NFC-tag hangen. Wie zijn gsm ertegen houdt, opent dezelfde pagina.
+1. Koop NFC-stickers van het type **NTAG213, NTAG215 of NTAG216**. Op metaal (dispenser, deur) heb je **anti-metaal-tags** nodig.
+2. Ga in de app naar **QR**. Tik op een QR-code en dan op **Op NFC-tag zetten**, of tik op **Kuisploeg-pagina op NFC-tag zetten**.
+3. Houd de tag tegen de achterkant van je gsm tot je "Op de NFC-tag gezet" ziet.
+4. Vink **Tag vergrendelen** aan als niemand de link mag veranderen. Let op: dat kan je zelf ook nooit meer ongedaan maken.
+5. Op Android opent de pagina vanzelf (NFC aan, gsm ontgrendeld). Op een iPhone (XS of nieuwer) tik je op de melding die verschijnt. Hang de QR-code er best bij voor wie NFC uit heeft.
+
 ## Directe pushmeldingen
 - Bij elk nieuw probleem stuurt de Google Sheet via **Firebase** (project *Cleaning melding app*) meteen een melding naar iedereen met toegang. Bij een nieuwe toegangsaanvraag gebeurt dat ook.
 - De app gebruikt de pakketnaam `be.cleaning.meldingen`. Staat een oudere app met die naam op je gsm, verwijder die dan eerst.
