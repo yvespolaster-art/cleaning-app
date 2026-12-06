@@ -26,7 +26,7 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 val versies = listOf(
     Versie(
         "1.${BuildConfig.VERSION_CODE}", "6 december 2026", listOf(
-            "Overzichts-QR voor het bureau: scannen opent meteen de open meldingen in de app (QR → Overzichts-QR voor het bureau)",
+            "Overzichts-QR voor de kuisploeg: één pagina met alle meldingen (open, vandaag opgelost, complimenten), afvinken met je naam, zonder app (QR → Overzichts-QR voor de kuisploeg)",
             "Bij Meldingen zie je nu ook 'Vandaag opgelost' met wie het opgelost heeft en om hoe laat",
         ),
     ),

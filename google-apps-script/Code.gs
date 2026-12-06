@@ -609,28 +609,159 @@ function scanPagina_(locId) {
 }
 
 /**
- * Overzichts-QR (bv. in het bureau): opent de Cleaning app op de open meldingen.
- * Wie de app niet heeft, komt op de downloadpagina.
+ * Overzichts-QR voor de kuisploeg: één webpagina met alle meldingen
+ * (open, vandaag opgelost, complimenten). Geen app of login nodig:
+ * je vult één keer je naam in en tikt op "Opgelost".
  */
-var APP_PAKKET = 'be.cleaning.meldingen';
-var APP_DOWNLOAD = 'https://github.com/yvespolaster-art/cleaning-app/releases/latest';
 function overzichtPagina_() {
-  var intent = 'intent://meldingen#Intent;scheme=cleaningmelding;package=' + APP_PAKKET +
-    ';S.browser_fallback_url=' + encodeURIComponent(APP_DOWNLOAD) + ';end';
-  var html = '<!DOCTYPE html><html lang="nl"><head><base target="_top"><meta charset="utf-8">' +
-    '<style>body{margin:0;background:#F5F6F7;color:#17202A;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center}' +
-    'main{max-width:460px;margin:0 auto;padding:48px 24px}img{height:36px;margin-bottom:18px}h1{font-size:22px;margin:0 0 8px}' +
-    'p{color:#56606B;font-size:14px;margin:0 0 22px}a.knop{display:block;height:58px;line-height:58px;border-radius:14px;background:#0B6E78;' +
-    'color:#fff;font-weight:600;font-size:17px;text-decoration:none}a.klein{display:inline-block;margin-top:18px;color:#0B6E78;font-size:13px}</style>' +
-    '</head><body><main><img src="' + SODEXO_LOGO + '" alt="Sodexo">' +
-    '<h1>Openstaande meldingen</h1><p>Tik op de knop om de open meldingen te bekijken in de Cleaning app.</p>' +
-    '<a class="knop" id="open" href="' + intent + '">Open de Cleaning app</a>' +
-    '<a class="klein" href="' + APP_DOWNLOAD + '">App nog niet geïnstalleerd? Download ze hier</a>' +
-    '</main><script>try{window.top.location.href=document.getElementById("open").href;}catch(e){}</script></body></html>';
-  return HtmlService.createHtmlOutput(html)
+  var t = HtmlService.createTemplate(OVERZICHT_HTML);
+  t.sodexoLogo = SODEXO_LOGO;
+  return t.evaluate()
     .setTitle('Meldingen – Cleaning')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
+
+/** Gegevens voor de overzichtspagina (opgeroepen vanuit de pagina). */
+function overzichtData() {
+  var start = new Date(); start.setHours(0, 0, 0, 0);
+  var lijst = meldingen_(true, start.getTime()).map(function (m) {
+    return { id: m.id, tijd: m.tijd, locatie: m.locatie, soort: m.soort, probleem: m.probleem,
+      opmerking: m.opmerking, naam: m.naam, status: m.status,
+      opgelostDoor: String(m.opgelostDoor || '').replace(/^'/, ''), opgelostOp: m.opgelostOp };
+  });
+  return { nu: Date.now(), meldingen: lijst };
+}
+
+/** "Opgelost" vanop de overzichtspagina, met de naam die de persoon invulde. */
+function oplossenWeb(id, naam) {
+  naam = schoon_(naam).slice(0, 80);
+  if (!naam) throw new Error('Vul eerst je naam in.');
+  return metSlot_(function () {
+    var t = rijen_(TAB_MELDINGEN);
+    for (var i = 0; i < t.rijen.length; i++) {
+      if (Number(t.rijen[i][0]) === Number(id)) {
+        if (t.rijen[i][10] !== 'Open') {
+          return { al: true, door: String(t.rijen[i][11]).replace(/^'/, '') };
+        }
+        t.sh.getRange(i + 2, 11, 1, 3).setValues([['Opgelost', tekst_(naam), new Date()]]);
+        return { al: false, door: naam };
+      }
+    }
+    throw new Error('Deze melding bestaat niet meer.');
+  });
+}
+
+var OVERZICHT_HTML = '<!DOCTYPE html>\n<html lang="nl">\n<head>\n<base target="_top">\n<meta charset="utf-8">\n<style>\n' +
+  '* { box-sizing: border-box; }\n' +
+  'body { margin: 0; background: #F5F6F7; color: #17202A; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }\n' +
+  'header { background: #fff; padding: 18px 20px 14px; border-top: 6px solid #0B6E78; border-bottom: 1px solid #E3E6EA; }\n' +
+  'header img { height: 30px; display: block; margin-bottom: 8px; }\n' +
+  'h1 { margin: 0; font-size: 22px; }\n' +
+  '.sub { margin: 4px 0 0; font-size: 13px; color: #56606B; }\n' +
+  'main { padding: 14px 16px 32px; max-width: 560px; margin: 0 auto; }\n' +
+  'label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }\n' +
+  'input { border: 1px solid #D5D9DE; border-radius: 12px; padding: 12px; font-size: 16px; font-family: inherit; width: 100%; height: 48px; }\n' +
+  '.tellers { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 14px 0 4px; }\n' +
+  '.tel { background: #fff; border-radius: 14px; padding: 10px; text-align: center; }\n' +
+  '.tel b { display: block; font-size: 24px; }\n' +
+  '.tel span { font-size: 12px; color: #56606B; }\n' +
+  'h2 { font-size: 16px; margin: 20px 0 8px; }\n' +
+  '.kaart { background: #fff; border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; border-left: 5px solid #E8590C; }\n' +
+  '.kaart.ok { border-left-color: #22A06B; background: #F0FBF5; }\n' +
+  '.kaart.blij { border-left-color: #0EA5E9; }\n' +
+  '.rij { display: flex; justify-content: space-between; gap: 8px; }\n' +
+  '.prob { font-weight: 700; font-size: 16px; }\n' +
+  '.tijd { font-size: 12px; color: #56606B; white-space: nowrap; }\n' +
+  '.loc { font-size: 14px; margin-top: 2px; }\n' +
+  '.klein { font-size: 13px; color: #56606B; margin-top: 2px; }\n' +
+  '.door { font-size: 13px; color: #1B6B4A; font-weight: 600; margin-top: 2px; }\n' +
+  '.knop { margin-top: 10px; width: 100%; height: 46px; border: none; border-radius: 12px; background: #22A06B; color: #fff; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; }\n' +
+  '.knop:disabled { background: #9AA3AD; }\n' +
+  '.leeg { color: #56606B; text-align: center; padding: 14px 0; margin: 0; }\n' +
+  '.fout { color: #B42318; font-weight: 600; min-height: 1em; margin: 8px 0 0; font-size: 14px; }\n' +
+  '.vernieuw { display: block; margin: 18px auto 0; background: none; border: 1px solid #0B6E78; color: #0B6E78; border-radius: 10px; height: 40px; padding: 0 16px; font: inherit; font-weight: 600; cursor: pointer; }\n' +
+  '.voet { text-align: center; font-size: 12px; color: #56606B; margin-top: 10px; }\n' +
+  '</style>\n</head>\n<body>\n' +
+  '<header><img src="<?= sodexoLogo ?>" alt="Sodexo"><h1>Meldingen</h1><p class="sub" id="bijgewerkt">Laden…</p></header>\n' +
+  '<main>\n' +
+  '  <label>Je naam (wordt bewaard op deze gsm)<input id="naam" maxlength="80" placeholder="Voornaam en naam" autocomplete="name"></label>\n' +
+  '  <p class="fout" id="fout"></p>\n' +
+  '  <div class="tellers"><div class="tel"><b id="t-open">–</b><span>open</span></div>' +
+  '<div class="tel"><b id="t-ok">–</b><span>vandaag opgelost</span></div>' +
+  '<div class="tel"><b id="t-blij">–</b><span>tevreden</span></div></div>\n' +
+  '  <h2>Open meldingen</h2><div id="open"></div>\n' +
+  '  <h2>Vandaag opgelost</h2><div id="ok"></div>\n' +
+  '  <h2>Complimenten vandaag</h2><div id="blij"></div>\n' +
+  '  <button type="button" class="vernieuw" onclick="laad()">Vernieuwen</button>\n' +
+  '  <p class="voet">Vernieuwt vanzelf elke minuut</p>\n' +
+  '</main>\n' +
+  '<script>\n' +
+  'function $(id) { return document.getElementById(id); }\n' +
+  'function uur(ms) { var d = new Date(ms); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }\n' +
+  'function geleden(ms) { var m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? "net nu" : m < 60 ? m + " min geleden" : m < 1440 ? Math.floor(m / 60) + " u geleden" : Math.floor(m / 1440) + " d geleden"; }\n' +
+  'function el(tag, cls, tekst) { var e = document.createElement(tag); if (cls) e.className = cls; if (tekst != null) e.textContent = tekst; return e; }\n' +
+  'try { $("naam").value = localStorage.getItem("kuisNaam") || ""; } catch (e) { }\n' +
+  '$("naam").addEventListener("input", function () { try { localStorage.setItem("kuisNaam", $("naam").value.trim()); } catch (e) { } $("fout").textContent = ""; });\n' +
+  'function leeg(doel, tekst) { doel.appendChild(el("p", "leeg", tekst)); }\n' +
+  'function toon(d) {\n' +
+  '  var open = d.meldingen.filter(function (m) { return m.status === "Open" && m.soort !== "Blij"; }).sort(function (a, b) { return a.tijd - b.tijd; });\n' +
+  '  var ok = d.meldingen.filter(function (m) { return m.status === "Opgelost" && m.soort !== "Blij"; }).sort(function (a, b) { return b.opgelostOp - a.opgelostOp; });\n' +
+  '  var blij = d.meldingen.filter(function (m) { return m.soort === "Blij"; }).sort(function (a, b) { return b.tijd - a.tijd; });\n' +
+  '  $("t-open").textContent = open.length; $("t-ok").textContent = ok.length; $("t-blij").textContent = blij.length;\n' +
+  '  var o = $("open"); o.innerHTML = "";\n' +
+  '  if (!open.length) leeg(o, "Niets open. Alles is in orde!");\n' +
+  '  open.forEach(function (m) {\n' +
+  '    var k = el("div", "kaart"); var r = el("div", "rij");\n' +
+  '    r.appendChild(el("div", "prob", m.probleem || "Probleem")); r.appendChild(el("div", "tijd", geleden(m.tijd)));\n' +
+  '    k.appendChild(r); k.appendChild(el("div", "loc", m.locatie));\n' +
+  '    if (m.opmerking) k.appendChild(el("div", "klein", "\\u201C" + m.opmerking + "\\u201D"));\n' +
+  '    if (m.naam) k.appendChild(el("div", "klein", "Gemeld door " + m.naam + " om " + uur(m.tijd)));\n' +
+  '    var b = el("button", "knop", "\\u2713 Opgelost"); b.type = "button";\n' +
+  '    b.onclick = function () { oplossen(m, b, k); };\n' +
+  '    k.appendChild(b); o.appendChild(k);\n' +
+  '  });\n' +
+  '  var g = $("ok"); g.innerHTML = "";\n' +
+  '  if (!ok.length) leeg(g, "Nog niets opgelost vandaag.");\n' +
+  '  ok.forEach(function (m) {\n' +
+  '    var k = el("div", "kaart ok"); var r = el("div", "rij");\n' +
+  '    r.appendChild(el("div", "prob", m.probleem || "Probleem")); r.appendChild(el("div", "tijd", m.opgelostOp ? uur(m.opgelostOp) : ""));\n' +
+  '    k.appendChild(r); k.appendChild(el("div", "loc", m.locatie));\n' +
+  '    k.appendChild(el("div", "door", "\\u2713 Opgelost door " + (m.opgelostDoor || "?")));\n' +
+  '    g.appendChild(k);\n' +
+  '  });\n' +
+  '  var c = $("blij"); c.innerHTML = "";\n' +
+  '  if (!blij.length) leeg(c, "Nog geen complimenten vandaag.");\n' +
+  '  blij.forEach(function (m) {\n' +
+  '    var k = el("div", "kaart blij"); var r = el("div", "rij");\n' +
+  '    r.appendChild(el("div", "prob", m.opmerking ? "\\u201C" + m.opmerking + "\\u201D" : "Alles in orde \\uD83D\\uDE0A")); r.appendChild(el("div", "tijd", uur(m.tijd)));\n' +
+  '    k.appendChild(r); k.appendChild(el("div", "loc", m.locatie + (m.naam ? " \\u00B7 " + m.naam : "")));\n' +
+  '    c.appendChild(k);\n' +
+  '  });\n' +
+  '  $("bijgewerkt").textContent = "Bijgewerkt om " + uur(d.nu);\n' +
+  '}\n' +
+  'function laad() {\n' +
+  '  google.script.run.withSuccessHandler(toon)\n' +
+  '    .withFailureHandler(function () { $("bijgewerkt").textContent = "Laden mislukt, probeer opnieuw."; })\n' +
+  '    .overzichtData();\n' +
+  '}\n' +
+  'function oplossen(m, knop, kaart) {\n' +
+  '  var naam = $("naam").value.trim();\n' +
+  '  if (!naam) { $("fout").textContent = "Vul eerst je naam in, bovenaan."; $("naam").focus(); window.scrollTo(0, 0); return; }\n' +
+  '  knop.disabled = true; knop.textContent = "Bezig\\u2026";\n' +
+  '  google.script.run\n' +
+  '    .withSuccessHandler(function (res) {\n' +
+  '      if (res && res.al) $("fout").textContent = "Deze melding was al opgelost door " + (res.door || "iemand anders") + ".";\n' +
+  '      laad();\n' +
+  '    })\n' +
+  '    .withFailureHandler(function (e) {\n' +
+  '      knop.disabled = false; knop.textContent = "\\u2713 Opgelost";\n' +
+  '      $("fout").textContent = String((e && e.message) || "Opslaan mislukt, probeer opnieuw.").replace(/^Error:\\s*/, "");\n' +
+  '    })\n' +
+  '    .oplossenWeb(m.id, naam);\n' +
+  '}\n' +
+  'laad();\n' +
+  'setInterval(laad, 60000);\n' +
+  '</script>\n</body>\n</html>\n';
 
 /** Logo's (bv. Duracell en Sodexo) uit het tabblad Instellingen. */
 function logos_() {

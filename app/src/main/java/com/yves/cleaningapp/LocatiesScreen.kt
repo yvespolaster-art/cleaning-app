@@ -268,10 +268,10 @@ fun LocatiesScreen(vm: AppViewModel) {
             ) {
                 Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Overzichts-QR voor het bureau (PDF)", fontSize = 13.sp)
+                Text("Overzichts-QR voor de kuisploeg (PDF)", fontSize = 13.sp)
             }
             Text(
-                "Hang deze QR-code bv. in het bureau. Het cleaning-team scant hem en ziet meteen de open meldingen in de app.",
+                "Eén QR-code voor de kuisploeg: scannen toont alle meldingen op één pagina, zonder app. Ze vullen hun naam in en vinken af wat opgelost is.",
                 fontSize = 12.sp, color = Grijs, modifier = Modifier.padding(top = 4.dp),
             )
         }
