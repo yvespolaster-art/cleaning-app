@@ -174,7 +174,7 @@ function toon(d) {
 function laad() {
   google.script.run.withSuccessHandler(toon)
     .withFailureHandler(function () { $("bijgewerkt").textContent = T("mislukt_laden"); })
-    .overzichtData();
+    .overzichtData(<?!= JSON.stringify(site || "") ?>);
 }
 function oplossen(m, knop, kaart) {
   var naam = $("naam").value.trim();

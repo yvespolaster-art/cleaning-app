@@ -82,6 +82,22 @@ Naast of in plaats van een QR-sticker kan je een NFC-tag hangen. Wie zijn gsm er
 - De app gebruikt de pakketnaam `be.cleaning.meldingen`. Staat een oudere app met die naam op je gsm, verwijder die dan eerst.
 - Testen: voer in Apps Script de functie `testPush` uit.
 
+## Meerdere bedrijven en uitnodigingen
+
+Op het online dashboard staat (voor jou en voor een bedrijfsadmin) een tabblad **Bedrijven**.
+
+1. **Eén keer na het bijwerken:** plak de nieuwe `Code.gs` in Apps Script, kies bovenaan de functie `startBedrijvenInstellen` en klik op **Uitvoeren**. Dan staan Duracell Heist (1460) en Aarschot (0438) erin. Maak daarna een **nieuwe versie** van de bestaande implementatie (Implementeren → Implementaties beheren → potlood → Nieuwe versie), zodat de link hetzelfde blijft.
+2. **Nieuw bedrijf:** tabblad Bedrijven → naam invullen → *+ Bedrijf toevoegen* → sitecode (bv. uitbatingsnummer) en naam → *+ Site*.
+3. **Uitnodigen:** *✉ Iemand uitnodigen* → rol en site kiezen → *Delen…* (WhatsApp, Gmail, sms). De link is 14 dagen geldig en werkt één keer. Vul je een e-mailadres in, dan werkt hij alleen voor dat adres.
+4. **De uitgenodigde persoon** opent de link, maakt een account (of logt in), bevestigt zijn e-mail en is meteen actief. Daarna kan hij ook in de app inloggen met hetzelfde account.
+
+Wie ziet wat:
+- **Jij** (vaste beheerders bovenaan in Code.gs) ziet alles en beheert alle bedrijven.
+- **Bedrijfsadmin** ziet alle sites van zijn bedrijf, maakt QR-codes voor die sites en nodigt gebruikers uit.
+- **Gebruiker** met een site ziet alleen de meldingen, registraties en QR-codes van die site, en krijgt alleen pushmeldingen van die site.
+- Gebruikers **zonder bedrijf** (iedereen van vroeger) zien nog alles. Geef ze in het tabblad Bedrijven een site.
+- QR-codes van vóór deze versie horen bij Heist (1460). Een kuisploeg-overzicht per site vind je bij de site (*Link kopiëren*).
+
 ## Updates
 Bij elke nieuwe versie verschijnt bovenaan in de app de balk **"Nieuwe versie beschikbaar → Installeren"**. De eerste keer vraagt Android of de app andere apps mag installeren. Zet dat aan en tik dan opnieuw op **Installeren**.
 
