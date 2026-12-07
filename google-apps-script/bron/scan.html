@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F5F6F7; color: #17202A; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: #fff; padding: 20px 20px 16px; border-bottom: 1px solid #E3E6EA; border-top: 6px solid <?= kleur ?>; }
+  .soort { display: inline-block; margin: 0 0 6px; padding: 2px 10px; border-radius: 999px; background: <?= kleur ?>; color: #fff; font-size: 12px; font-weight: 700; }
+  .sub { margin: 0; font-size: 13px; color: #56606B; }
+  h1 { margin: 4px 0 0; font-size: 22px; }
+  main { padding: 18px 20px 28px; max-width: 520px; margin: 0 auto; }
+  h2 { margin: 0 0 14px; font-size: 18px; text-align: center; }
+  .faces { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .face { height: 128px; border-radius: 18px; border: 1px solid #D5D9DE; background: #fff; display: flex; flex-direction: column;
+          align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 15px; font-family: inherit; color: #17202A; cursor: pointer; }
+  .face.on.blij { border: 3px solid #22A06B; }
+  .face.on.prob { border: 3px solid #E8590C; }
+  section { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+  .ok { margin: 0; text-align: center; color: #1B6B4A; font-weight: 600; }
+  .vraag { margin: 0; font-weight: 600; }
+  .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .chip { min-height: 50px; border-radius: 12px; border: 1px solid #D5D9DE; background: #fff; font-weight: 600; font-size: 14px; font-family: inherit; color: #17202A; cursor: pointer; }
+  .chip.on { border: 2px solid #0F766E; background: #F0FDFA; color: #0F766E; }
+  .chip.breed { grid-column: 1 / -1; }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+  textarea, input { border: 1px solid #D5D9DE; border-radius: 12px; padding: 12px; font-weight: 400; font-size: 16px; font-family: inherit; width: 100%; }
+  input { height: 46px; }
+  .twee { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .fout { color: #B42318; font-weight: 600; min-height: 1em; margin: 14px 0 0; }
+  .send { margin-top: 10px; width: 100%; height: 54px; border: none; border-radius: 14px; background: #0F766E; color: #fff; font-weight: 600; font-size: 16px; font-family: inherit; cursor: pointer; }
+  .send:disabled { background: #9AA3AD; }
+  .klein { text-align: center; font-size: 12px; color: #56606B; margin: 8px 0 0; }
+  .klaar { text-align: center; padding-top: 40px; }
+  [hidden] { display: none !important; }
+  .logos { display: flex; align-items: center; gap: 20px; margin-bottom: 14px; }
+  .logos img { height: 40px; max-width: 45%; object-fit: contain; }
+  .algemeld { background: #FFF7ED; border: 1px solid #FDBA74; border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+  .algemeld h2 { text-align: left; margin: 0 0 6px; font-size: 17px; color: #9A3412; }
+  .algemeld ul { margin: 8px 0 12px; padding-left: 20px; }
+  .algemeld li { margin: 4px 0; font-weight: 600; }
+  .algemeld li span { font-weight: 400; color: #56606B; font-size: 13px; }
+  .algemeld p { margin: 0; font-size: 14px; color: #3D4651; }
+  .algemeld button { margin-top: 12px; width: 100%; height: 46px; border-radius: 12px; border: 1px solid #0F766E; background: #fff; color: #0F766E; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .chip.gemeld { opacity: .55; }
+  .chip .klein2 { display: block; font-size: 11px; font-weight: 500; color: #9A3412; }
+  .voet { max-width: 520px; margin: 0 auto; padding: 8px 20px 32px; text-align: center; }
+  .voet img { height: 34px; display: block; margin: 0 auto 6px; }
+  .voet p { margin: 0; font-size: 12px; color: #56606B; }
+  header { position: relative; }
+  .taal { position: absolute; top: 14px; right: 14px; display: flex; background: #F0F2F4; border-radius: 999px; padding: 3px; }
+  .taal button { border: none; background: transparent; font: inherit; font-size: 13px; font-weight: 700; color: #56606B; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+  .taal button.aan { background: #0F766E; color: #fff; }
+  .logos { padding-right: 104px; }
+</style>
+</head>
+<body data-loc="<?= locId ?>">
+<? if (!geldig) { ?>
+  <main class="klaar">
+    <h1>Deze QR-code is niet meer geldig</h1>
+    <p class="sub">Laat het weten aan het cleaning-team.</p>
+    <h1 style="margin-top:28px">Ce code QR n'est plus valable</h1>
+    <p class="sub">Veuillez prévenir l'équipe de nettoyage.</p>
+  </main>
+<? } else { ?>
+  <header>
+    <div class="taal" role="group" aria-label="Taal / Langue">
+      <button type="button" id="t-nl" lang="nl" onclick="zetTaal('nl')">NL</button>
+      <button type="button" id="t-fr" lang="fr" onclick="zetTaal('fr')">FR</button>
+    </div>
+    <? if (logos.length) { ?>
+      <div class="logos"><? for (var j = 0; j < logos.length; j++) { ?><img src="<?= logos[j] ?>" alt=""><? } ?></div>
+    <? } ?>
+    <p class="soort" data-t="soort_<?= soortKey ?>"><?= soortTitel ?></p>
+    <p class="sub" data-t="gescand">Je scande de QR-code van</p>
+    <h1><?= locNaam ?></h1>
+  </header>
+
+  <? if (alGemeld.length) { ?>
+  <main id="gemeld">
+    <div class="algemeld">
+      <h2 data-t="algemeld">Er is hier al iets gemeld</h2>
+      <p data-t="opdehoogte">Het cleaning-team is op de hoogte en komt het oplossen:</p>
+      <ul id="gemeld-lijst"></ul>
+      <p data-t="nietopnieuw">Je hoeft dit niet opnieuw te melden. Bedankt!</p>
+      <button type="button" onclick="verderMelden()" data-t="iets_anders_melden">Ik wil iets anders melden</button>
+    </div>
+  </main>
+  <? } ?>
+  <main id="formulier"<?= alGemeld.length ? ' hidden' : '' ?>>
+    <h2 data-t="hoe">Hoe vind je het hier?</h2>
+    <div class="faces">
+      <button type="button" class="face blij" id="b-blij" onclick="kies('Blij')">
+        <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#22A06B"/><circle cx="23" cy="26" r="4" fill="#fff"/><circle cx="41" cy="26" r="4" fill="#fff"/><path d="M19 38c4 8 22 8 26 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>
+        <span data-t="inorde">Alles in orde</span>
+      </button>
+      <button type="button" class="face prob" id="b-prob" onclick="kies('Probleem')">
+        <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#E8590C"/><circle cx="23" cy="26" r="4" fill="#fff"/><circle cx="41" cy="26" r="4" fill="#fff"/><path d="M20 46c4-8 20-8 24 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>
+        <span data-t="probleem">Er is een probleem</span>
+      </button>
+    </div>
+
+    <section id="s-blij" hidden>
+      <p class="ok" data-t="fijn">Fijn om te horen, bedankt!</p>
+      <label><span data-t="positief">Iets positiefs kwijt? (niet verplicht)</span>
+        <textarea id="opm-blij" rows="2" maxlength="500" data-ph="ph_blij" placeholder="Bv. altijd netjes, goed bezig!"></textarea>
+      </label>
+    </section>
+
+    <section id="s-prob" hidden>
+      <p class="vraag" data-t="wat">Wat is er aan de hand?</p>
+      <div class="chips">
+        <? for (var i = 0; i < problemen.length; i++) { ?>
+          <button type="button" class="chip<?= i === problemen.length - 1 && problemen.length % 2 === 1 ? ' breed' : '' ?>"
+                  data-p="<?= problemen[i] ?>" onclick="kiesProbleem(this)"><span class="pt"><?= problemen[i] ?></span></button>
+        <? } ?>
+      </div>
+      <label><span data-t="opmerking">Opmerking (niet verplicht)</span>
+        <textarea id="opm-prob" rows="2" maxlength="500" data-ph="ph_prob" placeholder="Bv. ook de vuilbak zit vol"></textarea>
+      </label>
+    </section>
+
+    <section id="s-pers" hidden>
+      <div class="twee">
+        <label><span data-t="naam">Je naam *</span><input id="naam" maxlength="80" data-ph="verplicht_ph" placeholder="Verplicht" autocomplete="name" oninput="bijwerken()"></label>
+        <label><span data-t="nr">Intern nr</span><input id="nr" maxlength="30" data-ph="nietverplicht" placeholder="Niet verplicht" inputmode="numeric"></label>
+      </div>
+      <label><span data-t="tel">GSM of intern telefoonnr, zodat we je kunnen bellen</span>
+        <input id="tel" type="tel" maxlength="30" placeholder="Niet verplicht" data-ph="nietverplicht" autocomplete="tel">
+      </label>
+    </section>
+
+    <p class="fout" id="fout"></p>
+    <button type="button" class="send" id="send" disabled onclick="verstuur()" data-t="versturen">Versturen</button>
+    <p class="klein" data-t="verplicht">Velden met * zijn verplicht · geen app of login nodig</p>
+  </main>
+
+  <main id="klaar" class="klaar" hidden>
+    <svg width="88" height="88" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#22A06B"/><path d="M19 33l9 9 17-19" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1 data-t="bedankt">Bedankt!</h1>
+    <p class="sub" id="klaar-tekst" data-t="ontvangen">Je melding is goed ontvangen.</p>
+  </main>
+
+  <footer class="voet">
+    <img src="<?= sodexoLogo ?>" alt="Sodexo">
+    <p data-t="voet">Je melding gaat rechtstreeks naar het Sodexo cleaning-team</p>
+  </footer>
+
+  <script>
+    var soort = null, probleem = null;
+    var AL = <?!= alGemeldJson ?>;
+    function $(id) { return document.getElementById(id); }
+
+    /* ---------- Twee talen: Nederlands en Frans ---------- */
+    var TXT = {
+      nl: {
+        soort_Sanitair: 'Sanitair blok', soort_Vergaderzaal: 'Vergaderzaal', soort_Bureau: 'Bureau',
+        gescand: 'Je scande de QR-code van', algemeld: 'Er is hier al iets gemeld',
+        opdehoogte: 'Het cleaning-team is op de hoogte en komt het oplossen:',
+        nietopnieuw: 'Je hoeft dit niet opnieuw te melden. Bedankt!', iets_anders_melden: 'Ik wil iets anders melden',
+        hoe: 'Hoe vind je het hier?', inorde: 'Alles in orde', probleem: 'Er is een probleem',
+        fijn: 'Fijn om te horen, bedankt!', positief: 'Iets positiefs kwijt? (niet verplicht)', ph_blij: 'Bv. altijd netjes, goed bezig!',
+        wat: 'Wat is er aan de hand?', opmerking: 'Opmerking (niet verplicht)', ph_prob: 'Bv. ook de vuilbak zit vol',
+        naam: 'Je naam *', verplicht_ph: 'Verplicht', nr: 'Intern nr', nietverplicht: 'Niet verplicht',
+        tel: 'GSM of intern telefoonnr, zodat we je kunnen bellen', versturen: 'Versturen',
+        verplicht: 'Velden met * zijn verplicht · geen app of login nodig',
+        bedankt: 'Bedankt!', ontvangen: 'Je melding is goed ontvangen.', bezig: 'Je melding wordt verstuurd…',
+        dubbel: 'Dit probleem is al gemeld en we zijn ermee bezig. Bedankt!',
+        voet: 'Je melding gaat rechtstreeks naar het Sodexo cleaning-team',
+        beschrijf: 'Beschrijf kort wat er aan de hand is.', mislukt: 'Versturen mislukt, probeer opnieuw.',
+        algemeld_kort: 'al gemeld', min: ' min geleden', uur: ' u geleden', dag: ' d geleden'
+      },
+      fr: {
+        soort_Sanitair: 'Bloc sanitaire', soort_Vergaderzaal: 'Salle de réunion', soort_Bureau: 'Bureau',
+        gescand: 'Vous avez scanné le code QR de', algemeld: 'Un problème a déjà été signalé ici',
+        opdehoogte: "L'équipe de nettoyage est au courant et va le résoudre :",
+        nietopnieuw: 'Inutile de le signaler à nouveau. Merci !', iets_anders_melden: 'Je veux signaler autre chose',
+        hoe: "Comment trouvez-vous l'endroit ?", inorde: 'Tout est en ordre', probleem: 'Il y a un problème',
+        fijn: 'Ravi de l\'entendre, merci !', positief: 'Un mot positif ? (facultatif)', ph_blij: 'Ex. toujours propre, bon travail !',
+        wat: 'Quel est le problème ?', opmerking: 'Remarque (facultatif)', ph_prob: 'Ex. la poubelle est aussi pleine',
+        naam: 'Votre nom *', verplicht_ph: 'Obligatoire', nr: 'N° interne', nietverplicht: 'Facultatif',
+        tel: 'GSM ou n° de téléphone interne, pour pouvoir vous rappeler', versturen: 'Envoyer',
+        verplicht: 'Les champs marqués * sont obligatoires · pas d\'app ni de connexion nécessaire',
+        bedankt: 'Merci !', ontvangen: 'Votre signalement a bien été reçu.', bezig: 'Envoi de votre signalement…',
+        dubbel: 'Ce problème a déjà été signalé et nous nous en occupons. Merci !',
+        voet: "Votre signalement est envoyé directement à l'équipe de nettoyage Sodexo",
+        beschrijf: 'Décrivez brièvement le problème.', mislukt: "L'envoi a échoué, veuillez réessayer.",
+        algemeld_kort: 'déjà signalé', min: ' min', uur: ' h', dag: ' j', geleden_voor: 'il y a '
+      }
+    };
+    // Standaardkeuzes vertalen; zelf toegevoegde keuzes blijven zoals ze getypt zijn
+    var KEUZES_FR = {
+      'Zeep op': 'Plus de savon', 'Handdoekrol op': "Plus d'essuie-mains", 'WC-papier op': 'Plus de papier toilette',
+      'Vuil': 'Sale', 'Iets anders': 'Autre chose', 'Niet opgeruimd': 'Pas rangé', 'Vuilbak vol': 'Poubelle pleine',
+      'Tafel niet proper': 'Table pas propre', 'Vloer vuil': 'Sol sale', 'Bureau stoffig': 'Bureau poussiéreux',
+      'Ramen vuil': 'Fenêtres sales', 'Toilet verstopt': 'Toilette bouchée', 'Lavabo verstopt': 'Lavabo bouché',
+      'Lek': 'Fuite', 'Geurhinder': 'Mauvaise odeur'
+    };
+    // Foutmeldingen van de server
+    var FOUT_FR = {
+      'Vul je naam in.': 'Veuillez indiquer votre nom.', 'Kies wat er aan de hand is.': 'Choisissez le problème.',
+      'Beschrijf kort wat er aan de hand is.': 'Décrivez brièvement le problème.',
+      'Deze QR-code is niet meer geldig.': "Ce code QR n'est plus valable."
+    };
+    var taal = '';
+    try { taal = localStorage.getItem('taal') || ''; } catch (e) { }
+    if (taal !== 'nl' && taal !== 'fr') taal = /^fr/i.test(navigator.language || '') ? 'fr' : 'nl';
+    function T(k) { return (TXT[taal] && TXT[taal][k]) || TXT.nl[k] || ''; }
+    function keuze(p) { return taal === 'fr' && KEUZES_FR[p] ? KEUZES_FR[p] : p; }
+    function fout(m) { m = String(m || '').replace(/^Error:\s*/, ''); return taal === 'fr' ? (FOUT_FR[m] || m) : m; }
+    function zetTaal(t) {
+      taal = t;
+      try { localStorage.setItem('taal', t); } catch (e) { }
+      document.documentElement.lang = t;
+      document.title = t === 'fr' ? 'Signalement – Cleaning' : 'Melding – Cleaning';
+      $('t-nl').classList.toggle('aan', t === 'nl');
+      $('t-fr').classList.toggle('aan', t === 'fr');
+      var a = document.querySelectorAll('[data-t]');
+      for (var i = 0; i < a.length; i++) { var w = T(a[i].getAttribute('data-t')); if (w) a[i].textContent = w; }
+      var b = document.querySelectorAll('[data-ph]');
+      for (var j = 0; j < b.length; j++) b[j].placeholder = T(b[j].getAttribute('data-ph'));
+      var c = document.querySelectorAll('.chip');
+      for (var k = 0; k < c.length; k++) {
+        c[k].querySelector('.pt').textContent = keuze(c[k].getAttribute('data-p'));
+        var kl = c[k].querySelector('.klein2'); if (kl) kl.textContent = T('algemeld_kort');
+      }
+      if ($('gemeld-lijst')) tekenGemeld();
+      if ($('fout').textContent) $('fout').textContent = '';
+    }
+
+    function geleden(ms) {
+      var m = Math.max(1, Math.round((Date.now() - ms) / 60000));
+      var s = m < 60 ? m + T('min') : (m < 1440 ? Math.round(m / 60) + T('uur') : Math.round(m / 1440) + T('dag'));
+      return (TXT[taal].geleden_voor || '') + s;
+    }
+    function tekenGemeld() {
+      $('gemeld-lijst').innerHTML = '';
+      AL.forEach(function (a) {
+        var li = document.createElement('li');
+        li.textContent = keuze(a.probleem) + ' ';
+        var sp = document.createElement('span'); sp.textContent = '(' + geleden(a.tijd) + ')'; li.appendChild(sp);
+        $('gemeld-lijst').appendChild(li);
+      });
+    }
+    if (AL.length && $('gemeld-lijst')) {
+      // vakken van al gemelde problemen markeren
+      var chips = document.querySelectorAll('.chip');
+      for (var c = 0; c < chips.length; c++) {
+        var p = chips[c].getAttribute('data-p');
+        if (p !== 'Iets anders' && AL.some(function (a) { return a.probleem === p; })) {
+          chips[c].classList.add('gemeld');
+          var k = document.createElement('span'); k.className = 'klein2'; k.textContent = T('algemeld_kort'); chips[c].appendChild(k);
+        }
+      }
+    }
+    zetTaal(taal);
+
+    function verderMelden() { $('gemeld').hidden = true; $('formulier').hidden = false; window.scrollTo(0, 0); }
+
+    function kies(s) {
+      soort = s;
+      $('b-blij').classList.toggle('on', s === 'Blij');
+      $('b-prob').classList.toggle('on', s === 'Probleem');
+      $('s-blij').hidden = s !== 'Blij';
+      $('s-prob').hidden = s !== 'Probleem';
+      $('s-pers').hidden = false;
+      bijwerken();
+    }
+
+    function kiesProbleem(el) {
+      probleem = el.getAttribute('data-p');
+      var chips = document.querySelectorAll('.chip');
+      for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('on', chips[i] === el);
+      bijwerken();
+    }
+
+    function bijwerken() {
+      var naamOk = $('naam') && $('naam').value.trim().length > 0;
+      $('send').disabled = !naamOk || !(soort === 'Blij' || (soort === 'Probleem' && probleem));
+      $('fout').textContent = '';
+    }
+
+    function verstuur() {
+      var knop = $('send');
+      var opm = soort === 'Blij' ? $('opm-blij').value : $('opm-prob').value;
+      if (soort === 'Probleem' && probleem === 'Iets anders' && !opm.trim()) {
+        $('fout').textContent = T('beschrijf');
+        return;
+      }
+      knop.disabled = true;
+      // Meteen bedanken; het versturen loopt op de achtergrond verder
+      $('klaar-tekst').textContent = T('bezig');
+      $('formulier').hidden = true;
+      $('klaar').hidden = false;
+      window.scrollTo(0, 0);
+      google.script.run
+        .withSuccessHandler(function (res) {
+          $('klaar-tekst').textContent = T((res && res.dubbel) ? 'dubbel' : 'ontvangen');
+        })
+        .withFailureHandler(function (e) {
+          $('klaar').hidden = true;
+          $('formulier').hidden = false;
+          $('fout').textContent = (e && e.message) ? fout(e.message) : T('mislukt');
+          knop.disabled = false;
+          knop.textContent = T('versturen');
+        })
+        .verstuurMelding({
+          locId: document.body.getAttribute('data-loc'),
+          soort: soort,
+          probleem: soort === 'Probleem' ? probleem : '',
+          opmerking: soort === 'Blij' ? $('opm-blij').value : $('opm-prob').value,
+          naam: $('naam').value,
+          nr: $('nr').value,
+          tel: $('tel').value
+        });
+    }
+  </script>
+<? } ?>
+</body>
+</html>
