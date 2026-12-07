@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #F5F6F7; color: #17202A; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { background: #fff; padding: 18px 20px 14px; border-top: 6px solid #0B6E78; border-bottom: 1px solid #E3E6EA; }
+header img { height: 30px; display: block; margin-bottom: 8px; }
+h1 { margin: 0; font-size: 22px; }
+.sub { margin: 4px 0 0; font-size: 13px; color: #56606B; }
+main { padding: 14px 16px 32px; max-width: 560px; margin: 0 auto; }
+label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+input { border: 1px solid #D5D9DE; border-radius: 12px; padding: 12px; font-size: 16px; font-family: inherit; width: 100%; height: 48px; }
+.tellers { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 14px 0 4px; }
+.tel { background: #fff; border-radius: 14px; padding: 10px; text-align: center; }
+.tel b { display: block; font-size: 24px; }
+.tel span { font-size: 12px; color: #56606B; }
+h2 { font-size: 16px; margin: 20px 0 8px; }
+.kaart { background: #fff; border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; border-left: 5px solid #E8590C; }
+.kaart.ok { border-left-color: #22A06B; background: #F0FBF5; }
+.kaart.blij { border-left-color: #0EA5E9; }
+.rij { display: flex; justify-content: space-between; gap: 8px; }
+.prob { font-weight: 700; font-size: 16px; }
+.tijd { font-size: 12px; color: #56606B; white-space: nowrap; }
+.loc { font-size: 14px; margin-top: 2px; }
+.klein { font-size: 13px; color: #56606B; margin-top: 2px; }
+.door { font-size: 13px; color: #1B6B4A; font-weight: 600; margin-top: 2px; }
+.knop { margin-top: 10px; width: 100%; height: 46px; border: none; border-radius: 12px; background: #22A06B; color: #fff; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; }
+.knop:disabled { background: #9AA3AD; }
+.leeg { color: #56606B; text-align: center; padding: 14px 0; margin: 0; }
+.fout { color: #B42318; font-weight: 600; min-height: 1em; margin: 8px 0 0; font-size: 14px; }
+.vernieuw { display: block; margin: 18px auto 0; background: none; border: 1px solid #0B6E78; color: #0B6E78; border-radius: 10px; height: 40px; padding: 0 16px; font: inherit; font-weight: 600; cursor: pointer; }
+.voet { text-align: center; font-size: 12px; color: #56606B; margin-top: 10px; }
+header { position: relative; }
+.taal { position: absolute; top: 14px; right: 14px; display: flex; background: #F0F2F4; border-radius: 999px; padding: 3px; }
+.taal button { border: none; background: transparent; font: inherit; font-size: 13px; font-weight: 700; color: #56606B; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+.taal button.aan { background: #0B6E78; color: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <div class="taal" role="group" aria-label="Taal / Langue / Language"><button type="button" id="t-nl" lang="nl" onclick="zetTaal('nl')">NL</button><button type="button" id="t-fr" lang="fr" onclick="zetTaal('fr')">FR</button><button type="button" id="t-en" lang="en" onclick="zetTaal('en')">EN</button></div>
+  <img src="<?= sodexoLogo ?>" alt="Sodexo"><h1 data-t="titel">Meldingen</h1><p class="sub" id="bijgewerkt">Laden…</p>
+</header>
+<main>
+  <label><span data-t="naam">Je naam (wordt bewaard op deze gsm)</span><input id="naam" maxlength="80" data-ph="naam_ph" placeholder="Voornaam en naam" autocomplete="name"></label>
+  <p class="fout" id="fout"></p>
+  <div class="tellers"><div class="tel"><b id="t-open">–</b><span data-t="t_open">open</span></div><div class="tel"><b id="t-ok">–</b><span data-t="t_ok">vandaag opgelost</span></div><div class="tel"><b id="t-blij">–</b><span data-t="t_blij">tevreden</span></div></div>
+  <h2 data-t="h_open">Open meldingen</h2><div id="open"></div>
+  <h2 data-t="h_ok">Vandaag opgelost</h2><div id="ok"></div>
+  <h2 data-t="h_blij">Complimenten vandaag</h2><div id="blij"></div>
+  <button type="button" class="vernieuw" onclick="laad()" data-t="vernieuwen">Vernieuwen</button>
+  <p class="voet" data-t="voet">Vernieuwt vanzelf elke minuut</p>
+</main>
+<script>
+function $(id) { return document.getElementById(id); }
+/* ---------- Drie talen: Nederlands, Frans en Engels ---------- */
+var TXT = {
+  nl: { titel: "Meldingen", naam: "Je naam (wordt bewaard op deze gsm)", naam_ph: "Voornaam en naam",
+    t_open: "open", t_ok: "vandaag opgelost", t_blij: "tevreden",
+    h_open: "Open meldingen", h_ok: "Vandaag opgelost", h_blij: "Complimenten vandaag",
+    vernieuwen: "Vernieuwen", voet: "Vernieuwt vanzelf elke minuut", laden: "Laden…",
+    leeg_open: "Niets open. Alles is in orde!", leeg_ok: "Nog niets opgelost vandaag.", leeg_blij: "Nog geen complimenten vandaag.",
+    probleem: "Probleem", gemeld: "Gemeld door {n} om {u}", opgelost: "✓ Opgelost", opgelost_door: "✓ Opgelost door {n}",
+    inorde: "Alles in orde 😊", bijgewerkt: "Bijgewerkt om {u}", mislukt_laden: "Laden mislukt, probeer opnieuw.",
+    naam_eerst: "Vul eerst je naam in, bovenaan.", bezig: "Bezig…", al: "Deze melding was al opgelost door {n}.",
+    iemand: "iemand anders", mislukt: "Opslaan mislukt, probeer opnieuw.",
+    nu: "net nu", min: "{x} min geleden", uur: "{x} u geleden", dag: "{x} d geleden" },
+  fr: { titel: "Signalements", naam: "Votre nom (enregistré sur ce GSM)", naam_ph: "Prénom et nom",
+    t_open: "ouverts", t_ok: "résolus aujourd'hui", t_blij: "satisfaits",
+    h_open: "Signalements ouverts", h_ok: "Résolus aujourd'hui", h_blij: "Compliments du jour",
+    vernieuwen: "Actualiser", voet: "S'actualise automatiquement chaque minute", laden: "Chargement…",
+    leeg_open: "Rien d'ouvert. Tout est en ordre !", leeg_ok: "Rien de résolu aujourd'hui.", leeg_blij: "Pas encore de compliments aujourd'hui.",
+    probleem: "Problème", gemeld: "Signalé par {n} à {u}", opgelost: "✓ Résolu", opgelost_door: "✓ Résolu par {n}",
+    inorde: "Tout est en ordre 😊", bijgewerkt: "Mis à jour à {u}", mislukt_laden: "Échec du chargement, veuillez réessayer.",
+    naam_eerst: "Indiquez d'abord votre nom, en haut.", bezig: "En cours…", al: "Ce signalement a déjà été résolu par {n}.",
+    iemand: "quelqu'un d'autre", mislukt: "Échec de l'enregistrement, veuillez réessayer.",
+    nu: "à l'instant", min: "il y a {x} min", uur: "il y a {x} h", dag: "il y a {x} j" },
+  en: { titel: "Reports", naam: "Your name (saved on this phone)", naam_ph: "First and last name",
+    t_open: "open", t_ok: "solved today", t_blij: "satisfied",
+    h_open: "Open reports", h_ok: "Solved today", h_blij: "Compliments today",
+    vernieuwen: "Refresh", voet: "Refreshes automatically every minute", laden: "Loading…",
+    leeg_open: "Nothing open. All good!", leeg_ok: "Nothing solved yet today.", leeg_blij: "No compliments yet today.",
+    probleem: "Problem", gemeld: "Reported by {n} at {u}", opgelost: "✓ Solved", opgelost_door: "✓ Solved by {n}",
+    inorde: "All good 😊", bijgewerkt: "Updated at {u}", mislukt_laden: "Loading failed, please try again.",
+    naam_eerst: "Please enter your name first, at the top.", bezig: "Working…", al: "This report was already solved by {n}.",
+    iemand: "someone else", mislukt: "Saving failed, please try again.",
+    nu: "just now", min: "{x} min ago", uur: "{x} h ago", dag: "{x} d ago" }
+};
+/* Standaardkeuzes vertalen; zelf toegevoegde keuzes blijven zoals ze getypt zijn */
+var KEUZES = {
+  fr: { "Zeep op": "Plus de savon", "Handdoekrol op": "Plus d'essuie-mains", "WC-papier op": "Plus de papier toilette",
+    "Vuil": "Sale", "Iets anders": "Autre chose", "Niet opgeruimd": "Pas rangé", "Vuilbak vol": "Poubelle pleine",
+    "Tafel niet proper": "Table pas propre", "Vloer vuil": "Sol sale", "Bureau stoffig": "Bureau poussiéreux", "Ramen vuil": "Fenêtres sales" },
+  en: { "Zeep op": "Out of soap", "Handdoekrol op": "Out of paper towels", "WC-papier op": "Out of toilet paper",
+    "Vuil": "Dirty", "Iets anders": "Something else", "Niet opgeruimd": "Not tidied up", "Vuilbak vol": "Bin full",
+    "Tafel niet proper": "Table not clean", "Vloer vuil": "Floor dirty", "Bureau stoffig": "Desk dusty", "Ramen vuil": "Windows dirty" }
+};
+var FOUTEN = {
+  fr: { "Vul eerst je naam in.": "Indiquez d'abord votre nom.", "Deze melding bestaat niet meer.": "Ce signalement n'existe plus." },
+  en: { "Vul eerst je naam in.": "Please enter your name first.", "Deze melding bestaat niet meer.": "This report no longer exists." }
+};
+var taal = "";
+try { taal = localStorage.getItem("kuisTaal") || ""; } catch (e) { }
+if (!TXT[taal]) { var nl_ = (navigator.language || "").toLowerCase(); taal = /^fr/.test(nl_) ? "fr" : /^en/.test(nl_) ? "en" : "nl"; }
+function T(k, n, u, x) { return ((TXT[taal] && TXT[taal][k]) || TXT.nl[k] || "").replace("{n}", n == null ? "" : n).replace("{u}", u == null ? "" : u).replace("{x}", x == null ? "" : x); }
+function keuze(p) { return (KEUZES[taal] && KEUZES[taal][p]) || p; }
+var laatste = null;
+function zetTaal(t) {
+  taal = t;
+  try { localStorage.setItem("kuisTaal", t); } catch (e) { }
+  document.documentElement.lang = t;
+  document.title = T("titel") + " – Cleaning";
+  ["nl", "fr", "en"].forEach(function (x) { $("t-" + x).classList.toggle("aan", x === t); });
+  var a = document.querySelectorAll("[data-t]");
+  for (var i = 0; i < a.length; i++) a[i].textContent = T(a[i].getAttribute("data-t"));
+  var b = document.querySelectorAll("[data-ph]");
+  for (var j = 0; j < b.length; j++) b[j].placeholder = T(b[j].getAttribute("data-ph"));
+  $("fout").textContent = "";
+  if (laatste) toon(laatste); else $("bijgewerkt").textContent = T("laden");
+}
+function uur(ms) { var d = new Date(ms); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+function geleden(ms) { var m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 1 ? T("nu") : m < 60 ? T("min", 0, 0, m) : m < 1440 ? T("uur", 0, 0, Math.floor(m / 60)) : T("dag", 0, 0, Math.floor(m / 1440)); }
+function el(tag, cls, tekst) { var e = document.createElement(tag); if (cls) e.className = cls; if (tekst != null) e.textContent = tekst; return e; }
+try { $("naam").value = localStorage.getItem("kuisNaam") || ""; } catch (e) { }
+$("naam").addEventListener("input", function () { try { localStorage.setItem("kuisNaam", $("naam").value.trim()); } catch (e) { } $("fout").textContent = ""; });
+function leeg(doel, tekst) { doel.appendChild(el("p", "leeg", tekst)); }
+function toon(d) {
+  laatste = d;
+  var open = d.meldingen.filter(function (m) { return m.status === "Open" && m.soort !== "Blij"; }).sort(function (a, b) { return a.tijd - b.tijd; });
+  var ok = d.meldingen.filter(function (m) { return m.status === "Opgelost" && m.soort !== "Blij"; }).sort(function (a, b) { return b.opgelostOp - a.opgelostOp; });
+  var blij = d.meldingen.filter(function (m) { return m.soort === "Blij"; }).sort(function (a, b) { return b.tijd - a.tijd; });
+  $("t-open").textContent = open.length; $("t-ok").textContent = ok.length; $("t-blij").textContent = blij.length;
+  var o = $("open"); o.innerHTML = "";
+  if (!open.length) leeg(o, T("leeg_open"));
+  open.forEach(function (m) {
+    var k = el("div", "kaart"); var r = el("div", "rij");
+    r.appendChild(el("div", "prob", m.probleem ? keuze(m.probleem) : T("probleem"))); r.appendChild(el("div", "tijd", geleden(m.tijd)));
+    k.appendChild(r); k.appendChild(el("div", "loc", m.locatie));
+    if (m.opmerking) k.appendChild(el("div", "klein", "\u201C" + m.opmerking + "\u201D"));
+    if (m.naam) k.appendChild(el("div", "klein", T("gemeld", m.naam, uur(m.tijd))));
+    var b = el("button", "knop", T("opgelost")); b.type = "button";
+    b.onclick = function () { oplossen(m, b, k); };
+    k.appendChild(b); o.appendChild(k);
+  });
+  var g = $("ok"); g.innerHTML = "";
+  if (!ok.length) leeg(g, T("leeg_ok"));
+  ok.forEach(function (m) {
+    var k = el("div", "kaart ok"); var r = el("div", "rij");
+    r.appendChild(el("div", "prob", m.probleem ? keuze(m.probleem) : T("probleem"))); r.appendChild(el("div", "tijd", m.opgelostOp ? uur(m.opgelostOp) : ""));
+    k.appendChild(r); k.appendChild(el("div", "loc", m.locatie));
+    k.appendChild(el("div", "door", T("opgelost_door", m.opgelostDoor || "?")));
+    g.appendChild(k);
+  });
+  var c = $("blij"); c.innerHTML = "";
+  if (!blij.length) leeg(c, T("leeg_blij"));
+  blij.forEach(function (m) {
+    var k = el("div", "kaart blij"); var r = el("div", "rij");
+    r.appendChild(el("div", "prob", m.opmerking ? "\u201C" + m.opmerking + "\u201D" : T("inorde"))); r.appendChild(el("div", "tijd", uur(m.tijd)));
+    k.appendChild(r); k.appendChild(el("div", "loc", m.locatie + (m.naam ? " \u00B7 " + m.naam : "")));
+    c.appendChild(k);
+  });
+  $("bijgewerkt").textContent = T("bijgewerkt", 0, uur(d.nu));
+}
+function laad() {
+  google.script.run.withSuccessHandler(toon)
+    .withFailureHandler(function () { $("bijgewerkt").textContent = T("mislukt_laden"); })
+    .overzichtData();
+}
+function oplossen(m, knop, kaart) {
+  var naam = $("naam").value.trim();
+  if (!naam) { $("fout").textContent = T("naam_eerst"); $("naam").focus(); window.scrollTo(0, 0); return; }
+  knop.disabled = true; knop.textContent = T("bezig");
+  google.script.run
+    .withSuccessHandler(function (res) {
+      if (res && res.al) $("fout").textContent = T("al", res.door || T("iemand"));
+      laad();
+    })
+    .withFailureHandler(function (e) {
+      knop.disabled = false; knop.textContent = T("opgelost");
+      var fm = String((e && e.message) || "").replace(/^Error:\s*/, ""); $("fout").textContent = fm ? ((FOUTEN[taal] && FOUTEN[taal][fm]) || fm) : T("mislukt");
+    })
+    .oplossenWeb(m.id, naam);
+}
+zetTaal(taal);
+laad();
+setInterval(laad, 60000);
+</script>
+</body>
+</html>

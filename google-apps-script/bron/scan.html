@@ -50,9 +50,9 @@
   .voet p { margin: 0; font-size: 12px; color: #56606B; }
   header { position: relative; }
   .taal { position: absolute; top: 14px; right: 14px; display: flex; background: #F0F2F4; border-radius: 999px; padding: 3px; }
-  .taal button { border: none; background: transparent; font: inherit; font-size: 13px; font-weight: 700; color: #56606B; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+  .taal button { border: none; background: transparent; font: inherit; font-size: 13px; font-weight: 700; color: #56606B; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
   .taal button.aan { background: #0F766E; color: #fff; }
-  .logos { padding-right: 104px; }
+  .logos { padding-right: 140px; }
 </style>
 </head>
 <body data-loc="<?= locId ?>">
@@ -62,12 +62,15 @@
     <p class="sub">Laat het weten aan het cleaning-team.</p>
     <h1 style="margin-top:28px">Ce code QR n'est plus valable</h1>
     <p class="sub">Veuillez prévenir l'équipe de nettoyage.</p>
+    <h1 style="margin-top:28px">This QR code is no longer valid</h1>
+    <p class="sub">Please let the cleaning team know.</p>
   </main>
 <? } else { ?>
   <header>
-    <div class="taal" role="group" aria-label="Taal / Langue">
+    <div class="taal" role="group" aria-label="Taal / Langue / Language">
       <button type="button" id="t-nl" lang="nl" onclick="zetTaal('nl')">NL</button>
       <button type="button" id="t-fr" lang="fr" onclick="zetTaal('fr')">FR</button>
+      <button type="button" id="t-en" lang="en" onclick="zetTaal('en')">EN</button>
     </div>
     <? if (logos.length) { ?>
       <div class="logos"><? for (var j = 0; j < logos.length; j++) { ?><img src="<?= logos[j] ?>" alt=""><? } ?></div>
@@ -187,6 +190,23 @@
         voet: "Votre signalement est envoyé directement à l'équipe de nettoyage Sodexo",
         beschrijf: 'Décrivez brièvement le problème.', mislukt: "L'envoi a échoué, veuillez réessayer.",
         algemeld_kort: 'déjà signalé', min: ' min', uur: ' h', dag: ' j', geleden_voor: 'il y a '
+      },
+      en: {
+        soort_Sanitair: 'Restroom', soort_Vergaderzaal: 'Meeting room', soort_Bureau: 'Office',
+        gescand: 'You scanned the QR code of', algemeld: 'Something has already been reported here',
+        opdehoogte: 'The cleaning team knows about it and will fix it:',
+        nietopnieuw: 'No need to report it again. Thank you!', iets_anders_melden: 'I want to report something else',
+        hoe: 'How do you find it here?', inorde: 'All good', probleem: 'There is a problem',
+        fijn: 'Glad to hear it, thank you!', positief: 'Anything positive to share? (optional)', ph_blij: 'E.g. always clean, great job!',
+        wat: "What's wrong?", opmerking: 'Comment (optional)', ph_prob: 'E.g. the bin is full too',
+        naam: 'Your name *', verplicht_ph: 'Required', nr: 'Staff no.', nietverplicht: 'Optional',
+        tel: 'Mobile or internal phone no., so we can call you', versturen: 'Send',
+        verplicht: 'Fields marked * are required · no app or login needed',
+        bedankt: 'Thank you!', ontvangen: 'Your report has been received.', bezig: 'Sending your report…',
+        dubbel: 'This problem has already been reported and we are on it. Thank you!',
+        voet: 'Your report goes straight to the Sodexo cleaning team',
+        beschrijf: 'Briefly describe the problem.', mislukt: 'Sending failed, please try again.',
+        algemeld_kort: 'already reported', min: ' min ago', uur: ' h ago', dag: ' d ago'
       }
     };
     // Standaardkeuzes vertalen; zelf toegevoegde keuzes blijven zoals ze getypt zijn
@@ -197,6 +217,18 @@
       'Ramen vuil': 'Fenêtres sales', 'Toilet verstopt': 'Toilette bouchée', 'Lavabo verstopt': 'Lavabo bouché',
       'Lek': 'Fuite', 'Geurhinder': 'Mauvaise odeur'
     };
+    var KEUZES_EN = {
+      'Zeep op': 'Out of soap', 'Handdoekrol op': 'Out of paper towels', 'WC-papier op': 'Out of toilet paper',
+      'Vuil': 'Dirty', 'Iets anders': 'Something else', 'Niet opgeruimd': 'Not tidied up', 'Vuilbak vol': 'Bin full',
+      'Tafel niet proper': 'Table not clean', 'Vloer vuil': 'Floor dirty', 'Bureau stoffig': 'Desk dusty',
+      'Ramen vuil': 'Windows dirty', 'Toilet verstopt': 'Toilet blocked', 'Lavabo verstopt': 'Sink blocked',
+      'Lek': 'Leak', 'Geurhinder': 'Bad smell'
+    };
+    var FOUT_EN = {
+      'Vul je naam in.': 'Please enter your name.', 'Kies wat er aan de hand is.': "Choose what's wrong.",
+      'Beschrijf kort wat er aan de hand is.': 'Briefly describe the problem.',
+      'Deze QR-code is niet meer geldig.': 'This QR code is no longer valid.'
+    };
     // Foutmeldingen van de server
     var FOUT_FR = {
       'Vul je naam in.': 'Veuillez indiquer votre nom.', 'Kies wat er aan de hand is.': 'Choisissez le problème.',
@@ -205,17 +237,18 @@
     };
     var taal = '';
     try { taal = localStorage.getItem('taal') || ''; } catch (e) { }
-    if (taal !== 'nl' && taal !== 'fr') taal = /^fr/i.test(navigator.language || '') ? 'fr' : 'nl';
+    if (!TXT[taal]) taal = /^fr/i.test(navigator.language || '') ? 'fr' : (/^en/i.test(navigator.language || '') ? 'en' : 'nl');
     function T(k) { return (TXT[taal] && TXT[taal][k]) || TXT.nl[k] || ''; }
-    function keuze(p) { return taal === 'fr' && KEUZES_FR[p] ? KEUZES_FR[p] : p; }
-    function fout(m) { m = String(m || '').replace(/^Error:\s*/, ''); return taal === 'fr' ? (FOUT_FR[m] || m) : m; }
+    function keuze(p) { var d = taal === 'fr' ? KEUZES_FR : (taal === 'en' ? KEUZES_EN : {}); return d[p] || p; }
+    function fout(m) { m = String(m || '').replace(/^Error:\s*/, ''); var d = taal === 'fr' ? FOUT_FR : (taal === 'en' ? FOUT_EN : {}); return d[m] || m; }
     function zetTaal(t) {
       taal = t;
       try { localStorage.setItem('taal', t); } catch (e) { }
       document.documentElement.lang = t;
-      document.title = t === 'fr' ? 'Signalement – Cleaning' : 'Melding – Cleaning';
+      document.title = { nl: 'Melding', fr: 'Signalement', en: 'Report' }[t] + ' – Cleaning';
       $('t-nl').classList.toggle('aan', t === 'nl');
       $('t-fr').classList.toggle('aan', t === 'fr');
+      $('t-en').classList.toggle('aan', t === 'en');
       var a = document.querySelectorAll('[data-t]');
       for (var i = 0; i < a.length; i++) { var w = T(a[i].getAttribute('data-t')); if (w) a[i].textContent = w; }
       var b = document.querySelectorAll('[data-ph]');

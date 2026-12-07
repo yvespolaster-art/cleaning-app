@@ -34,6 +34,10 @@
   .klaar li { margin: 4px 0; }
   .opnieuw { margin-top: 22px; background: #fff; color: #0F766E; border: 1px solid #0F766E; }
   [hidden] { display: none !important; }
+  header { position: relative; }
+  .taal { position: absolute; top: 14px; right: 14px; display: flex; background: #F0F2F4; border-radius: 999px; padding: 3px; }
+  .taal button { border: none; background: transparent; font: inherit; font-size: 13px; font-weight: 700; color: #56606B; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+  .taal button.aan { background: #C62828; color: #fff; }
 </style>
 </head>
 <body data-loc="<?= locId ?>">
@@ -41,38 +45,47 @@
   <main class="klaar">
     <h1>Deze QR-code is niet meer geldig</h1>
     <p class="sub">Laat het weten aan je verantwoordelijke.</p>
+    <h1 style="margin-top:28px">Ce code QR n'est plus valable</h1>
+    <p class="sub">Veuillez prévenir votre responsable.</p>
+    <h1 style="margin-top:28px">This QR code is no longer valid</h1>
+    <p class="sub">Please let your supervisor know.</p>
   </main>
 <? } else { ?>
   <header>
+    <div class="taal" role="group" aria-label="Taal / Langue / Language">
+      <button type="button" id="t-nl" lang="nl" onclick="zetTaal('nl')">NL</button>
+      <button type="button" id="t-fr" lang="fr" onclick="zetTaal('fr')">FR</button>
+      <button type="button" id="t-en" lang="en" onclick="zetTaal('en')">EN</button>
+    </div>
     <img src="<?= sodexoLogo ?>" alt="Sodexo">
-    <p class="titel">Registratie Sodexo</p>
+    <p class="titel" data-t="titel">Registratie Sodexo</p>
     <h1><?= locNaam ?></h1>
     <p class="sub" id="nu"></p>
   </header>
 
   <main id="formulier">
-    <label class="naam">Je naam *
-      <input id="naam" maxlength="80" placeholder="Voornaam en naam" autocomplete="name" oninput="bijwerken()">
+    <label class="naam"><span data-t="naam">Je naam *</span>
+      <input id="naam" maxlength="80" data-ph="naam_ph" placeholder="Voornaam en naam" autocomplete="name" oninput="bijwerken()">
     </label>
 
-    <h2>Aangevuld</h2>
-    <p class="uitleg">Enkel aankruisen indien aangevuld</p>
+    <h2 data-t="aangevuld">Aangevuld</h2>
+    <p class="uitleg" data-t="uitleg">Enkel aankruisen indien aangevuld</p>
     <div class="vakken">
       <? for (var i = 0; i < taken.length; i++) { if (taken[i].groep !== 'aangevuld') continue; ?>
-        <button type="button" class="vak" data-k="<?= taken[i].k ?>" onclick="wissel(this)"><span class="ico"><?= taken[i].ico ?></span><?= taken[i].kort ?></button>
+        <button type="button" class="vak" data-k="<?= taken[i].k ?>" onclick="wissel(this)"><span class="ico"><?= taken[i].ico ?></span><span class="tk" data-t="taak_<?= taken[i].k ?>"><?= taken[i].kort ?></span></button>
       <? } ?>
     </div>
 
-    <h2>Gereinigd</h2>
+    <h2 data-t="gereinigd">Gereinigd</h2>
     <div class="vakken">
       <? for (var i = 0; i < taken.length; i++) { if (taken[i].groep !== 'gereinigd') continue; ?>
-        <button type="button" class="vak" data-k="<?= taken[i].k ?>" onclick="wissel(this)"><span class="ico"><?= taken[i].ico ?></span><?= taken[i].kort ?></button>
+        <button type="button" class="vak" data-k="<?= taken[i].k ?>" onclick="wissel(this)"><span class="ico"><?= taken[i].ico ?></span><span class="tk" data-t="taak_<?= taken[i].k ?>"><?= taken[i].kort ?></span></button>
       <? } ?>
     </div>
 
     <p class="fout" id="fout"></p>
-    <button type="button" class="send" id="send" disabled onclick="verstuur()">Registreren</button>
-    <p class="klein">Datum en uur worden automatisch ingevuld</p>
+    <button type="button" class="send" id="send" disabled onclick="verstuur()" data-t="registreren">Registreren</button>
+    <p class="klein" data-t="auto">Datum en uur worden automatisch ingevuld</p>
   </main>
 
   <main id="klaar" class="klaar" hidden>
@@ -80,14 +93,63 @@
     <h1 id="klaar-titel">Geregistreerd</h1>
     <p class="sub" id="klaar-tekst">Bezig met opslaan…</p>
     <ul id="klaar-lijst"></ul>
-    <button type="button" class="send opnieuw" onclick="opnieuw()">Nieuwe registratie</button>
+    <button type="button" class="send opnieuw" onclick="opnieuw()" data-t="nieuw">Nieuwe registratie</button>
   </main>
 
   <script>
     function $(id) { return document.getElementById(id); }
+
+    /* ---------- Drie talen: Nederlands, Frans en Engels (opgeslagen wordt altijd in het Nederlands) ---------- */
+    var TXT = {
+      nl: { titel: 'Registratie Sodexo', naam: 'Je naam *', naam_ph: 'Voornaam en naam', aangevuld: 'Aangevuld',
+        uitleg: 'Enkel aankruisen indien aangevuld', gereinigd: 'Gereinigd', registreren: 'Registreren',
+        auto: 'Datum en uur worden automatisch ingevuld', nieuw: 'Nieuwe registratie',
+        taak_handpapier: 'Handpapier', taak_zeep: 'Zeep', taak_toiletpapier: 'Toiletpapier',
+        taak_sanitair: 'Sanitair / douche', taak_vloer: 'Vloer', taak_wekelijks: '1x per week',
+        om: 'Geregistreerd om {u}', bezig: 'Bezig met opslaan…', bedankt: 'Bedankt, {n}! Goed opgeslagen.',
+        opgelost1: '1 melding op deze plaats staat nu op opgelost.', opgelostN: '{x} meldingen op deze plaats staan nu op opgelost.',
+        mislukt: 'Opslaan mislukt, probeer opnieuw.', locale: 'nl-BE' },
+      fr: { titel: 'Enregistrement Sodexo', naam: 'Votre nom *', naam_ph: 'Prénom et nom', aangevuld: 'Réapprovisionné',
+        uitleg: 'Cochez uniquement si réapprovisionné', gereinigd: 'Nettoyé', registreren: 'Enregistrer',
+        auto: "La date et l'heure sont remplies automatiquement", nieuw: 'Nouvel enregistrement',
+        taak_handpapier: 'Essuie-mains', taak_zeep: 'Savon', taak_toiletpapier: 'Papier toilette',
+        taak_sanitair: 'Sanitaires / douche', taak_vloer: 'Sol', taak_wekelijks: '1x par semaine',
+        om: 'Enregistré à {u}', bezig: 'Enregistrement en cours…', bedankt: 'Merci, {n} ! Bien enregistré.',
+        opgelost1: '1 signalement à cet endroit est maintenant résolu.', opgelostN: '{x} signalements à cet endroit sont maintenant résolus.',
+        mislukt: "L'enregistrement a échoué, veuillez réessayer.", locale: 'fr-BE' },
+      en: { titel: 'Sodexo registration', naam: 'Your name *', naam_ph: 'First and last name', aangevuld: 'Refilled',
+        uitleg: 'Only tick if refilled', gereinigd: 'Cleaned', registreren: 'Register',
+        auto: 'Date and time are filled in automatically', nieuw: 'New registration',
+        taak_handpapier: 'Paper towels', taak_zeep: 'Soap', taak_toiletpapier: 'Toilet paper',
+        taak_sanitair: 'Toilets / shower', taak_vloer: 'Floor', taak_wekelijks: 'Weekly',
+        om: 'Registered at {u}', bezig: 'Saving…', bedankt: 'Thank you, {n}! Saved.',
+        opgelost1: '1 report at this location is now marked as solved.', opgelostN: '{x} reports at this location are now marked as solved.',
+        mislukt: 'Saving failed, please try again.', locale: 'en-GB' }
+    };
+    var FOUTEN = {
+      fr: { 'Vul je naam in.': 'Veuillez indiquer votre nom.', 'Deze QR-code is niet meer geldig.': "Ce code QR n'est plus valable." },
+      en: { 'Vul je naam in.': 'Please enter your name.', 'Deze QR-code is niet meer geldig.': 'This QR code is no longer valid.' }
+    };
+    var taal = '';
+    try { taal = localStorage.getItem('taal') || ''; } catch (e) { }
+    if (!TXT[taal]) taal = /^fr/i.test(navigator.language || '') ? 'fr' : (/^en/i.test(navigator.language || '') ? 'en' : 'nl');
+    function T(k, x) { return (TXT[taal][k] || TXT.nl[k] || '').replace('{u}', x).replace('{n}', x).replace('{x}', x); }
+    function zetTaal(t) {
+      taal = t;
+      try { localStorage.setItem('taal', t); } catch (e) { }
+      document.documentElement.lang = t;
+      ['nl', 'fr', 'en'].forEach(function (x) { $('t-' + x).classList.toggle('aan', x === t); });
+      var a = document.querySelectorAll('[data-t]');
+      for (var i = 0; i < a.length; i++) { var w = T(a[i].getAttribute('data-t')); if (w) a[i].textContent = w; }
+      var b = document.querySelectorAll('[data-ph]');
+      for (var j = 0; j < b.length; j++) b[j].placeholder = T(b[j].getAttribute('data-ph'));
+      $('nu').textContent = datum(new Date()) + ' · ' + tijd(new Date());
+      $('fout').textContent = '';
+    }
+
     function tijd(d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
-    function datum(d) { return d.toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' }); }
-    $('nu').textContent = datum(new Date()) + ' · ' + tijd(new Date());
+    function datum(d) { return d.toLocaleDateString(T('locale'), { weekday: 'long', day: 'numeric', month: 'long' }); }
+    zetTaal(taal);
 
     try { $('naam').value = localStorage.getItem('sodexoNaam') || ''; } catch (e) { }
 
@@ -117,21 +179,21 @@
         li.textContent = '✓ ' + v[i].textContent.trim();
         lijst.appendChild(li);
       }
-      $('klaar-titel').textContent = 'Geregistreerd om ' + tijd(new Date());
-      $('klaar-tekst').textContent = 'Bezig met opslaan…';
+      $('klaar-titel').textContent = T('om', tijd(new Date()));
+      $('klaar-tekst').textContent = T('bezig');
       $('formulier').hidden = true;
       $('klaar').hidden = false;
       window.scrollTo(0, 0);
       google.script.run
         .withSuccessHandler(function (res) {
-          var t = 'Bedankt, ' + naam.split(' ')[0] + '! Goed opgeslagen.';
-          if (res && res.opgelost) t += ' ' + res.opgelost + (res.opgelost === 1 ? ' melding' : ' meldingen') + ' op deze plaats staan nu op opgelost.';
+          var t = T('bedankt', naam.split(' ')[0]);
+          if (res && res.opgelost) t += ' ' + (res.opgelost === 1 ? T('opgelost1') : T('opgelostN', res.opgelost));
           $('klaar-tekst').textContent = t;
         })
         .withFailureHandler(function (e) {
           $('klaar').hidden = true;
           $('formulier').hidden = false;
-          $('fout').textContent = String((e && e.message) || 'Opslaan mislukt, probeer opnieuw.').replace(/^Error:\s*/, '');
+          var fm = String((e && e.message) || '').replace(/^Error:\s*/, ''); $('fout').textContent = fm ? ((FOUTEN[taal] && FOUTEN[taal][fm]) || fm) : T('mislukt');
           bijwerken();
         })
         .verstuurRegistratie({ locId: document.body.getAttribute('data-loc'), naam: naam, taken: taken });
