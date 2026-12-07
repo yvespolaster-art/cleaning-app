@@ -1,0 +1,11 @@
+rules_version = '2';
+// Cleaning Melding: niemand leest of schrijft rechtstreeks in de database.
+// Alles loopt via het Apps Script (met het Google-account van de eigenaar), dat zelf controleert
+// wie welke site en welke onderdelen mag zien. Zo kan Aarschot nooit bij Heist en omgekeerd.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

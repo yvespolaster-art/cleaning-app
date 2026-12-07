@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F3F5F7; color: #17202A; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+  header { background: #17202A; color: #fff; padding: 14px 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 19px; flex: 1; }
+  header img { height: 34px; border-radius: 6px; }
+  header a { color: #fff; cursor: pointer; text-decoration: underline; font-size: 13px; margin-left: 8px; }
+  .wie { font-size: 12px; opacity: .9; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; padding: 12px 20px 0; }
+  nav button { height: 36px; border: 1px solid #D5D9DE; border-radius: 10px; background: #fff; font: inherit; font-weight: 600; padding: 0 14px; cursor: pointer; color: #56606B; }
+  nav button.aan { background: #17202A; color: #fff; border-color: #17202A; }
+  main { padding: 14px 20px 40px; display: grid; gap: 14px; max-width: 1200px; }
+  .kaart { background: #fff; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); overflow-x: auto; }
+  .kaart h2 { margin: 0 0 6px; font-size: 17px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .kaart h3 { margin: 12px 0 6px; font-size: 14px; color: #56606B; }
+  .uit { opacity: .55; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+  .pil { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .rood { background: #FEECEC; color: #B42318; } .groen { background: #DCFCE7; color: #166534; } .grijs { background: #EEF0F2; color: #56606B; } .oranje { background: #FFEDD5; color: #9A3412; }
+  .rij { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid #EEF0F2; }
+  .rij:last-child { border-bottom: none; }
+  .klein { font-size: 12px; color: #56606B; }
+  .schakel { position: relative; width: 44px; height: 26px; flex: none; }
+  .schakel input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+  .schakel span { position: absolute; inset: 0; border-radius: 13px; background: #C9CED3; transition: background .15s; }
+  .schakel span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .schakel input:checked + span { background: #1B8A4B; }
+  .schakel input:checked + span::after { left: 21px; }
+  .schakel input:focus-visible + span { outline: 2px solid #17202A; outline-offset: 2px; }
+  .schakel.groot input:checked + span { background: #0B6E78; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #EEF0F2; vertical-align: top; }
+  th { font-size: 12px; color: #56606B; font-weight: 600; background: #FAFBFC; white-space: nowrap; }
+  td.c, th.c { text-align: center; }
+  button.k, a.k { height: 34px; border-radius: 8px; border: 1px solid #D5D9DE; background: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 0 12px; color: #17202A; text-decoration: none; display: inline-flex; align-items: center; }
+  button.hoofd { background: #17202A; color: #fff; border-color: #17202A; }
+  button.weg { color: #B42318; }
+  input[type=text], input[type=email], input[type=password], select { height: 38px; border: 1px solid #D5D9DE; border-radius: 10px; padding: 0 10px; font: inherit; background: #fff; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: #17202A; }
+  .knoppen { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .leeg { color: #56606B; margin: 6px 0; }
+  .loginwrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .login { background: #fff; border-radius: 18px; padding: 28px 26px; width: 100%; max-width: 380px; box-shadow: 0 4px 24px rgba(0,0,0,.08); display: grid; gap: 12px; text-align: center; }
+  .login img { height: 46px; justify-self: center; border-radius: 8px; }
+  .login h2 { margin: 0; font-size: 20px; }
+  .login input { width: 100%; height: 46px; }
+  .login .knop { height: 48px; border: none; border-radius: 12px; background: #17202A; color: #fff; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .fout { color: #B42318; font-weight: 600; font-size: 13px; min-height: 1em; }
+  .modal { position: fixed; inset: 0; background: rgba(23,32,42,.45); display: flex; align-items: flex-start; justify-content: center; padding: 30px 14px; overflow-y: auto; z-index: 10; }
+  .venster { background: #fff; border-radius: 16px; width: 100%; max-width: 560px; padding: 20px 22px; display: grid; gap: 8px; }
+  .venster h3 { margin: 0 0 4px; font-size: 18px; }
+  .venster label.t { font-weight: 600; font-size: 13px; margin-top: 6px; }
+  .venster input[type=text] { width: 100%; }
+  .vinkjes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+  .vinkjes label { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #17202A; color: #fff; padding: 10px 16px; border-radius: 10px; font-weight: 600; z-index: 20; }
+  [hidden] { display: none !important; }
+  @media (max-width: 560px) { .vinkjes { grid-template-columns: 1fr; } main, nav { padding-left: 12px; padding-right: 12px; } }
+</style>
+</head>
+<body>
+  <div class="loginwrap" id="loginscherm">
+    <div class="login">
+      <img src="<?= ypLogo ?>" alt="YP Software Solutions">
+      <h2>Superadmin</h2>
+      <p class="klein">Alleen voor de eigenaar van YP Software Solutions</p>
+      <input id="email" type="email" placeholder="E-mailadres" autocomplete="username">
+      <input id="ww" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if (event.key === 'Enter') login()">
+      <div class="fout" id="loginfout"></div>
+      <button type="button" class="knop" id="loginknop" onclick="login()">Inloggen</button>
+      <a class="klein" href="#" onclick="vergeten(); return false">Wachtwoord vergeten of log je in de app in met Google?</a>
+      <a class="klein" href="<?= privacyUrl ?>" target="_blank" rel="noopener">Privacyverklaring</a>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+    <header>
+      <img src="<?= ypLogo ?>" alt="">
+      <h1>Superadmin · alle bedrijven</h1>
+      <div class="wie"><span id="wie"></span><a id="dashlink" target="_blank" rel="noopener">Dashboard</a><a onclick="laad()">Vernieuwen</a><a onclick="uitloggen()">Uitloggen</a></div>
+    </header>
+    <nav id="nav">
+      <button type="button" data-t="sites" class="aan">Sites</button>
+      <button type="button" data-t="meldingen">Meldingen</button>
+      <button type="button" data-t="gebruikers">Gebruikers</button>
+      <button type="button" data-t="groepen">Groepen</button>
+      <button type="button" data-t="bedrijven">Bedrijven</button>
+    </nav>
+    <main id="inhoud"></main>
+  </div>
+
+  <div class="modal" id="venster" hidden onclick="if (event.target === this) sluit()">
+    <div class="venster" role="dialog" aria-modal="true" id="vinhoud"></div>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+
+<script>
+var KEY = <?!= JSON.stringify(apiKey) ?>;
+var D = null, idToken = '', verversToken = '', tab = 'sites', meldSite = '';
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function bewaar(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { } }
+function lees(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+function toast(t) { var m = $('toast'); m.textContent = t; m.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { m.hidden = true; }, 2500); }
+function twee(n) { return ('0' + n).slice(-2); }
+function wanneer(ms) { if (!ms) return ''; var d = new Date(ms); return d.getDate() + '/' + (d.getMonth() + 1) + ' ' + twee(d.getHours()) + ':' + twee(d.getMinutes()); }
+
+/* ---------- Inloggen (zelfde account als in de app) ---------- */
+var FOUTEN = { INVALID_LOGIN_CREDENTIALS: 'E-mail of wachtwoord klopt niet.', INVALID_PASSWORD: 'E-mail of wachtwoord klopt niet.',
+  EMAIL_NOT_FOUND: 'Geen account met dit e-mailadres.', TOO_MANY_ATTEMPTS_TRY_LATER: 'Te veel pogingen. Probeer later opnieuw.' };
+function firebase(pad, body, vorm) {
+  return fetch('https://' + pad + 'key=' + KEY, { method: 'POST',
+    headers: { 'Content-Type': vorm ? 'application/x-www-form-urlencoded' : 'application/json' }, body: vorm ? body : JSON.stringify(body)
+  }).then(function (r) { return r.json(); }).then(function (j) {
+    if (j.error) { var c = String(j.error.message || '').split(' ')[0]; throw new Error(FOUTEN[c] || 'Inloggen mislukt (' + c + ').'); }
+    return j;
+  });
+}
+function login() {
+  var e = $('email').value.trim(), w = $('ww').value;
+  if (!e || !w) { $('loginfout').textContent = 'Vul je e-mail en wachtwoord in.'; return; }
+  $('loginknop').disabled = true; $('loginknop').textContent = 'Bezig…';
+  firebase('identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?', { email: e, password: w, returnSecureToken: true })
+    .then(function (j) { idToken = j.idToken; verversToken = j.refreshToken; bewaar('saRT', verversToken); laad(); })
+    .catch(function (err) { toonLogin(err.message); });
+}
+function vergeten() {
+  var e = $('email').value.trim();
+  if (!e) { $('loginfout').textContent = 'Vul eerst je e-mailadres in.'; return; }
+  firebase('identitytoolkit.googleapis.com/v1/accounts:sendOobCode?', { requestType: 'PASSWORD_RESET', email: e })
+    .then(function () { $('loginfout').textContent = 'Je krijgt een mail om een (nieuw) wachtwoord te kiezen.'; })
+    .catch(function (err) { $('loginfout').textContent = err.message; });
+}
+function nieuwToken() {
+  return firebase('securetoken.googleapis.com/v1/token?', 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(verversToken), true)
+    .then(function (j) { idToken = j.id_token; verversToken = j.refresh_token; bewaar('saRT', verversToken); });
+}
+function toonLogin(fout) {
+  $('app').hidden = true; $('loginscherm').hidden = false;
+  $('loginknop').disabled = false; $('loginknop').textContent = 'Inloggen'; $('loginfout').textContent = fout || '';
+}
+function uitloggen() { bewaar('saRT', ''); idToken = verversToken = ''; toonLogin(''); }
+
+/** Roept een functie op de server aan, met een vers inlogbewijs. */
+function server(naam, args, ok, mis) {
+  var doe = function () {
+    var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) {
+      var m = String((e && e.message) || e).replace(/^Error:\s*/, '');
+      if (mis) mis(m); else toast(m);
+    });
+    r[naam].apply(r, [idToken].concat(args || []));
+  };
+  if (verversToken) nieuwToken().then(doe, function () { toonLogin('Je login is verlopen. Log opnieuw in.'); }); else doe();
+}
+function laad() {
+  server('saGegevens', [], function (d) {
+    D = d; $('loginscherm').hidden = true; $('app').hidden = false;
+    $('wie').textContent = D.ik; $('dashlink').href = D.dashboardUrl;
+    teken();
+  }, function (m) { if (!D) toonLogin(m); else toast(m); });
+}
+function bewaarSA(soort, obj, klaar) {
+  server('saOpslaan', [soort, obj], function (d) { D = d; teken(); sluit(); toast(klaar || 'Opgeslagen'); },
+    function (m) { var f = $('vfout'); if (f && !$('venster').hidden) f.textContent = m; else toast(m); laad(); });
+}
+
+/* ---------- Hulp ---------- */
+function bedrijfNaam(id) { var b = D.bedrijven.filter(function (x) { return x._id === id; })[0]; return b ? b.naam : '?'; }
+function site(id) { return D.sites.filter(function (x) { return x._id === id; })[0]; }
+function siteNaam(id) { var s = site(id); return s ? bedrijfNaam(s.bedrijf) + ' ' + s.naam + ' (' + s.nummer + ')' : id; }
+function groepNaam(id) { var g = D.groepen.filter(function (x) { return x._id === id; })[0]; return g ? g.naam : id; }
+function schakelaar(aan, actie, label) {
+  return '<label class="schakel" title="' + esc(label || '') + '"><input type="checkbox" aria-label="' + esc(label || '') + '"' + (aan ? ' checked' : '') + ' onchange="' + actie + '"><span></span></label>';
+}
+function siteKopie(s) {
+  return { id: s._id, naam: s.naam, bedrijf: s.bedrijf, nummer: s.nummer, actief: s.actief, onderdelen: JSON.parse(JSON.stringify(s.onderdelen)),
+    logos: s.logos || [], verval: { links: (s.verval && s.verval.links) || '' } };
+}
+
+/* ---------- Tabs ---------- */
+Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) {
+  b.onclick = function () { tab = b.getAttribute('data-t'); teken(); };
+});
+function teken() {
+  Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) { b.classList.toggle('aan', b.getAttribute('data-t') === tab); });
+  var wacht = D.gebruikers.filter(function (u) { return u.status === 'Wacht'; }).length;
+  document.querySelector('#nav [data-t=gebruikers]').textContent = 'Gebruikers' + (wacht ? ' (' + wacht + ' wachten)' : '');
+  $('inhoud').innerHTML = { sites: tekenSites, meldingen: tekenMeldingen, gebruikers: tekenGebruikers, groepen: tekenGroepen, bedrijven: tekenBedrijven }[tab]();
+}
+
+/* ---------- Sites: alles aan/uit ---------- */
+function tekenSites() {
+  if (!D.sites.length) return '<div class="kaart"><p class="leeg">Nog geen sites. Voer eerst "Verhuizen naar Firebase" uit (menu in de Google Sheet), of maak hieronder een site.</p>' +
+    '<div class="knoppen"><button class="k hoofd" onclick="siteVenster()">+ Nieuwe site</button></div></div>';
+  var html = '<div class="knoppen"><button class="k hoofd" onclick="siteVenster()">+ Nieuwe site</button></div><div class="grid">';
+  D.sites.slice().sort(function (a, b) { return siteNaam(a._id).localeCompare(siteNaam(b._id)); }).forEach(function (s) {
+    var p = D.perSite[s._id] || { open: 0, vandaag: 0 };
+    var b = D.bedrijven.filter(function (x) { return x._id === s.bedrijf; })[0];
+    var aan = s.actief && (!b || b.actief !== false);
+    html += '<div class="kaart' + (aan ? '' : ' uit') + '"><h2>' + esc(bedrijfNaam(s.bedrijf) + ' ' + s.naam) + ' <span class="pil grijs">' + esc(s.nummer) + '</span>' +
+      (aan ? '<span class="pil groen">Aan</span>' : '<span class="pil rood">Uit</span>') + '</h2>' +
+      '<p class="klein">' + p.open + ' open meldingen · ' + p.vandaag + ' meldingen vandaag' + (b && b.actief === false ? ' · <b>bedrijf staat uit</b>' : '') + '</p>' +
+      '<div class="rij"><b>Hele site</b>' + schakelaar(s.actief, "zetSite('" + s._id + "', null, this.checked)", 'Hele site aan of uit') + '</div>';
+    Object.keys(D.onderdelen).forEach(function (k) {
+      html += '<div class="rij"><span>' + esc(D.onderdelen[k]) + '</span>' + schakelaar(s.onderdelen[k] !== false, "zetSite('" + s._id + "', '" + k + "', this.checked)", D.onderdelen[k]) + '</div>';
+    });
+    html += '<p class="klein">Standaardgroep voor nieuwe mensen: <select onchange="bewaarSA(\'standaardGroep\', {site: \'' + s._id + '\', groep: this.value})">' +
+      '<option value="">(geen)</option>' + D.groepen.filter(function (g) { return (g.sites || []).indexOf(s._id) >= 0; }).map(function (g) {
+        return '<option value="' + esc(g._id) + '"' + (g._id === s.standaardGroep ? ' selected' : '') + '>' + esc(g.naam) + '</option>';
+      }).join('') + '</select></p>' +
+      '<p class="klein">Vervaldatums: ' + (s.verval && s.verval.links ? 'gekoppeld (' + esc(s.verval.links) + ')' : '<b>nog niet gekoppeld</b>') + '</p>' +
+      '<div class="knoppen"><button class="k" onclick="siteVenster(\'' + s._id + '\')">Wijzigen</button>' +
+      '<a class="k" href="' + esc(p.kuisploeg) + '" target="_blank" rel="noopener">Kuisploeg-pagina</a>' +
+      '<button class="k" onclick="meldSite=\'' + s._id + '\'; tab=\'meldingen\'; teken()">Meldingen</button></div></div>';
+  });
+  return html + '</div>';
+}
+function zetSite(id, onderdeel, aan) {
+  var o = siteKopie(site(id));
+  if (onderdeel) o.onderdelen[onderdeel] = aan; else o.actief = aan;
+  if (!onderdeel && !aan && !confirm('Hele site uitzetten? De QR-codes tonen dan "tijdelijk niet actief" en niemand van deze site kan nog inloggen.')) { teken(); return; }
+  bewaarSA('site', o, aan ? 'Aangezet' : 'Uitgezet');
+}
+function siteVenster(id) {
+  var s = id ? siteKopie(site(id)) : { naam: '', bedrijf: (D.bedrijven[0] || {})._id, nummer: '', actief: true, onderdelen: {}, logos: [], verval: { links: '' } };
+  $('vinhoud').innerHTML = '<h3>' + (id ? 'Site wijzigen' : 'Nieuwe site') + '</h3>' +
+    '<label class="t" for="s-bedrijf">Bedrijf</label><select id="s-bedrijf">' + D.bedrijven.map(function (b) {
+      return '<option value="' + esc(b._id) + '"' + (b._id === s.bedrijf ? ' selected' : '') + '>' + esc(b.naam) + '</option>'; }).join('') + '</select>' +
+    '<label class="t" for="s-naam">Naam van de site (bv. Aarschot)</label><input type="text" id="s-naam" value="' + esc(s.naam) + '">' +
+    '<label class="t" for="s-nr">Sitenummer (bv. 0438) – dit vullen mensen in bij het registreren</label><input type="text" id="s-nr" inputmode="numeric" value="' + esc(s.nummer) + '">' +
+    '<label class="t" for="s-logos">Logo\'s op de scanpagina (links, één per regel)</label><input type="text" id="s-logos" value="' + esc((s.logos || []).join(' ')) + '" placeholder="https://… https://…">' +
+    '<label class="t" for="s-verval">Vervaldatums uit de Automaten app (document met de links, bv. heistExpiryShare/links)</label><input type="text" id="s-verval" value="' + esc(s.verval.links) + '">' +
+    (id ? '' : '<p class="klein">Er worden meteen twee groepen gemaakt: Sodexo (ziet alles) en ' + 'de klant (ziet alleen de drankdatums).</p>') +
+    '<div class="fout" id="vfout"></div><div class="knoppen"><button class="k hoofd" id="s-ok">Opslaan</button>' +
+    (id ? '<button class="k weg" id="s-weg">Verwijderen</button>' : '') + '<button class="k" onclick="sluit()">Annuleren</button></div>';
+  $('venster').hidden = false;
+  $('s-ok').onclick = function () {
+    s.bedrijf = $('s-bedrijf').value; s.naam = $('s-naam').value; s.nummer = $('s-nr').value;
+    s.logos = $('s-logos').value.split(/\s+/).filter(Boolean); s.verval = { links: $('s-verval').value.trim() };
+    bewaarSA('site', s);
+  };
+  if (id) $('s-weg').onclick = function () {
+    if (!confirm('Site verwijderen? Dat kan alleen als er nog geen QR-codes of meldingen zijn.')) return;
+    server('saVerwijderen', ['site', id], function (d) { D = d; sluit(); teken(); toast('Verwijderd'); }, function (m) { $('vfout').textContent = m; });
+  };
+}
+
+/* ---------- Meldingen van alle sites ---------- */
+function tekenMeldingen() {
+  var html = '<div class="kaart"><h2>Meldingen <select onchange="meldSite=this.value; teken()"><option value="">Alle sites</option>' +
+    D.sites.map(function (s) { return '<option value="' + esc(s._id) + '"' + (s._id === meldSite ? ' selected' : '') + '>' + esc(siteNaam(s._id)) + '</option>'; }).join('') +
+    '</select></h2><p class="klein">Open meldingen en alles van vandaag. De volledige weekoverzichten staan op het dashboard.</p>';
+  var rijen = [];
+  D.sites.forEach(function (s) {
+    if (meldSite && s._id !== meldSite) return;
+    ((D.perSite[s._id] || {}).meldingen || []).forEach(function (m) { m._site = s._id; rijen.push(m); });
+  });
+  rijen.sort(function (a, b) { return (a.status === 'Open' ? 0 : 1) - (b.status === 'Open' ? 0 : 1) || b.tijd - a.tijd; });
+  if (!rijen.length) return html + '<p class="leeg">Geen open meldingen en niets gemeld vandaag.</p></div>';
+  html += '<table><tr><th>Wanneer</th><th>Site</th><th>Wat</th><th>Locatie</th><th>Opmerking</th><th>Door</th><th>Status</th><th></th></tr>';
+  rijen.forEach(function (m) {
+    var st = m.soort === 'Blij' ? '<span class="pil groen">😊 Tevreden</span>' : m.status === 'Open' ? '<span class="pil oranje">Open</span>' : '<span class="pil groen">Opgelost</span>';
+    html += '<tr><td>' + wanneer(m.tijd) + '</td><td>' + esc(site(m._site).naam) + '</td><td>' + esc(m.soort === 'Blij' ? '' : m.probleem) + '</td><td>' + esc(m.locatie) +
+      '</td><td>' + esc(m.opmerking) + '</td><td>' + esc(m.naam) + (m.telefoon ? '<br><span class="klein">' + esc(m.telefoon) + '</span>' : '') + '</td><td>' + st +
+      (m.opgelostDoor ? '<br><span class="klein">' + esc(m.opgelostDoor) + '</span>' : '') + '</td><td style="white-space:nowrap">' +
+      (m.status === 'Open' ? '<button class="k" onclick="melding(\'' + m._site + '\',' + m.id + ',\'ok\')">Opgelost</button> ' : '') +
+      '<button class="k weg" onclick="melding(\'' + m._site + '\',' + m.id + ',\'weg\')" aria-label="Verwijderen">✕</button></td></tr>';
+  });
+  return html + '</table></div>';
+}
+function melding(s, id, wat) {
+  if (wat === 'weg' && !confirm('Deze melding verwijderen?')) return;
+  server('saMelding', [s, id, wat], function (d) { D = d; teken(); toast(wat === 'weg' ? 'Verwijderd' : 'Op opgelost gezet'); });
+}
+
+/* ---------- Gebruikers ---------- */
+function tekenGebruikers() {
+  var l = D.gebruikers.slice().sort(function (a, b) { return (a.status === 'Wacht' ? 0 : 1) - (b.status === 'Wacht' ? 0 : 1) || a.naam.localeCompare(b.naam); });
+  var html = '<div class="kaart"><h2>Gebruikers (' + l.length + ')</h2><p class="klein">Nieuwe mensen registreren in de app met e-mail, wachtwoord en sitenummer. ' +
+    'Zet ze hier in één of meer groepen: de groep bepaalt welke sites en wat ze zien.</p><table><tr><th>Naam</th><th>Status</th><th>Groepen</th><th>Ziet sites</th><th>Laatst gezien</th><th></th></tr>';
+  l.forEach(function (u) {
+    var st = u.superadmin ? '<span class="pil groen">Superadmin</span>' : u.status === 'Actief' ? '<span class="pil groen">Actief</span>' :
+      u.status === 'Wacht' ? '<span class="pil oranje">Wacht</span>' : '<span class="pil rood">' + esc(u.status) + '</span>';
+    html += '<tr><td><b>' + esc(u.naam) + '</b><br><span class="klein">' + esc(u.email) + '</span>' +
+      (u.gevraagdeSite && u.status === 'Wacht' ? '<br><span class="klein">vraagt: ' + esc(siteNaam(u.gevraagdeSite)) + '</span>' : '') + '</td><td>' + st + '</td><td>' +
+      (u.groepen.map(groepNaam).map(esc).join('<br>') || '<span class="klein">geen</span>') + '</td><td>' +
+      (u.sites.map(function (x) { return esc(site(x) ? site(x).naam : x); }).join(', ') || '<span class="klein">–</span>') + '</td><td>' + wanneer(u.laatstGezien) + '</td><td>' +
+      (u.superadmin ? '' : '<button class="k" onclick="gebruikerVenster(\'' + esc(u.email) + '\')">Wijzigen</button>') + '</td></tr>';
+  });
+  return html + '</table></div>';
+}
+function gebruikerVenster(email) {
+  var u = D.gebruikers.filter(function (x) { return x.email === email; })[0];
+  var voorstel = u.groepen.length ? u.groepen : (u.gevraagdeSite && site(u.gevraagdeSite) && site(u.gevraagdeSite).standaardGroep ? [site(u.gevraagdeSite).standaardGroep] : []);
+  $('vinhoud').innerHTML = '<h3>' + esc(u.naam) + '</h3><p class="klein">' + esc(u.email) + (u.gevraagdeSite ? ' · vroeg toegang tot ' + esc(siteNaam(u.gevraagdeSite)) : '') + '</p>' +
+    '<label class="t" for="g-status">Status</label><select id="g-status">' + ['Actief', 'Wacht', 'Geweigerd'].map(function (x) {
+      return '<option' + (x === (u.status === 'Wacht' ? 'Actief' : u.status) ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>' +
+    '<label class="t">Groepen</label><div class="vinkjes">' + D.groepen.map(function (g) {
+      return '<label><input type="checkbox" class="g-groep" value="' + esc(g._id) + '"' + (voorstel.indexOf(g._id) >= 0 ? ' checked' : '') + '>' + esc(g.naam) + '</label>'; }).join('') + '</div>' +
+    '<label class="vinkjes" style="margin-top:6px"><label><input type="checkbox" id="g-reg"' + (u.registraties ? ' checked' : '') + '>Mag registraties zien (als zijn groep dat mag)</label></label>' +
+    '<div class="fout" id="vfout"></div><div class="knoppen"><button class="k hoofd" id="g-ok">Opslaan</button><button class="k weg" id="g-weg">Verwijderen</button><button class="k" onclick="sluit()">Annuleren</button></div>';
+  $('venster').hidden = false;
+  $('g-ok').onclick = function () {
+    var groepen = Array.prototype.filter.call(document.querySelectorAll('.g-groep'), function (x) { return x.checked; }).map(function (x) { return x.value; });
+    bewaarSA('gebruiker', { email: email, status: $('g-status').value, groepen: groepen, registraties: $('g-reg').checked });
+  };
+  $('g-weg').onclick = function () {
+    if (!confirm(u.naam + ' verwijderen? Die persoon moet dan opnieuw toegang vragen.')) return;
+    server('saVerwijderen', ['gebruiker', email], function (d) { D = d; sluit(); teken(); toast('Verwijderd'); }, function (m) { $('vfout').textContent = m; });
+  };
+}
+
+/* ---------- Groepen ---------- */
+function tekenGroepen() {
+  var r = Object.keys(D.rechten);
+  var html = '<div class="kaart"><h2>Groepen <button class="k hoofd" onclick="groepVenster()">+ Nieuwe groep</button></h2>' +
+    '<p class="klein">Een groep bepaalt welke sites iemand ziet en wat. Bv. Duracell = alleen de drankdatums, Sodexo = alles van hun site(s). Een groep kan meerdere sites hebben.</p>' +
+    '<table><tr><th>Groep</th><th>Sites</th>' + r.map(function (k) { return '<th class="c">' + esc(D.rechten[k]) + '</th>'; }).join('') + '<th>Leden</th><th></th></tr>';
+  D.groepen.slice().sort(function (a, b) { return a.naam.localeCompare(b.naam); }).forEach(function (g) {
+    var leden = D.gebruikers.filter(function (u) { return u.groepen.indexOf(g._id) >= 0; }).length;
+    html += '<tr><td><b>' + esc(g.naam) + '</b></td><td>' + (g.sites || []).map(function (s) { return esc(site(s) ? site(s).naam : s); }).join(', ') + '</td>' +
+      r.map(function (k) { return '<td class="c">' + (g.rechten && g.rechten[k] ? '✓' : '') + '</td>'; }).join('') +
+      '<td class="c">' + leden + '</td><td><button class="k" onclick="groepVenster(\'' + esc(g._id) + '\')">Wijzigen</button></td></tr>';
+  });
+  return html + '</table></div>';
+}
+function groepVenster(id) {
+  var g = id ? JSON.parse(JSON.stringify(D.groepen.filter(function (x) { return x._id === id; })[0])) : { naam: '', sites: [], rechten: { meldingen: true, registraties: true } };
+  $('vinhoud').innerHTML = '<h3>' + (id ? 'Groep wijzigen' : 'Nieuwe groep') + '</h3>' +
+    '<label class="t" for="r-naam">Naam (bv. Sodexo Heist en Aarschot)</label><input type="text" id="r-naam" value="' + esc(g.naam) + '">' +
+    '<label class="t">Sites</label><div class="vinkjes">' + D.sites.map(function (s) {
+      return '<label><input type="checkbox" class="r-site" value="' + esc(s._id) + '"' + ((g.sites || []).indexOf(s._id) >= 0 ? ' checked' : '') + '>' + esc(siteNaam(s._id)) + '</label>'; }).join('') + '</div>' +
+    '<label class="t">Mag zien of doen</label><div class="vinkjes">' + Object.keys(D.rechten).map(function (k) {
+      return '<label><input type="checkbox" class="r-recht" value="' + k + '"' + (g.rechten && g.rechten[k] ? ' checked' : '') + '>' + esc(D.rechten[k]) + '</label>'; }).join('') + '</div>' +
+    '<div class="fout" id="vfout"></div><div class="knoppen"><button class="k hoofd" id="r-ok">Opslaan</button>' +
+    (id ? '<button class="k weg" id="r-weg">Verwijderen</button>' : '') + '<button class="k" onclick="sluit()">Annuleren</button></div>';
+  $('venster').hidden = false;
+  $('r-ok').onclick = function () {
+    var rechten = {};
+    Array.prototype.forEach.call(document.querySelectorAll('.r-recht'), function (x) { rechten[x.value] = x.checked; });
+    bewaarSA('groep', { id: id || '', naam: $('r-naam').value,
+      sites: Array.prototype.filter.call(document.querySelectorAll('.r-site'), function (x) { return x.checked; }).map(function (x) { return x.value; }), rechten: rechten });
+  };
+  if (id) $('r-weg').onclick = function () {
+    if (!confirm('Groep "' + g.naam + '" verwijderen? De leden verliezen de toegang die ze via deze groep hadden.')) return;
+    server('saVerwijderen', ['groep', id], function (d) { D = d; sluit(); teken(); toast('Verwijderd'); }, function (m) { $('vfout').textContent = m; });
+  };
+}
+
+/* ---------- Bedrijven ---------- */
+function tekenBedrijven() {
+  var html = '<div class="kaart"><h2>Bedrijven <button class="k hoofd" onclick="bedrijfVenster()">+ Nieuw bedrijf</button></h2>' +
+    '<p class="klein">Zet je een bedrijf uit, dan staan al zijn sites uit (QR-codes, app en dashboard).</p>';
+  D.bedrijven.forEach(function (b) {
+    var n = D.sites.filter(function (s) { return s.bedrijf === b._id; });
+    html += '<div class="rij"><div><b>' + esc(b.naam) + '</b><br><span class="klein">' + n.length + ' site(s): ' + n.map(function (s) { return esc(s.naam + ' ' + s.nummer); }).join(', ') + '</span></div>' +
+      '<div style="display:flex;gap:10px;align-items:center"><button class="k" onclick="bedrijfVenster(\'' + esc(b._id) + '\')">Wijzigen</button>' +
+      schakelaar(b.actief !== false, "zetBedrijf('" + b._id + "', this.checked)", 'Bedrijf aan of uit') + '</div></div>';
+  });
+  return html + (D.bedrijven.length ? '' : '<p class="leeg">Nog geen bedrijven.</p>') + '</div>';
+}
+function zetBedrijf(id, aan) {
+  var b = D.bedrijven.filter(function (x) { return x._id === id; })[0];
+  if (!aan && !confirm(b.naam + ' volledig uitzetten? Alle sites van dit bedrijf stoppen dan.')) { teken(); return; }
+  bewaarSA('bedrijf', { id: id, naam: b.naam, actief: aan }, aan ? 'Aangezet' : 'Uitgezet');
+}
+function bedrijfVenster(id) {
+  var b = id ? D.bedrijven.filter(function (x) { return x._id === id; })[0] : { naam: '', actief: true };
+  $('vinhoud').innerHTML = '<h3>' + (id ? 'Bedrijf wijzigen' : 'Nieuw bedrijf') + '</h3><label class="t" for="b-naam">Naam</label><input type="text" id="b-naam" value="' + esc(b.naam) + '">' +
+    '<div class="fout" id="vfout"></div><div class="knoppen"><button class="k hoofd" id="b-ok">Opslaan</button>' + (id ? '<button class="k weg" id="b-weg">Verwijderen</button>' : '') +
+    '<button class="k" onclick="sluit()">Annuleren</button></div>';
+  $('venster').hidden = false;
+  $('b-ok').onclick = function () { bewaarSA('bedrijf', { id: id || '', naam: $('b-naam').value, actief: b.actief !== false }); };
+  if (id) $('b-weg').onclick = function () {
+    if (!confirm('Bedrijf verwijderen?')) return;
+    server('saVerwijderen', ['bedrijf', id], function (d) { D = d; sluit(); teken(); toast('Verwijderd'); }, function (m) { $('vfout').textContent = m; });
+  };
+}
+function sluit() { $('venster').hidden = true; }
+
+// Start: onthouden login gebruiken
+verversToken = lees('saRT');
+if (verversToken) { $('loginknop').disabled = true; $('loginknop').textContent = 'Bezig…'; nieuwToken().then(laad, function () { toonLogin(''); }); }
+setInterval(function () { if (D && idToken && $('venster').hidden) laad(); }, 120000);
+</script>
+</body>
+</html>

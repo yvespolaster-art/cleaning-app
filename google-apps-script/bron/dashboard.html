@@ -101,6 +101,13 @@
   .voet { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; padding: 10px 24px 28px; }
   .voet img { height: 40px; border-radius: 8px; }
   #afdruk { display: none; }
+  .sitekeuze { font-weight: 700; border-color: #0B6E78; }
+  .sa { color: #fff; font-weight: 700; text-decoration: underline; margin-left: 8px; }
+  tr.r td { background: #FEECEC; } tr.o td { background: #FFF4E5; }
+  .vtel { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; }
+  .vtel span { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .vtel .r { background: #FEECEC; color: #B42318; } .vtel .o { background: #FFF4E5; color: #9A3412; } .vtel .g { background: #DCFCE7; color: #166534; }
+  .links a { display: inline-block; margin: 4px 10px 4px 0; color: #0B6E78; font-weight: 600; }
   @media print {
     @page { size: A4; margin: 0; }
     body { background: #fff; }
@@ -135,10 +142,11 @@
   <header>
     <h1>Cleaning Melding · Dashboard</h1>
     <div class="bij" id="bij"></div>
-    <div class="wie"><span id="wie"></span><a onclick="uitloggen()">Uitloggen</a></div>
+    <div class="wie"><span id="wie"></span><a class="sa" id="salink" href="#" target="_blank" rel="noopener" hidden>Superadmin</a><a onclick="uitloggen()">Uitloggen</a></div>
     <img src="<?= sodexoLogo ?>" alt="Sodexo">
   </header>
   <div class="balk">
+    <select id="site" class="sitekeuze" onchange="kiesSite()" hidden aria-label="Site"></select>
     <div class="tabs" id="tabs">
       <button type="button" id="tab-m" class="aan" onclick="toonTab('m')">Overzicht</button>
       <button type="button" id="tab-q" onclick="toonTab('q')">QR-codes</button>
@@ -171,10 +179,26 @@
       <p class="uitleg">Alles wat via de QR-codes gemeld werd deze week (sanitair, vergaderzalen, bureau's)</p>
       <div id="meld"></div>
     </div>
+    <div class="kaart" id="drankkaart" hidden>
+      <h2><span class="stip" style="background:#1E5BB8"></span>Vervaldatums drank <span class="tel" id="tel-d"></span></h2>
+      <p class="uitleg" id="verval-uitleg">Uit de Automaten app: automaten en drankmagazijn. Rood = vervallen of binnen 3 dagen, oranje = binnen 7 dagen.</p>
+      <div id="drank"></div>
+    </div>
+    <div class="kaart" id="snoepkaart" hidden>
+      <h2><span class="stip" style="background:#9333EA"></span>Vervaldatums snoep <span class="tel" id="tel-s"></span></h2>
+      <p class="uitleg">Uit de Automaten app. Rood = vervallen of binnen 3 dagen, oranje = binnen 7 dagen.</p>
+      <div id="snoep"></div>
+    </div>
+    <div class="kaart" id="vervalfout" hidden><p class="leeg" id="vervalfouttekst"></p></div>
     <div class="kaart" id="regkaart">
       <h2><span class="stip" style="background:#C62828"></span>Registraties Sodexo <span class="tel" id="tel-r"></span></h2>
       <p class="uitleg">Wie heeft wat waar gekuist deze week</p>
       <div id="reg"></div>
+    </div>
+    <div class="kaart" id="kuiskaart" hidden>
+      <h2>Pagina voor de kuisploeg</h2>
+      <p class="uitleg">Alle meldingen van vandaag zonder app of login (dezelfde pagina als de overzichts-QR). Elke site heeft zijn eigen link.</p>
+      <div class="links" id="kuislinks"></div>
     </div>
   </div>
   <footer class="voet">
@@ -228,7 +252,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script>
     var KEY = <?!= JSON.stringify(apiKey) ?>;
-    var D = null, idToken = '', verversToken = '', weekVan = '';
+    var D = null, idToken = '', verversToken = '', weekVan = '', siteKeuze = lees('dashSite');
     function $(id) { return document.getElementById(id); }
     function bewaar(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { } }
     function lees(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -281,7 +305,7 @@
           D = data;
           $('loginscherm').hidden = true; $('dashboard').hidden = false;
           $('wie').textContent = D.ik;
-          toonKop(); teken();
+          toonSites(); toonKop(); teken();
         })
         .withFailureHandler(function (e) {
           var m = String((e && e.message) || e);
@@ -289,7 +313,7 @@
           if (D && !bezoek) return;   // stil verder proberen bij de volgende ronde
           toonLogin(m.replace(/^Error:\s*/, ''));
         })
-        .dashboardGegevens(idToken, weekVan, !!bezoek);
+        .dashboardGegevens(idToken, weekVan, !!bezoek, siteKeuze);
     }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function twee(n) { return ('0' + n).slice(-2); }
@@ -321,6 +345,37 @@
       $('loc').appendChild(g);
     });
     $('loc').value = gekozen;
+    }
+    function toonSites() {
+      var sel = $('site');
+      sel.hidden = D.sites.length < 2;
+      sel.innerHTML = D.sites.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.naam) + '</option>'; }).join('') +
+        (D.sites.length > 1 ? '<option value="alle">Alle sites samen</option>' : '');
+      sel.value = D.site;
+      $('salink').hidden = !D.superadmin; if (D.superadmin) $('salink').href = D.superadminUrl;
+    }
+    function kiesSite() {
+      siteKeuze = $('site').value; bewaar('dashSite', siteKeuze);
+      $('bij').textContent = 'Laden…'; gekozen = {};
+      laad(false);
+    }
+    function niveau(datum) {
+      var d = new Date(datum + 'T12:00:00'), nu = new Date(); nu.setHours(12, 0, 0, 0);
+      var dagen = Math.round((d - nu) / 86400000);
+      return dagen <= 3 ? 'r' : dagen <= 7 ? 'o' : 'g';
+    }
+    function vervalTabel(lijst, doel, teller) {
+      var z = $('zoek').value.trim().toLowerCase();
+      var l = lijst.filter(function (x) { return !z || (x.naam + ' ' + x.plaats).toLowerCase().indexOf(z) >= 0; });
+      var n = { r: 0, o: 0, g: 0 }; l.forEach(function (x) { n[niveau(x.datum)]++; });
+      $(teller).textContent = '(' + l.length + ')';
+      $(doel).innerHTML = (l.length ? '<div class="vtel"><span class="r">' + n.r + ' vervallen of binnen 3 dagen</span><span class="o">' + n.o +
+        ' binnen 7 dagen</span><span class="g">' + n.g + ' later</span></div><table><tr><th>Product</th><th>Plaats</th><th>Lijst</th><th>Vervaldatum</th></tr>' +
+        l.map(function (x) {
+          var p = x.datum.split('-');
+          return '<tr class="' + niveau(x.datum) + '"><td class="lang">' + esc(x.naam) + '</td><td class="lang">' + esc(x.plaats) + '</td><td>' + esc(x.lijst) +
+            '</td><td>' + p[2] + '/' + p[1] + '/' + p[0] + '</td></tr>';
+        }).join('') + '</table>' : '<p class="leeg">Geen producten met een vervaldatum.</p>');
     }
     function naamVan(id) { var l = D.alleLocaties.filter(function (x) { return x.id === id; })[0]; return l ? l.naam : ''; }
 
@@ -560,7 +615,7 @@
             toast(p.id ? 'QR-code gewijzigd' : (res.registratie && res.registratie.naam ? 'QR-code aangemaakt + Registratie-QR erbij' : 'QR-code aangemaakt'));
           })
           .withFailureHandler(function (e) { $('v-fout').textContent = String((e && e.message) || e).replace(/^Error:\s*/, ''); $('v-opslaan').disabled = false; $('v-opslaan').textContent = 'Opslaan'; })
-          .dashQrOpslaan(idToken, p);
+          .dashQrOpslaan(idToken, p, D.site);
       });
     }
     var wegId = '';
@@ -577,7 +632,7 @@
         google.script.run
           .withSuccessHandler(function (lijst) { D.qrs = lijst; delete gekozen[wegId]; $('wegvenster').hidden = true; tekenQr(); telKeuze(); toast('QR-code verwijderd'); })
           .withFailureHandler(function (e) { $('w-fout').textContent = String((e && e.message) || e).replace(/^Error:\s*/, ''); $('w-ja').disabled = false; })
-          .dashQrVerwijderen(idToken, wegId);
+          .dashQrVerwijderen(idToken, wegId, D.site);
       });
     }
     /** Vers inlogbewijs halen (het verloopt na een uur) en dan verder. */
@@ -590,8 +645,18 @@
       $('tabs').hidden = !D.qrs;
       if (tab === 'q' && !D.qrs) tab = 'm';
       $('regkaart').hidden = !D.registraties || !regAan;
+      $('meldkaart').hidden = !D.meldingen;
+      $('drankkaart').hidden = !D.drank; $('snoepkaart').hidden = !D.snoep;
+      $('vervalfout').hidden = !D.vervalFout; $('vervalfouttekst').textContent = D.vervalFout || '';
+      if (D.drank) vervalTabel(D.drank, 'drank', 'tel-d');
+      if (D.snoep) vervalTabel(D.snoep, 'snoep', 'tel-s');
+      $('kuiskaart').hidden = !D.kuisploegLinks.length;
+      $('kuislinks').innerHTML = D.kuisploegLinks.map(function (k) { return '<a href="' + esc(k.url) + '" target="_blank" rel="noopener">' + esc(k.site) + ' →</a>'; }).join('');
+      var week = document.querySelector('.week');
+      var alleenVerval = !D.meldingen && !D.registraties;
+      week.hidden = tab === 'q' || alleenVerval; $('loc').hidden = alleenVerval;
       if (tab === 'q') { tekenQr(); return; }
-      var m = filter(D.meldingen), r = filter(D.registraties || []);
+      var m = filter(D.meldingen || []), r = filter(D.registraties || []);
       var open = m.filter(function (x) { return x.status === 'Open'; }).length;
       $('tel-m').textContent = '(' + m.length + (open ? ', waarvan ' + open + ' open' : '') + ')';
       $('tel-r').textContent = '(' + r.length + ')';

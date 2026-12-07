@@ -31,6 +31,16 @@ class Prefs(context: Context) {
         get() = tekst("email")
         set(v) = zet("email", v.trim())
 
+    /** Sitenummer dat bij het registreren werd ingevuld (bv. 1460 of 0438). */
+    var sitenr: String
+        get() = tekst("sitenr")
+        set(v) = zet("sitenr", v.trim())
+
+    /** De site waarin je werkt (bv. heist-1460), zoals de server die doorgeeft. */
+    var site: String
+        get() = tekst("site")
+        set(v) = zet("site", v)
+
     var sheetUrl: String
         get() = tekst("sheetUrl")
         set(v) = zet("sheetUrl", v)

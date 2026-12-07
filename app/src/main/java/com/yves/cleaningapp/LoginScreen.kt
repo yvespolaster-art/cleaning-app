@@ -81,6 +81,7 @@ private fun Inloggen(vm: AppViewModel) {
     var email by rememberSaveable { mutableStateOf(vm.prefs.email) }
     var wachtwoord by remember { mutableStateOf("") }
     var herhaal by remember { mutableStateOf("") }
+    var sitenr by rememberSaveable { mutableStateOf(vm.prefs.sitenr) }
     var onthouden by rememberSaveable { mutableStateOf(true) }
     var privacyGelezen by rememberSaveable { mutableStateOf(false) }
 
@@ -100,7 +101,15 @@ private fun Inloggen(vm: AppViewModel) {
         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
     )
     WachtwoordVeld(wachtwoord, { wachtwoord = it }, if (tab == 1) "Kies een wachtwoord (min. 6 tekens)" else "Wachtwoord")
-    if (tab == 1) WachtwoordVeld(herhaal, { herhaal = it }, "Herhaal wachtwoord")
+    if (tab == 1) {
+        WachtwoordVeld(herhaal, { herhaal = it }, "Herhaal wachtwoord")
+        OutlinedTextField(
+            sitenr, { v -> sitenr = v.filter { it.isDigit() }.take(10) }, label = { Text("Sitenummer (bv. 1460)") }, singleLine = true,
+            supportingText = { Text("Het nummer van de site waar je werkt. Vraag het aan je verantwoordelijke.") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+        )
+    }
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = onthouden, onCheckedChange = { onthouden = it })
@@ -120,7 +129,7 @@ private fun Inloggen(vm: AppViewModel) {
         onClick = {
             if (activity == null) return@Button
             if (tab == 0) vm.loginMetWachtwoord(activity, email, wachtwoord, onthouden)
-            else vm.registreer(activity, voornaam, naam, email, wachtwoord, herhaal, onthouden)
+            else vm.registreer(activity, voornaam, naam, email, wachtwoord, herhaal, onthouden, sitenr)
         },
         enabled = !vm.bezig && (tab == 0 || privacyGelezen),
         modifier = Modifier.fillMaxWidth().height(54.dp),

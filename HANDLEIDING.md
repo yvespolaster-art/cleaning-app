@@ -1,8 +1,37 @@
 # Cleaning app – handleiding
 
+## ⭐ Nieuw: Firebase, meerdere sites en de superadmin-pagina
+
+De gegevens staan voortaan in **Firebase (Firestore)** in plaats van in de Google Sheet. Elke site (bv. Duracell Heist **1460** en Duracell Aarschot **0438**) heeft zijn eigen, aparte gegevens. De QR-stickers die al hangen, blijven werken met dezelfde links.
+
+### Eén keer overschakelen (± 15 minuten)
+1. **Firestore aanzetten.** Ga naar console.firebase.google.com → project **cleaning-melding-app** → *Firestore Database* → *Database maken*. Kies locatie **europe-west1 (België)** en **productiemodus**. Zet bij *Regels* de tekst uit `google-apps-script/firestore.rules` (alles weigeren: alleen het script mag erin) en klik *Publiceren*.
+2. **Nieuwe code plakken.** Open de Sheet → *Extensies → Apps Script*. Vervang alles in `Code.gs` door de nieuwe `google-apps-script/Code.gs` en sla op. **Nog niet implementeren.**
+3. **Testen.** Kies bovenaan de functie `controleerFirebase` en klik *Uitvoeren*. Geef toestemming als Google erom vraagt. In het uitvoeringslogboek moet staan: `Firestore: 0 site(s) gevonden`.
+4. **Verhuizen.** Kies de functie `verhuisNaarFirebase` en klik *Uitvoeren*. Alle QR-codes, meldingen, registraties en gebruikers van Heist gaan naar Firebase. Aarschot en de groepen worden meteen aangemaakt. De Sheet blijft ongewijzigd staan als reservekopie.
+5. **Meteen daarna implementeren:** *Implementeren → Implementaties beheren → potloodje → Nieuwe versie → Implementeren*. Wacht hier niet mee: meldingen die tussen stap 4 en 5 binnenkomen, komen nog in de oude Sheet terecht.
+6. **Superadmin-pagina openen:** de web-app-link met `?superadmin=1` erachter (of in de Sheet: menu *Cleaning app → Superadmin-pagina openen*). Log in met je e-mail en wachtwoord van de app.
+
+### Wat kan je op de superadmin-pagina?
+- **Sites:** elke site en elk onderdeel aan of uit zetten (meldingen, registraties, kuisploeg-pagina, dashboard, pushmeldingen, vervaldatums). Staat een site uit, dan tonen de QR-codes "tijdelijk niet actief" en kan niemand van die site nog inloggen.
+- **Meldingen:** de open meldingen en die van vandaag, van alle sites of per site. Op opgelost zetten of verwijderen.
+- **Gebruikers:** wie toegang vraagt (met het sitenummer dat ze invulden). Zet iemand in één of meer groepen.
+- **Groepen:** een groep bepaalt welke sites iemand ziet en wat. Klaargezet per site: *Sodexo* (alles), *Beheerders* (alles + mensen toelaten) en *Duracell* (alleen de drankdatums). Een groep kan meerdere sites hebben, bv. *Sodexo Heist en Aarschot*.
+- **Bedrijven:** nieuwe klanten toevoegen of een heel bedrijf uitzetten.
+
+### Registreren in de app
+Nieuwe mensen vullen in: **e-mailadres, wachtwoord en sitenummer** (1460 = Heist, 0438 = Aarschot). Ze komen in de wachtrij van die site. Een beheerder van die site (of jij) laat ze toe. Wie met Google inlogt, vult geen sitenummer in: die zet je zelf in een groep op de superadmin-pagina.
+
+### Dashboard en kuisploeg-pagina
+- Het dashboard (`?dashboard=1`) toont alleen wat iemands groep mag zien: meldingen, registraties en de **vervaldatums van drank en snoep** op één pagina. Wie meerdere sites heeft, kiest bovenaan de site of **Alle sites samen**.
+- De vervaldatums komen uit de Automaten app. Voor Heist is dat al gekoppeld. Voor Aarschot vul je op de superadmin-pagina (Sites → Wijzigen) het document met de links in zodra de Automaten app Aarschot apart bijhoudt.
+- De kuisploeg-pagina van Heist houdt dezelfde link. Andere sites krijgen `&s=<site>` erachter. De link staat op het dashboard en op de superadmin-pagina.
+
+---
+
 De app is volledig gratis:
 
-- **Google Sheet + Apps Script** bewaart alle meldingen, QR-codes en gebruikers. Hier komt ook de webpagina die opent als iemand een QR-code scant.
+- **Firebase (Firestore)** bewaart alle meldingen, QR-codes en gebruikers, per site apart. **Apps Script** (in de Google Sheet) is de server: hier komt de webpagina die opent als iemand een QR-code scant.
 - **GitHub** bouwt de APK automatisch en zet nieuwe versies online. De app biedt die zelf aan als update.
 
 ---

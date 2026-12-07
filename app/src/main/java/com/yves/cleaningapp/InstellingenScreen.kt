@@ -244,7 +244,7 @@ fun InstellingenScreen(vm: AppViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { vm.testVerbinding() }, shape = RoundedCornerShape(10.dp)) { Text("Verbinding testen") }
                 if (vm.sheetUrl.isNotBlank()) {
-                    OutlinedButton(onClick = { openLink(context, vm.sheetUrl) }, shape = RoundedCornerShape(10.dp)) { Text("Open Sheet") }
+                    OutlinedButton(onClick = { openLink(context, vm.sheetUrl) }, shape = RoundedCornerShape(10.dp)) { Text("Superadmin") }
                 }
             }
         }

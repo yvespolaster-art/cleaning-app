@@ -62,6 +62,9 @@ data class LoginStatus(
     val registraties: Boolean = true,
     /** Open meldingen die meteen meekomen (sneller opstarten); null bij een oude server. */
     val meldingen: List<Melding>? = null,
+    /** De site waarin je werkt (bv. heist-1460) en haar naam. */
+    val site: String = "",
+    val siteNaam: String = "",
 )
 
 fun Melding.naarJson(): JSONObject = JSONObject()
@@ -166,11 +169,16 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         o.tekst("status"), o.tekst("rol"), o.tekst("naam"), o.tekst("voornaam"), o.tekst("email"),
         o.optBoolean("registraties", true),
         o.optJSONArray("meldingen")?.let { arr -> (0 until arr.length()).map { melding(arr.getJSONObject(it)) } },
+        o.tekst("site"), o.tekst("siteNaam"),
     )
 
+    /** Bestaat dit sitenummer? Geeft de naam van de site terug (zonder login, bij het registreren). */
+    suspend fun siteCheck(nr: String): String =
+        vraagMetToken(mapOf("action" to "siteCheck", "nr" to nr), "").getJSONObject("data").optString("naam", "")
+
     /** Inloggen; geeft meteen ook de open meldingen (en die sinds [sinds]) mee. */
-    suspend fun aanmelden(sinds: Long = 0): LoginStatus = loginStatus(
-        vraag(mapOf("action" to "aanmelden", "met" to "meldingen", "since" to sinds.toString())).getJSONObject("data"),
+    suspend fun aanmelden(sinds: Long = 0, sitenr: String = ""): LoginStatus = loginStatus(
+        vraag(mapOf("action" to "aanmelden", "met" to "meldingen", "since" to sinds.toString(), "sitenr" to sitenr)).getJSONObject("data"),
     )
 
     suspend fun status(sinds: Long = 0): LoginStatus = loginStatus(

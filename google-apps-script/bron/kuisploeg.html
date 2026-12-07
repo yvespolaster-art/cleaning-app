@@ -40,10 +40,10 @@ header { position: relative; }
 .taal button.aan { background: #0B6E78; color: #fff; }
 </style>
 </head>
-<body>
+<body data-site="<?= site ?>">
 <header>
   <div class="taal" role="group" aria-label="Taal / Langue / Language"><button type="button" id="t-nl" lang="nl" onclick="zetTaal('nl')">NL</button><button type="button" id="t-fr" lang="fr" onclick="zetTaal('fr')">FR</button><button type="button" id="t-en" lang="en" onclick="zetTaal('en')">EN</button></div>
-  <img src="<?= sodexoLogo ?>" alt="Sodexo"><h1 data-t="titel">Meldingen</h1><p class="sub" id="bijgewerkt">Laden…</p>
+  <img src="<?= sodexoLogo ?>" alt="Sodexo"><h1 data-t="titel">Meldingen</h1><p class="sub"><?= siteNaam ?></p><p class="sub" id="bijgewerkt">Laden…</p>
 </header>
 <main>
   <label><span data-t="naam">Je naam (wordt bewaard op deze gsm)</span><input id="naam" maxlength="80" data-ph="naam_ph" placeholder="Voornaam en naam" autocomplete="name"></label>
@@ -174,7 +174,7 @@ function toon(d) {
 function laad() {
   google.script.run.withSuccessHandler(toon)
     .withFailureHandler(function () { $("bijgewerkt").textContent = T("mislukt_laden"); })
-    .overzichtData();
+    .overzichtData(document.body.getAttribute("data-site"));
 }
 function oplossen(m, knop, kaart) {
   var naam = $("naam").value.trim();
@@ -189,7 +189,7 @@ function oplossen(m, knop, kaart) {
       knop.disabled = false; knop.textContent = T("opgelost");
       var fm = String((e && e.message) || "").replace(/^Error:\s*/, ""); $("fout").textContent = fm ? ((FOUTEN[taal] && FOUTEN[taal][fm]) || fm) : T("mislukt");
     })
-    .oplossenWeb(m.id, naam);
+    .oplossenWeb(m.id, naam, document.body.getAttribute("data-site"));
 }
 zetTaal(taal);
 laad();

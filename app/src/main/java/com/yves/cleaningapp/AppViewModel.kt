@@ -149,6 +149,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         magRegistraties = s.registraties
         if (s.naam.isNotBlank()) prefs.naam = s.naam
         if (s.email.isNotBlank()) prefs.email = s.email
+        if (s.site.isNotBlank()) prefs.site = s.site
         val vn = s.voornaam.ifBlank { s.naam.substringBefore(' ') }
         prefs.voornaam = vn
         voornaam = vn
@@ -181,7 +182,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Meteen aanmelden bij de Sheet: die controleert zelf of het e-mailadres bevestigd is (1 stap minder). */
     private suspend fun naInloggen() {
         laatstGeladen = System.currentTimeMillis()
-        val s = prefs.api().aanmelden(startVanVandaag())
+        val s = prefs.api().aanmelden(startVanVandaag(), prefs.sitenr)
         bevestigMail = false
         bewaarProfiel(s)
         zetToegang(s.status)
@@ -208,16 +209,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun registreer(
         activity: Activity, voornaam: String, naam: String, email: String,
-        wachtwoord: String, herhaal: String, onthouden: Boolean,
+        wachtwoord: String, herhaal: String, onthouden: Boolean, sitenr: String,
     ) = doe {
         if (voornaam.isBlank() || naam.isBlank()) throw ApiFout("Vul je voornaam en naam in")
+        val nr = sitenr.filter { it.isDigit() }
+        if (nr.isBlank()) throw ApiFout("Vul het sitenummer in (vraag het aan je verantwoordelijke)")
         if (!email.contains("@")) throw ApiFout("Vul een geldig e-mailadres in")
         if (wachtwoord.length < 6) throw ApiFout("Wachtwoord moet minstens 6 tekens hebben")
         if (wachtwoord != herhaal) throw ApiFout("De twee wachtwoorden zijn niet hetzelfde")
+        // Eerst nakijken of de site bestaat, pas dan het account maken
+        val siteNaam = prefs.api().siteCheck(nr)
+        prefs.sitenr = nr
         Auth.registreer(email, wachtwoord, voornaam, naam)
         if (onthouden) Auth.onthoud(activity, email, wachtwoord)
         bevestigMail = true
-        bericht = "Bevestigingsmail verstuurd naar ${email.trim()}"
+        bericht = "Bevestigingsmail verstuurd naar ${email.trim()} · site: $siteNaam"
     }
 
     fun ikHebBevestigd() = doe {
@@ -439,7 +445,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Link voor de overzichts-QR (bv. in het bureau): opent de open meldingen in de app. */
     fun overzichtLink(): String {
         val basis = prefs.url.trim()
-        return basis + (if (basis.contains("?")) "&" else "?") + "overzicht=1"
+        val site = prefs.site
+        // Elke site heeft zijn eigen kuisploeg-pagina; Heist (de eerste site) heeft geen &s= nodig, zodat oude stickers blijven werken
+        val extra = if (site.isNotBlank() && site != "heist-1460") "&s=" + java.net.URLEncoder.encode(site, "UTF-8") else ""
+        return basis + (if (basis.contains("?")) "&" else "?") + "overzicht=1" + extra
     }
 
     fun overzichtPdf() = doe {
