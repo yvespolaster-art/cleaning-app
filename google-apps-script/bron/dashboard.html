@@ -125,6 +125,7 @@
       <input id="ww" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if (event.key === 'Enter') login()">
       <div class="fout" id="loginfout"></div>
       <button type="button" class="knop" id="loginknop" onclick="login()">Inloggen</button>
+      <a href="<?= privacyUrl ?>" target="_blank" rel="noopener">Privacyverklaring</a>
       <a onclick="vergeten()">Wachtwoord vergeten of log je in de app in met Google?</a>
       <div class="yp"><img src="<?= ypLogo ?>" alt="YP Software Solutions"><span>Een app van YP Software Solutions</span></div>
     </div>
@@ -179,6 +180,7 @@
   <footer class="voet">
     <img src="<?= ypLogo ?>" alt="YP Software Solutions">
     <span>Cleaning Melding is ontwikkeld door Yves Polaster en is eigendom van YP Software Solutions.</span>
+    <span><a href="<?= privacyUrl ?>" target="_blank" rel="noopener">Privacyverklaring</a></span>
   </footer>
   </div>
 

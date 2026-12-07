@@ -33,6 +33,7 @@ h2 { font-size: 16px; margin: 20px 0 8px; }
 .fout { color: #B42318; font-weight: 600; min-height: 1em; margin: 8px 0 0; font-size: 14px; }
 .vernieuw { display: block; margin: 18px auto 0; background: none; border: 1px solid #0B6E78; color: #0B6E78; border-radius: 10px; height: 40px; padding: 0 16px; font: inherit; font-weight: 600; cursor: pointer; }
 .voet { text-align: center; font-size: 12px; color: #56606B; margin-top: 10px; }
+.voet a { color: #56606B; }
 header { position: relative; }
 .taal { position: absolute; top: 14px; right: 14px; display: flex; background: #F0F2F4; border-radius: 999px; padding: 3px; }
 .taal button { border: none; background: transparent; font: inherit; font-size: 13px; font-weight: 700; color: #56606B; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
@@ -46,6 +47,7 @@ header { position: relative; }
 </header>
 <main>
   <label><span data-t="naam">Je naam (wordt bewaard op deze gsm)</span><input id="naam" maxlength="80" data-ph="naam_ph" placeholder="Voornaam en naam" autocomplete="name"></label>
+  <p class="klein" data-t="naam_uitleg">Je naam is verplicht om een melding op opgelost te zetten, zodat we weten wie het gedaan heeft.</p>
   <p class="fout" id="fout"></p>
   <div class="tellers"><div class="tel"><b id="t-open">–</b><span data-t="t_open">open</span></div><div class="tel"><b id="t-ok">–</b><span data-t="t_ok">vandaag opgelost</span></div><div class="tel"><b id="t-blij">–</b><span data-t="t_blij">tevreden</span></div></div>
   <h2 data-t="h_open">Open meldingen</h2><div id="open"></div>
@@ -53,12 +55,14 @@ header { position: relative; }
   <h2 data-t="h_blij">Complimenten vandaag</h2><div id="blij"></div>
   <button type="button" class="vernieuw" onclick="laad()" data-t="vernieuwen">Vernieuwen</button>
   <p class="voet" data-t="voet">Vernieuwt vanzelf elke minuut</p>
+  <p class="voet"><a id="privacy-link" href="<?= privacyUrl ?>" data-basis="<?= privacyUrl ?>" target="_blank" rel="noopener" data-t="privacy">Privacyverklaring</a></p>
 </main>
 <script>
 function $(id) { return document.getElementById(id); }
 /* ---------- Drie talen: Nederlands, Frans en Engels ---------- */
 var TXT = {
-  nl: { titel: "Meldingen", naam: "Je naam (wordt bewaard op deze gsm)", naam_ph: "Voornaam en naam",
+  nl: { naam_uitleg: "Je naam is verplicht om een melding op opgelost te zetten, zodat we weten wie het gedaan heeft.", privacy: "Privacyverklaring",
+    titel: "Meldingen", naam: "Je naam (wordt bewaard op deze gsm)", naam_ph: "Voornaam en naam",
     t_open: "open", t_ok: "vandaag opgelost", t_blij: "tevreden",
     h_open: "Open meldingen", h_ok: "Vandaag opgelost", h_blij: "Complimenten vandaag",
     vernieuwen: "Vernieuwen", voet: "Vernieuwt vanzelf elke minuut", laden: "Laden…",
@@ -68,7 +72,8 @@ var TXT = {
     naam_eerst: "Vul eerst je naam in, bovenaan.", bezig: "Bezig…", al: "Deze melding was al opgelost door {n}.",
     iemand: "iemand anders", mislukt: "Opslaan mislukt, probeer opnieuw.",
     nu: "net nu", min: "{x} min geleden", uur: "{x} u geleden", dag: "{x} d geleden" },
-  fr: { titel: "Signalements", naam: "Votre nom (enregistré sur ce GSM)", naam_ph: "Prénom et nom",
+  fr: { naam_uitleg: "Votre nom est obligatoire pour marquer un signalement comme résolu, afin de savoir qui l'a fait.", privacy: "Déclaration de confidentialité",
+    titel: "Signalements", naam: "Votre nom (enregistré sur ce GSM)", naam_ph: "Prénom et nom",
     t_open: "ouverts", t_ok: "résolus aujourd'hui", t_blij: "satisfaits",
     h_open: "Signalements ouverts", h_ok: "Résolus aujourd'hui", h_blij: "Compliments du jour",
     vernieuwen: "Actualiser", voet: "S'actualise automatiquement chaque minute", laden: "Chargement…",
@@ -78,7 +83,8 @@ var TXT = {
     naam_eerst: "Indiquez d'abord votre nom, en haut.", bezig: "En cours…", al: "Ce signalement a déjà été résolu par {n}.",
     iemand: "quelqu'un d'autre", mislukt: "Échec de l'enregistrement, veuillez réessayer.",
     nu: "à l'instant", min: "il y a {x} min", uur: "il y a {x} h", dag: "il y a {x} j" },
-  en: { titel: "Reports", naam: "Your name (saved on this phone)", naam_ph: "First and last name",
+  en: { naam_uitleg: "Your name is required to mark a report as solved, so we know who did it.", privacy: "Privacy statement",
+    titel: "Reports", naam: "Your name (saved on this phone)", naam_ph: "First and last name",
     t_open: "open", t_ok: "solved today", t_blij: "satisfied",
     h_open: "Open reports", h_ok: "Solved today", h_blij: "Compliments today",
     vernieuwen: "Refresh", voet: "Refreshes automatically every minute", laden: "Loading…",
@@ -114,6 +120,7 @@ function zetTaal(t) {
   document.documentElement.lang = t;
   document.title = T("titel") + " – Cleaning";
   ["nl", "fr", "en"].forEach(function (x) { $("t-" + x).classList.toggle("aan", x === t); });
+  var pl = document.getElementById('privacy-link'); if (pl) pl.href = pl.getAttribute('data-basis') + '&taal=' + t;
   var a = document.querySelectorAll("[data-t]");
   for (var i = 0; i < a.length; i++) a[i].textContent = T(a[i].getAttribute("data-t"));
   var b = document.querySelectorAll("[data-ph]");

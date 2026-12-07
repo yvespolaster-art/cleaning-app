@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -81,6 +82,7 @@ private fun Inloggen(vm: AppViewModel) {
     var wachtwoord by remember { mutableStateOf("") }
     var herhaal by remember { mutableStateOf("") }
     var onthouden by rememberSaveable { mutableStateOf(true) }
+    var privacyGelezen by rememberSaveable { mutableStateOf(false) }
 
     TabRow(selectedTabIndex = tab, containerColor = Color.Transparent, contentColor = Teal) {
         Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Inloggen", fontWeight = FontWeight.SemiBold) })
@@ -106,13 +108,21 @@ private fun Inloggen(vm: AppViewModel) {
         if (tab == 0) TextButton(onClick = { vm.wachtwoordVergeten(email) }) { Text("Wachtwoord vergeten?", fontSize = 13.sp) }
     }
 
+    if (tab == 1) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = privacyGelezen, onCheckedChange = { privacyGelezen = it })
+            Text("Ik heb de privacyverklaring gelezen", modifier = Modifier.weight(1f), fontSize = 14.sp)
+        }
+        PrivacyLink(vm)
+    }
+
     Button(
         onClick = {
             if (activity == null) return@Button
             if (tab == 0) vm.loginMetWachtwoord(activity, email, wachtwoord, onthouden)
             else vm.registreer(activity, voornaam, naam, email, wachtwoord, herhaal, onthouden)
         },
-        enabled = !vm.bezig,
+        enabled = !vm.bezig && (tab == 0 || privacyGelezen),
         modifier = Modifier.fillMaxWidth().height(54.dp),
         shape = RoundedCornerShape(14.dp),
     ) {
@@ -145,10 +155,24 @@ private fun Inloggen(vm: AppViewModel) {
         Text("Inloggen met Google")
     }
     Text(
-        "Nieuwe gebruikers worden pas toegelaten na goedkeuring door de beheerder. Je blijft ingelogd tot je zelf uitlogt.",
+        "Nieuwe gebruikers worden pas toegelaten na goedkeuring door de beheerder. Je blijft ingelogd tot je zelf uitlogt. " +
+            "Door in te loggen met Google ga je akkoord met de privacyverklaring.",
         fontSize = 12.sp, color = Grijs, textAlign = TextAlign.Center,
     )
+    if (tab == 0) PrivacyLink(vm)
 }
+
+/** Link naar de privacyverklaring (webpagina in NL/FR/EN). */
+@Composable
+fun PrivacyLink(vm: AppViewModel) {
+    val uri = LocalUriHandler.current
+    TextButton(onClick = { runCatching { uri.openUri(privacyUrl(vm)) } }) {
+        Text("Privacyverklaring lezen", fontSize = 13.sp, color = Teal)
+    }
+}
+
+fun privacyUrl(vm: AppViewModel): String = vm.prefs.url.trim().substringBefore("?") + "?privacy=1&taal=nl"
+
 
 @Composable
 private fun MailBevestigen(vm: AppViewModel) {

@@ -32,6 +32,9 @@
   .send { margin-top: 10px; width: 100%; height: 54px; border: none; border-radius: 14px; background: #0F766E; color: #fff; font-weight: 600; font-size: 16px; font-family: inherit; cursor: pointer; }
   .send:disabled { background: #9AA3AD; }
   .klein { text-align: center; font-size: 12px; color: #56606B; margin: 8px 0 0; }
+  .uitleg-naam { font-size: 12px; color: #56606B; margin: -4px 0 4px; }
+  .privacy { margin: 6px 0 0; font-size: 12px; }
+  .privacy a { color: #56606B; }
   .klaar { text-align: center; padding-top: 40px; }
   [hidden] { display: none !important; }
   .logos { display: flex; align-items: center; gap: 20px; margin-bottom: 14px; }
@@ -129,6 +132,7 @@
         <label><span data-t="naam">Je naam *</span><input id="naam" maxlength="80" data-ph="verplicht_ph" placeholder="Verplicht" autocomplete="name" oninput="bijwerken()"></label>
         <label><span data-t="nr">Intern nr</span><input id="nr" maxlength="30" data-ph="nietverplicht" placeholder="Niet verplicht" inputmode="numeric"></label>
       </div>
+      <p class="uitleg-naam" data-t="naam_uitleg">Je naam is verplicht, zodat we weten bij wie we terechtkunnen met vragen over je melding.</p>
       <label><span data-t="tel">GSM of intern telefoonnr, zodat we je kunnen bellen</span>
         <input id="tel" type="tel" maxlength="30" placeholder="Niet verplicht" data-ph="nietverplicht" autocomplete="tel">
       </label>
@@ -148,6 +152,7 @@
   <footer class="voet">
     <img src="<?= sodexoLogo ?>" alt="Sodexo">
     <p data-t="voet">Je melding gaat rechtstreeks naar het Sodexo cleaning-team</p>
+    <p class="privacy"><a id="privacy-link" href="<?= privacyUrl ?>" data-basis="<?= privacyUrl ?>" target="_blank" rel="noopener" data-t="privacy">Privacyverklaring</a></p>
   </footer>
 
   <script>
@@ -165,6 +170,7 @@
         hoe: 'Hoe vind je het hier?', inorde: 'Alles in orde', probleem: 'Er is een probleem',
         fijn: 'Fijn om te horen, bedankt!', positief: 'Iets positiefs kwijt? (niet verplicht)', ph_blij: 'Bv. altijd netjes, goed bezig!',
         wat: 'Wat is er aan de hand?', opmerking: 'Opmerking (niet verplicht)', ph_prob: 'Bv. ook de vuilbak zit vol',
+        naam_uitleg: 'Je naam is verplicht, zodat we weten bij wie we terechtkunnen met vragen over je melding.', privacy: 'Privacyverklaring',
         naam: 'Je naam *', verplicht_ph: 'Verplicht', nr: 'Intern nr', nietverplicht: 'Niet verplicht',
         tel: 'GSM of intern telefoonnr, zodat we je kunnen bellen', versturen: 'Versturen',
         verplicht: 'Velden met * zijn verplicht · geen app of login nodig',
@@ -182,6 +188,7 @@
         hoe: "Comment trouvez-vous l'endroit ?", inorde: 'Tout est en ordre', probleem: 'Il y a un problème',
         fijn: 'Ravi de l\'entendre, merci !', positief: 'Un mot positif ? (facultatif)', ph_blij: 'Ex. toujours propre, bon travail !',
         wat: 'Quel est le problème ?', opmerking: 'Remarque (facultatif)', ph_prob: 'Ex. la poubelle est aussi pleine',
+        naam_uitleg: 'Votre nom est obligatoire, pour que nous sachions à qui nous adresser en cas de question sur votre signalement.', privacy: 'Déclaration de confidentialité',
         naam: 'Votre nom *', verplicht_ph: 'Obligatoire', nr: 'N° interne', nietverplicht: 'Facultatif',
         tel: 'GSM ou n° de téléphone interne, pour pouvoir vous rappeler', versturen: 'Envoyer',
         verplicht: 'Les champs marqués * sont obligatoires · pas d\'app ni de connexion nécessaire',
@@ -199,6 +206,7 @@
         hoe: 'How do you find it here?', inorde: 'All good', probleem: 'There is a problem',
         fijn: 'Glad to hear it, thank you!', positief: 'Anything positive to share? (optional)', ph_blij: 'E.g. always clean, great job!',
         wat: "What's wrong?", opmerking: 'Comment (optional)', ph_prob: 'E.g. the bin is full too',
+        naam_uitleg: 'Your name is required so we know whom to contact with questions about your report.', privacy: 'Privacy statement',
         naam: 'Your name *', verplicht_ph: 'Required', nr: 'Staff no.', nietverplicht: 'Optional',
         tel: 'Mobile or internal phone no., so we can call you', versturen: 'Send',
         verplicht: 'Fields marked * are required · no app or login needed',
@@ -246,6 +254,7 @@
       try { localStorage.setItem('taal', t); } catch (e) { }
       document.documentElement.lang = t;
       document.title = { nl: 'Melding', fr: 'Signalement', en: 'Report' }[t] + ' – Cleaning';
+      var pl = document.getElementById('privacy-link'); if (pl) pl.href = pl.getAttribute('data-basis') + '&taal=' + t;
       $('t-nl').classList.toggle('aan', t === 'nl');
       $('t-fr').classList.toggle('aan', t === 'fr');
       $('t-en').classList.toggle('aan', t === 'en');

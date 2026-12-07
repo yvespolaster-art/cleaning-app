@@ -25,7 +25,15 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 
 val versies = listOf(
     Versie(
-        "1.${BuildConfig.VERSION_CODE}", "6 december 2026", listOf(
+        "1.${BuildConfig.VERSION_CODE}", "7 december 2026", listOf(
+            "Privacyverklaring (NL/FR/EN): link bij Registreren, Inloggen en Over de app, en onderaan alle QR-pagina's",
+            "Bij Registreren moet je aanvinken dat je de privacyverklaring gelezen hebt",
+            "Op de QR-pagina's staat waarom je naam verplicht is",
+            "Oude gegevens worden automatisch opgeruimd volgens de bewaartermijnen in de privacyverklaring",
+        ),
+    ),
+    Versie(
+        "1.57", "6 december 2026", listOf(
             "Overzichts-QR voor de kuisploeg: één pagina met alle meldingen (open, vandaag opgelost, complimenten), afvinken met je naam, zonder app (QR → Overzichts-QR voor de kuisploeg)",
             "NFC-tags: bij elke QR-code en voor de kuisploeg-pagina kan je de link op een NFC-tag zetten (QR → Op NFC-tag zetten); gsm ertegen houden opent de pagina",
             "Bij Meldingen zie je nu ook 'Vandaag opgelost' met wie het opgelost heeft en om hoe laat",
@@ -162,6 +170,7 @@ fun OverScherm(vm: AppViewModel, terug: () -> Unit) {
                     OutlinedButton(onClick = { vm.zoekUpdate(handmatig = true) }, shape = RoundedCornerShape(10.dp)) {
                         Text("Zoek naar updates")
                     }
+                    PrivacyLink(vm)
                 }
             }
         }

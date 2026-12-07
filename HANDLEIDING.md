@@ -85,6 +85,17 @@ Naast of in plaats van een QR-sticker kan je een NFC-tag hangen. Wie zijn gsm er
 ## Updates
 Bij elke nieuwe versie verschijnt bovenaan in de app de balk **"Nieuwe versie beschikbaar → Installeren"**. De eerste keer vraagt Android of de app andere apps mag installeren. Zet dat aan en tik dan opnieuw op **Installeren**.
 
+## Privacy en automatisch opruimen
+- De privacyverklaring staat op `…/exec?privacy=1` (Nederlands, Frans en Engels). De link staat onderaan elke QR-pagina, bij Registreren en Inloggen in de app, bij *Over de app* en op het dashboard. De tekst zit in `google-apps-script/bron/privacy.html`.
+- **Eén keer aanzetten:** open de Google Sheet en kies **Cleaning app → Automatisch opruimen aanzetten (privacy)**. Geef de gevraagde toestemming. Daarna ruimt het script elke nacht rond 3 uur op:
+  - naam, intern nr en telefoon bij een melding: gewist 3 maanden nadat de melding opgelost is (complimenten: 3 maanden na het tijdstip);
+  - meldingen en complimenten: na 12 maanden weg;
+  - registraties van de schoonmaakploeg: na 24 maanden weg;
+  - logboek: na 6 maanden weg;
+  - gebruikers die 12 maanden niet meer actief waren (geen beheerders): uit het tabblad Gebruikers.
+- Wat weggaat, wordt eerst als **aantal per maand en per plaats** bijgeteld in het tabblad **Statistiek**, zonder namen.
+- De termijnen staan bovenaan de opruimcode in `Code.gs` (`BEWAAR`). Pas ze daar én in de privacyverklaring aan.
+
 ## Goed om te weten
 - De app kijkt **ongeveer elke 15 minuten** op de achtergrond of er nieuwe problemen zijn en geeft dan een melding.
 - Wie scant, heeft **geen app en geen login** nodig. Het formulier opent gewoon in de browser.
