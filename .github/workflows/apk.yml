@@ -61,6 +61,26 @@ jobs:
           prerelease: ${{ env.TEGEN }}
           make_latest: ${{ env.TEGEN == 'true' && 'false' || 'true' }}
 
+      - name: Naar Firebase App Distribution
+        # Alleen als de versie vrijgegeven is (zie uitrollen.txt) en het geheim FIREBASE_SERVICE_ACCOUNT bestaat.
+        if: env.TEGEN != 'true'
+        continue-on-error: true
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GROEPEN: ${{ vars.APP_DISTRIBUTION_GROEPEN || 'testers' }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::warning::Secret FIREBASE_SERVICE_ACCOUNT ontbreekt. De APK gaat niet naar Firebase App Distribution."
+            exit 0
+          fi
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase.json"
+          APP_ID=$(jq -r '[.client[] | select(.client_info.android_client_info.package_name=="be.cleaning.meldingen") | .client_info.mobilesdk_app_id][0]' app/google-services.json)
+          NOTITIE="Versie 1.${{ github.run_number }}: $(git log -1 --pretty=%s)"
+          npx --yes firebase-tools@latest appdistribution:distribute "Cleaning-1.${{ github.run_number }}.apk" \
+            --app "$APP_ID" --groups "$GROEPEN" --release-notes "$NOTITIE"
+          rm -f "$RUNNER_TEMP/firebase.json"
+
       - name: Tegenhouden - alleen de vrijgegeven versie aanbieden
         if: env.TEGEN == 'true'
         env:
