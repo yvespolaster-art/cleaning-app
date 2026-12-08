@@ -27,6 +27,7 @@ val versies = listOf(
     Versie(
         "1.${BuildConfig.VERSION_CODE}", "8 december 2026", listOf(
             "Bovenaan elk scherm staat nu je site, bv. Duracell Aarschot; zie je meerdere sites, dan staat de site ook bij elke melding",
+            "Nieuwe knop 'Controleer op updates' bij Over de app: opent Firebase App Distribution met de nieuwste versie",
         ),
     ),
     Versie(
@@ -172,9 +173,13 @@ fun OverScherm(vm: AppViewModel, terug: () -> Unit) {
                     Text("Ontwikkeld door Yves Polaster", fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     Text("In samenwerking met Sodexo en Duracell", color = Grijs, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(12.dp))
-                    OutlinedButton(onClick = { vm.zoekUpdate(handmatig = true) }, shape = RoundedCornerShape(10.dp)) {
-                        Text("Zoek naar updates")
+                    Button(onClick = { vm.openAppDistributie() }, shape = RoundedCornerShape(10.dp)) {
+                        Text("Controleer op updates")
                     }
+                    Text(
+                        "Opent Firebase App Distribution, waar je de nieuwste versie installeert",
+                        color = Grijs, fontSize = 12.sp, textAlign = TextAlign.Center,
+                    )
                     PrivacyLink(vm)
                 }
             }

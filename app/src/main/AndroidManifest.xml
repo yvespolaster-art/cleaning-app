@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.NFC" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
+    <!-- Nodig om de app "App Tester" van Firebase App Distribution te openen. -->
+    <queries>
+        <package android:name="dev.firebase.appdistribution" />
+    </queries>
+
     <application
         android:name=".CleaningApplication"
         android:allowBackup="false"

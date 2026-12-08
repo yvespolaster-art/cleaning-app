@@ -600,6 +600,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Updater.openDownload(context, u)
         bericht = "De nieuwe versie wordt gedownload. Tik daarna op het bestand om te installeren."
     }
+
+    /** Opent Firebase App Distribution (App Tester of de downloadpagina) om de nieuwste versie te installeren. */
+    fun openAppDistributie() {
+        if (!AppDistributie.open(context)) bericht = "Openen lukt niet. Open de app App Tester of je uitnodigingsmail van Firebase."
+    }
 }
 
 fun maakNaam(gebouw: String, verdieping: String, ruimte: String, plaats: String, nummer: String): String =
