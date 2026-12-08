@@ -251,7 +251,7 @@
         <label for="u-rol" id="u-rollabel">Rol</label>
         <select id="u-rol" onchange="uSites()" style="width:100%">
           <option value="Gebruiker">Gebruiker – ziet alleen zijn eigen site</option>
-          <option value="Bedrijfsadmin">Bedrijfsadmin – ziet alle sites van dit bedrijf en nodigt zelf mensen uit</option>
+          <option value="Bedrijfsadmin">Bedrijfsadmin – ziet de gekozen site(s) en nodigt zelf mensen uit</option>
         </select>
         <label for="u-site">Site</label>
         <select id="u-site" style="width:100%"></select>
@@ -764,10 +764,25 @@
         return '<option value="' + esc(s.code) + '"' + (s.code === gekozen ? ' selected' : '') + '>' + esc(s.naam) + ' (' + esc(s.code) + ')</option>';
       }).join('');
     }
+    /** Vinkjes per site: alleen de superadmin ziet alles, iedereen anders alleen de sites die hier aangevinkt zijn. */
+    function siteVinkjes(u, sites, superadmin) {
+      var mijn = D.beheer.mijnSites;   // null = superadmin
+      var kan = function (c) { return !mijn || mijn.indexOf(c) >= 0; };
+      var mag = superadmin || u.rol !== 'Bedrijfsadmin';
+      var lijst = sites.filter(function (s) { return kan(s.code) || (u.sites || []).indexOf(s.code) >= 0; });
+      if (!lijst.length) return '<small style="color:#56606B">geen</small>';
+      return lijst.map(function (s) {
+        var aan = (u.sites || []).indexOf(s.code) >= 0;
+        return '<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" style="width:18px;height:18px;min-width:0" data-email="' + esc(u.email) +
+          '" data-veld="site" value="' + esc(s.code) + '"' + (aan ? ' checked' : '') + (mag && kan(s.code) ? '' : ' disabled') +
+          ' onchange="gebruikerZetten(this)">' + esc(s.naam) + ' (' + esc(s.code) + ')</label>';
+      }).join('') + (u.sites && u.sites.length ? '' : '<small style="color:#B42318">Nog geen site: ziet niets</small>');
+    }
     function gebruikerRij(u, sites, superadmin, leegTekst) {
       return '<tr><td>' + esc(u.naam) + '<br><small style="color:#56606B">' + esc(u.email) + '</small></td>' +
         '<td>' + (u.status === 'Actief' ? '<span class="pil ok">Actief</span>' : '<span class="pil open">' + esc(u.status) + '</span>') + '</td>' +
-        '<td><select data-email="' + esc(u.email) + '" data-veld="site" onchange="gebruikerZetten(this)">' + siteOpties(sites, u.site, leegTekst) + '</select></td>' +
+        '<td>' + (leegTekst === null ? siteVinkjes(u, sites, superadmin)
+          : '<select data-email="' + esc(u.email) + '" data-veld="site" onchange="gebruikerZetten(this)">' + siteOpties(sites, u.site, leegTekst) + '</select>') + '</td>' +
         '<td>' + (superadmin
           ? '<select data-email="' + esc(u.email) + '" data-veld="rol" onchange="gebruikerZetten(this)">' +
             ['Gebruiker', 'Bedrijfsadmin'].map(function (r) { return '<option' + ((u.rol === r || (r === 'Gebruiker' && u.rol !== 'Bedrijfsadmin')) ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>'
@@ -812,8 +827,8 @@
         }
         var mensen = B.gebruikers.filter(function (u) { return u.bedrijf === b.id; });
         html += '<div class="sub">Gebruikers (' + mensen.length + ')</div>';
-        html += mensen.length ? '<table><tr><th>Naam</th><th>Status</th><th>Site</th><th>Rol</th></tr>' +
-          mensen.map(function (u) { return gebruikerRij(u, b.sites, B.superadmin, (B.superadmin || u.rol === 'Bedrijfsadmin') ? 'Alle sites van ' + b.naam : ''); }).join('') + '</table>'
+        html += mensen.length ? '<table><tr><th>Naam</th><th>Status</th><th>Sites (alleen wat aangevinkt is)</th><th>Rol</th></tr>' +
+          mensen.map(function (u) { return gebruikerRij(u, b.sites, B.superadmin, null); }).join('') + '</table>'
           : '<p class="leeg">Nog niemand. Nodig iemand uit met de knop hierboven.</p>';
         html += '</div>';
       });
@@ -822,9 +837,9 @@
         var alleSites = [];
         B.bedrijven.forEach(function (b) { b.sites.forEach(function (s) { alleSites.push({ code: s.code, naam: b.naam + ' ' + s.naam }); }); });
         html += '<div class="kaart"><h2>Gebruikers zonder bedrijf <span class="tel">(' + zonder.length + ')</span></h2>' +
-          '<p class="uitleg">Deze mensen zien nog alles, zoals vroeger. Kies een site om ze alleen die site te laten zien.</p>' +
+          '<p class="uitleg">Deze mensen zien alleen ' + esc(B.standaardSite) + ' (de standaardsite). Kies een site om ze bij een bedrijf te zetten; daarna vink je hun sites aan.</p>' +
           (zonder.length ? '<table><tr><th>Naam</th><th>Status</th><th>Site</th><th>Rol</th></tr>' +
-            zonder.map(function (u) { return gebruikerRij(u, alleSites, true, '— Geen bedrijf (ziet alles)'); }).join('') + '</table>' : '<p class="leeg">Iedereen heeft een bedrijf.</p>') +
+            zonder.map(function (u) { return gebruikerRij(u, alleSites, true, '— Geen bedrijf (alleen ' + B.standaardSite + ')'); }).join('') + '</table>' : '<p class="leeg">Iedereen heeft een bedrijf.</p>') +
           '</div>';
       }
       $('bwrap').innerHTML = html;
@@ -848,7 +863,9 @@
     function gebruikerZetten(sel) {
       var email = sel.getAttribute('data-email');
       var rij = sel.closest('tr');
-      var site = rij.querySelector('select[data-veld="site"]').value;
+      var keuze = rij.querySelector('select[data-veld="site"]');
+      var site = keuze ? keuze.value : Array.prototype.filter.call(rij.querySelectorAll('input[data-veld="site"]'), function (x) { return x.checked; })
+        .map(function (x) { return x.value; }).join(',');
       var rolSel = rij.querySelector('select[data-veld="rol"]');
       var rol = rolSel ? rolSel.value : '';
       sel.disabled = true;
