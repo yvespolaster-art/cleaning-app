@@ -54,6 +54,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var bericht by mutableStateOf<String?>(null)
 
     init {
+        HuidigeSite.naam = prefs.site
         // Meteen de laatst bekende meldingen tonen; de verse lijst komt erachteraan.
         toonMeldingen(leesCache())
         // Nieuwe pushmelding terwijl de app open staat? Lijst meteen vernieuwen.
@@ -147,6 +148,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun bewaarProfiel(s: LoginStatus) {
         rol = s.rol
         magRegistraties = s.registraties
+        if (s.site.isNotBlank()) { HuidigeSite.naam = s.site; prefs.site = s.site }
+        HuidigeSite.meerdere = s.meerdereSites
         if (s.naam.isNotBlank()) prefs.naam = s.naam
         if (s.email.isNotBlank()) prefs.email = s.email
         val vn = s.voornaam.ifBlank { s.naam.substringBefore(' ') }

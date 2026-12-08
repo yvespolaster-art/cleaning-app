@@ -25,7 +25,12 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 
 val versies = listOf(
     Versie(
-        "1.${BuildConfig.VERSION_CODE}", "7 december 2026", listOf(
+        "1.${BuildConfig.VERSION_CODE}", "8 december 2026", listOf(
+            "Bovenaan elk scherm staat nu je site, bv. Duracell Aarschot; zie je meerdere sites, dan staat de site ook bij elke melding",
+        ),
+    ),
+    Versie(
+        "1.59", "8 december 2026", listOf(
             "Privacyverklaring (NL/FR/EN): link bij Registreren, Inloggen en Over de app, en onderaan alle QR-pagina's",
             "Bij Registreren moet je aanvinken dat je de privacyverklaring gelezen hebt",
             "Op de QR-pagina's staat waarom je naam verplicht is",

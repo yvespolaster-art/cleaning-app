@@ -315,7 +315,18 @@ function metMeldingen_(s, p) {
   var g = null;
   if (s.status === 'Actief') { try { g = controleer_(s.email); s.registraties = g.registraties; } catch (e) { } }
   if (p.met === 'meldingen' && g) s.meldingen = binnen_(bereik_(g), meldingen_(true, Number(p.since) || 0));
+  if (g) { var si = siteLabel_(g); s.site = si.naam; s.meerdereSites = si.meerdere; }
   return s;
+}
+
+/** Welke site toont de app bovenaan? Eén site = haar naam (bv. Duracell Aarschot); meerdere = bedrijf of "Alle sites". */
+function siteLabel_(g) {
+  var br = bereik_(g), d = sitesData_();
+  var alle = Object.keys(d.sites);
+  if (!br) return alle.length === 1 ? { naam: siteNaam_(alle[0]), meerdere: false } : { naam: alle.length ? 'Alle sites' : '', meerdere: alle.length > 1 };
+  if (br.length === 1) return { naam: siteNaam_(br[0]), meerdere: false };
+  var b = d.bedrijven[g.bedrijf];
+  return { naam: (b ? b.naam + ' · ' : '') + 'alle sites', meerdere: br.length > 1 };
 }
 
 function isBeheerderMail_(email) { return BEHEERDERS.indexOf(String(email).toLowerCase()) >= 0; }
@@ -491,6 +502,8 @@ function logboekWissen_() {
 /* ---------- Meldingen ---------- */
 
 function meldingen_(alleenOpen, sinds) {
+  var siteVan = {};   // locatieId -> naam van de site (bv. Duracell Aarschot)
+  locaties_().forEach(function (l) { siteVan[l.id] = siteNaam_(siteVanLoc_(l)); });
   return rijen_(TAB_MELDINGEN).rijen
     .filter(function (r) { return r[0] !== ''; })
     .filter(function (r) {
@@ -502,7 +515,8 @@ function meldingen_(alleenOpen, sinds) {
         id: Number(r[0]), tijd: ms_(r[1]), locatieId: String(r[2]), locatie: String(r[3]),
         soort: String(r[4]), probleem: String(r[5]), opmerking: String(r[6]),
         naam: String(r[7]), internNr: String(r[8]), telefoon: String(r[9]),
-        status: String(r[10]), opgelostDoor: String(r[11]), opgelostOp: ms_(r[12])
+        status: String(r[10]), opgelostDoor: String(r[11]), opgelostOp: ms_(r[12]),
+        site: siteVan[String(r[2])] || siteNaam_(standaardSite_())
       };
     });
 }

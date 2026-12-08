@@ -21,6 +21,8 @@ data class Melding(
     val status: String,
     val opgelostDoor: String,
     val opgelostOp: Long,
+    /** Naam van de site, bv. "Duracell Aarschot" (leeg bij een oude server). */
+    val site: String = "",
 ) {
     val isPositief: Boolean get() = soort == "Blij"
     val isOpen: Boolean get() = status == "Open"
@@ -62,13 +64,17 @@ data class LoginStatus(
     val registraties: Boolean = true,
     /** Open meldingen die meteen meekomen (sneller opstarten); null bij een oude server. */
     val meldingen: List<Melding>? = null,
+    /** Site van deze gebruiker, bv. "Duracell Solutions Heist-op-den-Berg" of "Alle sites". */
+    val site: String = "",
+    /** Ziet deze gebruiker meldingen van meer dan één site? Dan staat de site bij elke melding. */
+    val meerdereSites: Boolean = false,
 )
 
 fun Melding.naarJson(): JSONObject = JSONObject()
     .put("id", id).put("tijd", tijd).put("locatieId", locatieId).put("locatie", locatie)
     .put("soort", soort).put("probleem", probleem).put("opmerking", opmerking).put("naam", naam)
     .put("internNr", internNr).put("telefoon", telefoon).put("status", status)
-    .put("opgelostDoor", opgelostDoor).put("opgelostOp", opgelostOp)
+    .put("opgelostDoor", opgelostDoor).put("opgelostOp", opgelostOp).put("site", site)
 
 private fun JSONObject.tekstVan(k: String): String = if (isNull(k)) "" else optString(k, "")
 
@@ -78,6 +84,7 @@ fun meldingUitJson(o: JSONObject) = Melding(
     opmerking = o.tekstVan("opmerking"), naam = o.tekstVan("naam"), internNr = o.tekstVan("internNr"),
     telefoon = o.tekstVan("telefoon"), status = o.tekstVan("status"),
     opgelostDoor = o.tekstVan("opgelostDoor"), opgelostOp = o.optLong("opgelostOp"),
+    site = o.optString("site", ""),
 )
 
 /** Een registratie van de kuisploeg (Registratie Sodexo). */
@@ -166,6 +173,7 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         o.tekst("status"), o.tekst("rol"), o.tekst("naam"), o.tekst("voornaam"), o.tekst("email"),
         o.optBoolean("registraties", true),
         o.optJSONArray("meldingen")?.let { arr -> (0 until arr.length()).map { melding(arr.getJSONObject(it)) } },
+        o.optString("site", ""), o.optBoolean("meerdereSites", false),
     )
 
     /** Inloggen; geeft meteen ook de open meldingen (en die sinds [sinds]) mee. */

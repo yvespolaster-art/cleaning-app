@@ -31,6 +31,11 @@ class Prefs(context: Context) {
         get() = tekst("email")
         set(v) = zet("email", v.trim())
 
+    /** Laatst gekende site (bv. "Duracell Aarschot"), zodat ze meteen bovenaan staat bij het opstarten. */
+    var site: String
+        get() = tekst("site")
+        set(v) = zet("site", v.trim())
+
     var sheetUrl: String
         get() = tekst("sheetUrl")
         set(v) = zet("sheetUrl", v)

@@ -124,7 +124,7 @@ private fun ArchiefRij(m: Melding, onVerwijder: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(if (m.isPositief) "Alles in orde" else m.probleem, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                Text(m.locatie, fontSize = 13.sp)
+                Text(if (HuidigeSite.meerdere && m.site.isNotBlank()) "${m.locatie} · ${m.site}" else m.locatie, fontSize = 13.sp)
                 val wie = listOf(m.naam, if (m.internNr.isNotBlank()) "nr ${m.internNr}" else "", m.telefoon)
                     .filter { it.isNotBlank() }.joinToString(" · ")
                 val regel = listOf(tijdTekst(m.tijd), wie.ifBlank { "Anoniem" }).joinToString(" · ")

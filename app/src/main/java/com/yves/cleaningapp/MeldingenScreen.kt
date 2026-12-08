@@ -166,6 +166,7 @@ private fun OpenKaart(
             Vuilbak("Deze melding", onVerwijder)
         }
         Text(m.locatie, fontSize = 14.sp)
+        if (HuidigeSite.meerdere && m.site.isNotBlank()) Text("📍 " + m.site, fontSize = 12.sp, color = Grijs)
         if (m.opmerking.isNotBlank()) Text("\"${m.opmerking}\"", fontSize = 13.sp, color = Grijs)
         val wie = listOf(m.naam, if (m.internNr.isNotBlank()) "nr ${m.internNr}" else "").filter { it.isNotBlank() }
         if (wie.isNotEmpty()) Text("Gemeld door " + wie.joinToString(" · "), fontSize = 13.sp, color = Grijs)

@@ -153,11 +153,22 @@ private fun UpdateBalk(u: Updater.Update, bezig: Boolean, installeer: () -> Unit
 
 /* ---------- Gedeelde bouwstenen ---------- */
 
+/** Welke site bovenaan elk scherm staat (bv. "Duracell Aarschot"); komt van de server bij het inloggen. */
+object HuidigeSite {
+    var naam by mutableStateOf("")
+    /** Meerdere sites zichtbaar: dan staat de site ook bij elke melding. */
+    var meerdere by mutableStateOf(false)
+}
+
 @Composable
 fun Kop(titel: String, bezig: Boolean = false, onVernieuw: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Cleaning Melding · Duracell", fontSize = 13.sp, color = Grijs, fontWeight = FontWeight.Medium)
+            Text(
+                listOf("Cleaning Melding", HuidigeSite.naam).filter { it.isNotBlank() }.joinToString(" · "),
+                fontSize = 13.sp, color = Grijs, fontWeight = FontWeight.Medium, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
             Text(titel, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         }
         if (bezig) {
