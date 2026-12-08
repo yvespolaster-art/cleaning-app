@@ -43,6 +43,9 @@ fun MeldingenScreen(vm: AppViewModel) {
                         fontSize = 15.sp, color = Teal, fontWeight = FontWeight.SemiBold,
                     )
                     Text("Meldingen", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    if (HuidigeSite.naam.isNotBlank()) {
+                        Text("📍 " + HuidigeSite.naam, fontSize = 14.sp, color = Grijs, fontWeight = FontWeight.Medium)
+                    }
                 }
                 if (vm.bezig) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                 else IconButton(onClick = { vm.laadMeldingen() }) {
