@@ -166,6 +166,7 @@
       <button type="button" id="volgende" onclick="gaNaar(7)" title="Volgende week">▶</button>
     </div>
     <button type="button" class="nu" id="deze" onclick="gaNaar(0, true)">Deze week</button>
+    <select id="sitekeuze" onchange="kiesSite(this.value)" hidden aria-label="Site"></select>
     <select id="loc" onchange="teken()"><option value="">Alle locaties</option></select>
     <input id="zoek" placeholder="Zoek op naam of opmerking…" oninput="teken()">
   </div>
@@ -393,8 +394,11 @@
           if (D && !bezoek) return;   // stil verder proberen bij de volgende ronde
           toonLogin(m.replace(/^Error:\s*/, ''));
         })
-        .dashboardGegevens(idToken, weekVan, !!bezoek);
+        .dashboardGegevens(idToken, weekVan, !!bezoek, siteKeuze === undefined ? null : siteKeuze);
     }
+    /* Site kiezen (bv. alleen Aarschot). De server onthoudt de keuze: volgende keer opent het dashboard zo. */
+    var siteKeuze;   // undefined = de onthouden keuze van de server gebruiken
+    function kiesSite(code) { siteKeuze = code; $('loc').value = ''; laad(false); }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function twee(n) { return ('0' + n).slice(-2); }
     function uur(ms) { var d = new Date(ms); return twee(d.getHours()) + ':' + twee(d.getMinutes()); }
@@ -410,6 +414,14 @@
     function wanneer(ms) { return ms ? kort(ms) + ' ' + uur(ms) : ''; }
 
     function toonKop() {
+    var sk = $('sitekeuze'), meer = D.sites && D.sites.length > 1;
+    sk.hidden = !meer;
+    if (meer) {
+      sk.innerHTML = '<option value="">Alle sites</option>' + D.sites.map(function (s) {
+        return '<option value="' + esc(s.code) + '">' + esc(s.naam) + ' (' + esc(s.code) + ')</option>';
+      }).join('');
+      sk.value = D.siteKeuze || '';
+    }
     $('weektitel').textContent = 'Week ' + weeknr(D.vanaf) + ' · ' + kort(D.vanaf) + ' – ' + kort(D.tot - 86400000) + ' ' + new Date(D.vanaf).getFullYear();
     $('bij').textContent = 'Bijgewerkt ' + uur(D.gemaakt) + (D.dezeWeek ? ' · vernieuwt elke minuut' : '');
     $('volgende').disabled = D.dezeWeek;
@@ -604,6 +616,7 @@
         var vorige = $('v-site').value;
         $('v-site').innerHTML = D.sites.map(function (s) { return '<option value="' + esc(s.code) + '">' + esc(s.naam) + ' (' + esc(s.code) + ')</option>'; }).join('');
         if (vorige) $('v-site').value = vorige;
+        else if (D.siteKeuze) $('v-site').value = D.siteKeuze;   // nieuwe QR standaard op de gekozen site
       }
       // Bestaande QR met een afwijkende naam houdt die als eigen naam
       var oudAuto = [l.ruimte, l.gebouw, l.verdieping, [l.plaats, l.nummer].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
