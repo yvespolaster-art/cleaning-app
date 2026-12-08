@@ -391,8 +391,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { try { locaties = prefs.api().locaties() } catch (_: Exception) { locatiesGeladen = false } }
     }
 
+    /** QR-codes openen de scanpagina op Firebase Hosting (zonder Google-balk). */
+    private val qrBasis = "https://colastock-dadcc.web.app/cleaning/"
+
     fun scanLink(id: String): String {
-        val basis = prefs.url.trim()
+        val basis = qrBasis
         return basis + (if (basis.contains("?")) "&" else "?") + "loc=" + URLEncoder.encode(id, "UTF-8")
     }
 
@@ -438,7 +441,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Link voor de overzichts-QR (bv. in het bureau): opent de open meldingen in de app. */
     fun overzichtLink(): String {
-        val basis = prefs.url.trim()
+        val basis = qrBasis
         return basis + (if (basis.contains("?")) "&" else "?") + "overzicht=1"
     }
 

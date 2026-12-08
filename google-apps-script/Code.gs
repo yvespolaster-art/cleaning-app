@@ -130,6 +130,10 @@ var FIREBASE_API_KEY = 'AIzaSyAPqb-_8X9sLr_kefD8o7OdOEfSlieiyRA';
 /** Vaste link van de web-app (de implementatie die de app en de QR-codes gebruiken). */
 var WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzF0MFCIRiDOEi1-A5j4P00APBKe4PDUEojaTAy1AOC3NZdGHDCxAUrwdtL0qe_7P3QEg/exec';
 
+/** Openbare scanpagina's op Firebase Hosting (zonder Google-balk). Nieuwe QR-codes wijzen hierheen;
+ *  oude QR-codes met WEB_APP_URL?loc=... blijven ook werken. */
+var FIREBASE_URL = 'https://colastock-dadcc.web.app/cleaning/';
+
 /** Sodexo-logo onderaan het scanformulier. */
 var SODEXO_LOGO = 'https://raw.githubusercontent.com/yvespolaster-art/cleaning-app/main/logos/sodexo.png';
 var YP_LOGO = 'https://raw.githubusercontent.com/yvespolaster-art/cleaning-app/main/logos/yp.png';
@@ -193,12 +197,43 @@ function toonGegevens() {
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.action) return api_(p);
+  if (p.html === '1') return paginaAlsJson_(p);
   if (p.privacy) return privacyPagina_(p.taal);
   if (p.loc) return scanPagina_(p.loc);
   if (p.dash || p.dashboard || p.uitnodiging) return dashboardPagina_(p);
   if (p.overzicht) return overzichtPagina_(p);
   if (p.voorbeeld === 'registratie') return registratiePagina_({ id: 'voorbeeld', naam: 'Voorbeeld · WC dames · Gelijkvloers' });
   return HtmlService.createHtmlOutput('<p style="font-family:sans-serif">Cleaning app is actief.</p>');
+}
+
+/** Firebase-pagina vraagt de HTML op (brug.js); links naar de privacyverklaring wijzen dan ook naar Firebase. */
+function paginaAlsJson_(p) {
+  try {
+    var uit = null;
+    if (p.privacy) uit = privacyPagina_(p.taal);
+    else if (p.loc) uit = scanPagina_(p.loc);
+    else if (p.overzicht) uit = overzichtPagina_(p);
+    else if (p.voorbeeld === 'registratie') uit = registratiePagina_({ id: 'voorbeeld', naam: 'Voorbeeld · WC dames · Gelijkvloers' });
+    if (!uit) return json_({ ok: false, error: 'Onbekende pagina' });
+    var html = uit.getContent().split(PRIVACY_URL).join(FIREBASE_URL + '?privacy=1');
+    return json_({ ok: true, data: { title: uit.getTitle(), html: html } });
+  } catch (err) {
+    return json_({ ok: false, error: String((err && err.message) || err) });
+  }
+}
+
+/** Oproepen vanuit de Firebase-pagina's (vervangt google.script.run). Alleen deze openbare functies. */
+function doPost(e) {
+  try {
+    var b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var toegelaten = { verstuurMelding: verstuurMelding, verstuurRegistratie: verstuurRegistratie,
+      overzichtData: overzichtData, oplossenWeb: oplossenWeb };
+    var fn = Object.prototype.hasOwnProperty.call(toegelaten, b.fn) ? toegelaten[b.fn] : null;
+    if (!fn) return json_({ ok: false, error: 'Onbekende actie' });
+    return json_({ ok: true, data: fn.apply(null, Array.isArray(b.args) ? b.args : []) });
+  } catch (err) {
+    return json_({ ok: false, error: String((err && err.message) || err) });
+  }
 }
 
 function api_(p) {
@@ -1009,7 +1044,7 @@ function dashboardGegevens(idToken, week, bezoek) {
 function dashQrs_(br) {
   return binnen_(br, locaties_()).map(function (l) {
     var o = {}; for (var k in l) o[k] = l[k];
-    o.link = WEB_APP_URL + '?loc=' + encodeURIComponent(l.id);
+    o.link = FIREBASE_URL + '?loc=' + encodeURIComponent(l.id);
     return o;
   });
 }
@@ -1162,7 +1197,7 @@ function beheer_(g) {
     .sort(function (a, b) { return a.naam.localeCompare(b.naam); })
     .map(function (b) {
       return { id: b.id, naam: b.naam, sites: b.sites.map(function (s) {
-        return { code: s.code, naam: s.naam, overzicht: WEB_APP_URL + '?overzicht=1&site=' + encodeURIComponent(s.code) };
+        return { code: s.code, naam: s.naam, overzicht: FIREBASE_URL + '?overzicht=1&site=' + encodeURIComponent(s.code) };
       }) };
     });
   var nu = Date.now();
