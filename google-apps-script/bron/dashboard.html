@@ -101,6 +101,19 @@
   .voet { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; padding: 10px 24px 28px; }
   .voet img { height: 40px; border-radius: 8px; }
   #afdruk { display: none; }
+  .uitn { background: #E6F4F1; border-radius: 12px; padding: 10px 12px; font-size: 13px; text-align: center; color: #0B4F56; }
+  .uitn.fout { background: #FEF3F2; color: #B42318; }
+  .bkaart h2 { flex-wrap: wrap; }
+  .bkaart h2 .klein, .klein { font-size: 13px; font-weight: 600; color: #0B6E78; background: none; border: none; cursor: pointer; text-decoration: underline; padding: 0; font-family: inherit; }
+  .rij { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .rij input { min-width: 0; width: 160px; }
+  .rij button, .bknop { height: 38px; border-radius: 10px; border: 1px solid #D5D9DE; background: #fff; font: inherit; font-weight: 600; padding: 0 14px; cursor: pointer; }
+  .bknop.hoofd, .rij button.hoofd { background: #0B6E78; color: #fff; border-color: #0B6E78; }
+  .bknop.rood { color: #B42318; }
+  .bknop.mini { height: 30px; padding: 0 10px; font-size: 12px; }
+  .sub { margin: 14px 0 4px; font-size: 14px; color: #56606B; }
+  .code { font-family: ui-monospace, Menlo, monospace; font-weight: 700; background: #F0F2F4; padding: 2px 8px; border-radius: 6px; }
+  .linkvak { background: #F3F5F7; border-radius: 10px; padding: 10px 12px; font-size: 12px; word-break: break-all; }
   @media print {
     @page { size: A4; margin: 0; }
     body { background: #fff; }
@@ -120,12 +133,15 @@
     <div class="login">
       <img src="<?= sodexoLogo ?>" alt="Sodexo">
       <h2>Cleaning Melding · Dashboard</h2>
-      <p>Log in met je account van de app (e-mail en wachtwoord)</p>
+      <p id="loginuitleg">Log in met je account van de app (e-mail en wachtwoord)</p>
+      <div class="uitn" id="uitn" hidden></div>
+      <input id="naamnieuw" placeholder="Voornaam en naam" autocomplete="name" hidden>
       <input id="email" type="email" placeholder="E-mailadres" autocomplete="username">
       <input id="ww" type="password" placeholder="Wachtwoord" autocomplete="current-password" onkeydown="if (event.key === 'Enter') login()">
       <div class="fout" id="loginfout"></div>
       <button type="button" class="knop" id="loginknop" onclick="login()">Inloggen</button>
       <a href="<?= privacyUrl ?>" target="_blank" rel="noopener">Privacyverklaring</a>
+      <a id="wisselnieuw" onclick="wisselNieuw()" hidden>Nog geen account? Account aanmaken</a>
       <a onclick="vergeten()">Wachtwoord vergeten of log je in de app in met Google?</a>
       <div class="yp"><img src="<?= ypLogo ?>" alt="YP Software Solutions"><span>Een app van YP Software Solutions</span></div>
     </div>
@@ -142,6 +158,7 @@
     <div class="tabs" id="tabs">
       <button type="button" id="tab-m" class="aan" onclick="toonTab('m')">Overzicht</button>
       <button type="button" id="tab-q" onclick="toonTab('q')">QR-codes</button>
+      <button type="button" id="tab-b" onclick="toonTab('b')" hidden>Bedrijven</button>
     </div>
     <div class="week">
       <button type="button" onclick="gaNaar(-7)" title="Vorige week">◀</button>
@@ -165,6 +182,7 @@
       <div id="qrlijst"></div>
     </div>
   </div>
+  <div class="wrap" id="bwrap" hidden></div>
   <div class="wrap" id="overzicht">
     <div class="kaart" id="meldkaart">
       <h2><span class="stip" style="background:#E8590C"></span>Meldingen <span class="tel" id="tel-m"></span></h2>
@@ -187,6 +205,8 @@
   <div class="modal" id="qrvenster" hidden onclick="if (event.target === this) sluitVenster()">
     <div class="venster" role="dialog" aria-modal="true" aria-labelledby="vtitel">
       <h3 id="vtitel">Nieuwe QR-code</h3>
+      <label for="v-site" id="v-sitelabel">Site</label>
+      <select id="v-site"></select>
       <label>Afdeling</label>
       <div class="chips" id="v-soort"></div>
       <label for="v-gebouw">Gebouw / hal (niet verplicht)</label>
@@ -223,12 +243,45 @@
     </div>
   </div>
 
+  <div class="modal" id="uvenster" hidden onclick="if (event.target === this) this.hidden = true">
+    <div class="venster" role="dialog" aria-modal="true" aria-labelledby="utitel">
+      <h3 id="utitel">Iemand uitnodigen</h3>
+      <div id="u-form">
+        <label for="u-rol" id="u-rollabel">Rol</label>
+        <select id="u-rol" onchange="uSites()" style="width:100%">
+          <option value="Gebruiker">Gebruiker – ziet alleen zijn eigen site</option>
+          <option value="Bedrijfsadmin">Bedrijfsadmin – ziet alle sites van dit bedrijf en nodigt zelf mensen uit</option>
+        </select>
+        <label for="u-site">Site</label>
+        <select id="u-site" style="width:100%"></select>
+        <label for="u-email">E-mailadres (niet verplicht)</label>
+        <input id="u-email" type="email" placeholder="Leeg = iedereen met de link kan hem gebruiken">
+        <div class="vfout" id="u-fout"></div>
+        <div class="vknoppen">
+          <button type="button" onclick="$('uvenster').hidden = true">Annuleren</button>
+          <button type="button" class="hoofd" id="u-maak" onclick="uitnodigingMaken()">Uitnodiging maken</button>
+        </div>
+      </div>
+      <div id="u-klaar" hidden>
+        <p style="margin:0" id="u-tekst"></p>
+        <div class="linkvak" id="u-link"></div>
+        <div class="vknoppen">
+          <button type="button" onclick="kopieerTekst($('u-link').textContent)">Kopiëren</button>
+          <button type="button" class="hoofd" onclick="deelUitnodiging(U.nieuw)">Delen…</button>
+          <button type="button" onclick="$('uvenster').hidden = true">Klaar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="gekopieerd" id="melding" hidden></div>
   <div id="afdruk"></div>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script>
     var KEY = <?!= JSON.stringify(apiKey) ?>;
     var D = null, idToken = '', verversToken = '', weekVan = '';
+    var UITN = <?!= uitnodigingJson ?>;   // { code, info } als de pagina via een uitnodigingslink geopend werd
+    var nieuwAccount = false;
     function $(id) { return document.getElementById(id); }
     function bewaar(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { } }
     function lees(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -236,7 +289,8 @@
     var FOUTEN = {
       INVALID_LOGIN_CREDENTIALS: 'E-mail of wachtwoord klopt niet.', INVALID_PASSWORD: 'E-mail of wachtwoord klopt niet.',
       EMAIL_NOT_FOUND: 'Geen account met dit e-mailadres.', USER_DISABLED: 'Dit account is uitgeschakeld.',
-      TOO_MANY_ATTEMPTS_TRY_LATER: 'Te veel pogingen. Probeer het later opnieuw.', INVALID_EMAIL: 'Ongeldig e-mailadres.'
+      TOO_MANY_ATTEMPTS_TRY_LATER: 'Te veel pogingen. Probeer het later opnieuw.', INVALID_EMAIL: 'Ongeldig e-mailadres.',
+      EMAIL_EXISTS: 'Er bestaat al een account met dit e-mailadres. Log gewoon in.', WEAK_PASSWORD: 'Kies een wachtwoord van minstens 6 tekens.'
     };
     function firebase(pad, body, vorm) {
       return fetch('https://' + pad + 'key=' + KEY, {
@@ -251,10 +305,60 @@
     function login() {
       var e = $('email').value.trim(), w = $('ww').value;
       if (!e || !w) { $('loginfout').textContent = 'Vul je e-mail en wachtwoord in.'; return; }
+      if (nieuwAccount) { maakAccount(e, w); return; }
       $('loginknop').disabled = true; $('loginknop').textContent = 'Bezig…'; $('loginfout').textContent = '';
       firebase('identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?', { email: e, password: w, returnSecureToken: true })
-        .then(function (j) { idToken = j.idToken; verversToken = j.refreshToken; bewaar('dashRT', verversToken); laad(true); })
+        .then(function (j) { idToken = j.idToken; verversToken = j.refreshToken; bewaar('dashRT', verversToken); naLogin(); })
         .catch(function (err) { toonLogin(err.message); });
+    }
+
+    /* ---------- Uitnodiging: account maken en gebruiken ---------- */
+    function toonUitnodiging() {
+      if (!UITN) return;
+      var i = UITN.info || {};
+      $('uitn').hidden = false;
+      $('uitn').classList.toggle('fout', !i.geldig);
+      $('uitn').innerHTML = i.geldig
+        ? 'Je bent uitgenodigd als <b>' + esc(i.rol === 'Bedrijfsadmin' ? 'beheerder' : 'gebruiker') + '</b> voor <b>' + esc((i.bedrijf + ' ' + (i.site || '')).trim()) + '</b>.<br>Maak een account of log in met je bestaande account.'
+        : esc(i.fout || 'Deze uitnodiging is niet geldig.');
+      if (i.geldig) { $('wisselnieuw').hidden = false; if (i.email) $('email').value = i.email; }
+    }
+    function wisselNieuw() {
+      nieuwAccount = !nieuwAccount;
+      $('naamnieuw').hidden = !nieuwAccount;
+      $('loginknop').textContent = nieuwAccount ? 'Account aanmaken' : 'Inloggen';
+      $('wisselnieuw').textContent = nieuwAccount ? 'Ik heb al een account: inloggen' : 'Nog geen account? Account aanmaken';
+      $('ww').setAttribute('autocomplete', nieuwAccount ? 'new-password' : 'current-password');
+      $('ww').placeholder = nieuwAccount ? 'Kies een wachtwoord (minstens 6 tekens)' : 'Wachtwoord';
+      $('loginfout').textContent = '';
+    }
+    function maakAccount(e, w) {
+      var naam = $('naamnieuw').value.trim();
+      if (!naam) { $('loginfout').textContent = 'Vul je voornaam en naam in.'; return; }
+      $('loginknop').disabled = true; $('loginknop').textContent = 'Bezig…'; $('loginfout').textContent = '';
+      var tk = '';
+      firebase('identitytoolkit.googleapis.com/v1/accounts:signUp?', { email: e, password: w, returnSecureToken: true })
+        .then(function (j) { tk = j.idToken; return firebase('identitytoolkit.googleapis.com/v1/accounts:update?', { idToken: tk, displayName: naam, returnSecureToken: false }); })
+        .then(function () { return firebase('identitytoolkit.googleapis.com/v1/accounts:sendOobCode?', { requestType: 'VERIFY_EMAIL', idToken: tk }); })
+        .then(function () {
+          wisselNieuw(); $('ww').value = '';
+          $('loginknop').disabled = false;
+          $('uitn').classList.remove('fout');
+          $('uitn').innerHTML = '<b>Bijna klaar!</b> Je kreeg een mail op ' + esc(e) + '. Klik op de link in die mail (kijk ook bij spam) en log daarna hier in. Laat deze pagina open of open de uitnodigingslink opnieuw.';
+        })
+        .catch(function (err) { $('loginknop').disabled = false; $('loginknop').textContent = 'Account aanmaken'; $('loginfout').textContent = err.message; });
+    }
+    /** Na het inloggen: eerst de uitnodiging gebruiken (als die er is), dan het dashboard laden. */
+    function naLogin() {
+      if (!UITN || !UITN.info || !UITN.info.geldig || UITN.klaar) { laad(true); return; }
+      google.script.run
+        .withSuccessHandler(function (res) {
+          UITN.klaar = true;
+          if (res && !res.al) setTimeout(function () { toast('Welkom! Je account is actief voor ' + res.waar + '. Je kan nu ook inloggen in de app.'); }, 800);
+          laad(true);
+        })
+        .withFailureHandler(function (e) { toonLogin(String((e && e.message) || e).replace(/^Error:\s*/, '')); })
+        .dashUitnodigingGebruiken(idToken, UITN.code);
     }
     function vergeten() {
       var e = $('email').value.trim();
@@ -269,7 +373,7 @@
     }
     function toonLogin(fout) {
       $('dashboard').hidden = true; $('loginscherm').hidden = false;
-      $('loginknop').disabled = false; $('loginknop').textContent = 'Inloggen';
+      $('loginknop').disabled = false; $('loginknop').textContent = nieuwAccount ? 'Account aanmaken' : 'Inloggen';
       $('loginfout').textContent = fout || '';
     }
     function uitloggen() { bewaar('dashRT', ''); idToken = verversToken = ''; toonLogin(''); }
@@ -357,10 +461,12 @@
     var regAan = true;   // aan/uit gebeurt in de app
     function toonTab(t) {
       tab = t;
-      ['m', 'q'].forEach(function (x) { $('tab-' + x).classList.toggle('aan', x === t); });
-      $('overzicht').hidden = t === 'q'; $('qrwrap').hidden = t !== 'q';
-      var w = document.querySelector('.week'); w.hidden = t === 'q'; $('deze').hidden = t === 'q' || D.dezeWeek;
+      ['m', 'q', 'b'].forEach(function (x) { $('tab-' + x).classList.toggle('aan', x === t); });
+      $('overzicht').hidden = t !== 'm'; $('qrwrap').hidden = t !== 'q'; $('bwrap').hidden = t !== 'b';
+      var w = document.querySelector('.week'); w.hidden = t !== 'm'; $('deze').hidden = t !== 'm' || D.dezeWeek;
+      $('loc').hidden = t === 'b'; $('zoek').hidden = t === 'b';
       if (t === 'q') tekenQr();
+      if (t === 'b') tekenBeheer();
     }
     var KLEUR = { Sanitair: '#1B8A4B', Registratie: '#C62828', Vergaderzaal: '#1E5BB8', Bureau: '#17202A' };
     function kleurVan(l) { return l.kleur || (D && D.kleuren && D.kleuren[l.soort]) || KLEUR[l.soort]; }
@@ -492,6 +598,13 @@
       ['gebouw', 'verdieping', 'ruimte', 'nummer'].forEach(function (k) { $('v-' + k).value = l[k] || ''; });
       $('v-fout').textContent = ''; $('v-opslaan').disabled = false; $('v-opslaan').textContent = 'Opslaan';
       $('v-koppel').checked = true;
+      var meerSites = !l.id && D.sites && D.sites.length > 1;
+      $('v-site').hidden = $('v-sitelabel').hidden = !meerSites;
+      if (meerSites) {
+        var vorige = $('v-site').value;
+        $('v-site').innerHTML = D.sites.map(function (s) { return '<option value="' + esc(s.code) + '">' + esc(s.naam) + ' (' + esc(s.code) + ')</option>'; }).join('');
+        if (vorige) $('v-site').value = vorige;
+      }
       // Bestaande QR met een afwijkende naam houdt die als eigen naam
       var oudAuto = [l.ruimte, l.gebouw, l.verdieping, [l.plaats, l.nummer].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
       V.eigenNaam = (l.id && l.naam && l.naam !== maakNaam() && l.naam !== oudAuto) ? l.naam : null;
@@ -550,6 +663,7 @@
       var p = { id: V.id || '', soort: V.soort, naam: (V.eigenNaam || '').trim() || maakNaam(), keuzes: JSON.stringify(V.keuzes || []), kleur: V.kleur || '', ookRegistratie: $('v-koppel').checked ? '1' : '0' };
       ['gebouw', 'verdieping', 'ruimte', 'nummer'].forEach(function (k) { p[k] = $('v-' + k).value.trim(); });
       p.plaats = '';   // plaats (wasbak, deur, ...) wordt niet meer gevraagd
+      if (!V.id && !$('v-site').hidden) p.site = $('v-site').value;
       if (!p.ruimte) { $('v-fout').textContent = 'Vul de ruimte in.'; return; }
       $('v-opslaan').disabled = true; $('v-opslaan').textContent = 'Opslaan…'; $('v-fout').textContent = '';
       metToken(function (fout) {
@@ -587,8 +701,10 @@
     }
 
     function teken() {
-      $('tabs').hidden = !D.qrs;
-      if (tab === 'q' && !D.qrs) tab = 'm';
+      $('tabs').hidden = !D.qrs && !D.beheer;
+      $('tab-q').hidden = !D.qrs; $('tab-b').hidden = !D.beheer;
+      if ((tab === 'q' && !D.qrs) || (tab === 'b' && !D.beheer)) toonTab('m');
+      if (tab === 'b') { if (!bezigInBeheer()) tekenBeheer(); return; }
       $('regkaart').hidden = !D.registraties || !regAan;
       if (tab === 'q') { tekenQr(); return; }
       var m = filter(D.meldingen), r = filter(D.registraties || []);
@@ -613,9 +729,176 @@
             D.taken.map(function (t) { return '<td class="v">' + (x.taken.indexOf(t.k) >= 0 ? '✓' : '') + '</td>'; }).join('') + '</tr>';
         }) + '</table>' : '<p class="leeg">Nog geen registraties deze week. Ze verschijnen zodra de kuisploeg een rode Registratie-QR scant.</p>';
     }
+
+    /* ---------- Tabblad Bedrijven: bedrijven, sites, uitnodigingen en gebruikers ---------- */
+    var U = { bedrijfId: '', nieuw: null };
+    function foutTekst(e) { return String((e && e.message) || e).replace(/^Error:\s*/, ''); }
+    /** Roept een functie in Code.gs aan met een vers inlogbewijs. */
+    function bserver(fn, args, ok, fout) {
+      metToken(function (f) {
+        if (f) { fout(f); return; }
+        var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { fout(foutTekst(e)); });
+        r[fn].apply(r, [idToken].concat(args));
+      });
+    }
+    function bezigInBeheer() { var a = document.activeElement; return a && $('bwrap').contains(a) && /INPUT|SELECT/.test(a.tagName); }
+    function nieuwBeheer(b) { D.beheer = b; tekenBeheer(); }
+    function bedrijfVan(id) { return D.beheer.bedrijven.filter(function (b) { return b.id === id; })[0]; }
+    function datum(ms) { var d = new Date(ms); return d.getDate() + ' ' + MAANDEN[d.getMonth()]; }
+
+    function siteOpties(sites, gekozen, leegTekst) {
+      return (leegTekst ? '<option value="">' + esc(leegTekst) + '</option>' : '') + sites.map(function (s) {
+        return '<option value="' + esc(s.code) + '"' + (s.code === gekozen ? ' selected' : '') + '>' + esc(s.naam) + ' (' + esc(s.code) + ')</option>';
+      }).join('');
+    }
+    function gebruikerRij(u, sites, superadmin, leegTekst) {
+      return '<tr><td>' + esc(u.naam) + '<br><small style="color:#56606B">' + esc(u.email) + '</small></td>' +
+        '<td>' + (u.status === 'Actief' ? '<span class="pil ok">Actief</span>' : '<span class="pil open">' + esc(u.status) + '</span>') + '</td>' +
+        '<td><select data-email="' + esc(u.email) + '" data-veld="site" onchange="gebruikerZetten(this)">' + siteOpties(sites, u.site, leegTekst) + '</select></td>' +
+        '<td>' + (superadmin
+          ? '<select data-email="' + esc(u.email) + '" data-veld="rol" onchange="gebruikerZetten(this)">' +
+            ['Gebruiker', 'Bedrijfsadmin'].map(function (r) { return '<option' + ((u.rol === r || (r === 'Gebruiker' && u.rol !== 'Bedrijfsadmin')) ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>'
+          : esc(u.rol === 'Bedrijfsadmin' ? 'Bedrijfsadmin' : 'Gebruiker')) + '</td></tr>';
+    }
+
+    function tekenBeheer() {
+      var B = D.beheer;
+      if (!B) { $('bwrap').innerHTML = ''; return; }
+      var html = '';
+      if (B.superadmin) {
+        html += '<div class="kaart"><h2>Bedrijven</h2><p class="uitleg">Voeg een bedrijf toe, geef het één of meer sites (de sitecode is bv. het uitbatingsnummer) en nodig dan iemand uit. ' +
+          'Je deelt de uitnodigingslink zelf via WhatsApp, mail of sms. Elke site ziet alleen zijn eigen meldingen, registraties en QR-codes.</p>' +
+          '<div class="rij"><input id="b-nieuw" placeholder="Naam nieuw bedrijf (bv. Bekaert)" style="width:260px" onkeydown="if (event.key === \'Enter\') bedrijfToevoegen()">' +
+          '<button type="button" class="hoofd" onclick="bedrijfToevoegen()">+ Bedrijf toevoegen</button></div>' +
+          (B.bedrijven.length ? '' : '<p class="leeg">Nog geen bedrijven. Tip: voer één keer <b>startBedrijvenInstellen</b> uit in Apps Script, dan staan Duracell Heist (1460) en Aarschot (0438) er meteen in.</p>') +
+          '</div>';
+      }
+      B.bedrijven.forEach(function (b) {
+        html += '<div class="kaart bkaart"><h2>' + esc(b.naam) +
+          (B.superadmin ? ' <button type="button" class="klein" onclick="bedrijfHernoemen(\'' + esc(b.id) + '\')">Naam wijzigen</button>' : '') + '</h2>';
+        html += '<div class="sub">Sites</div>';
+        html += b.sites.length ? '<table><tr><th>Code</th><th>Naam</th><th>Link kuisploeg-overzicht</th></tr>' + b.sites.map(function (s) {
+          return '<tr><td><span class="code">' + esc(s.code) + '</span></td><td>' + esc(s.naam) + '</td><td>' +
+            '<button type="button" class="bknop mini" onclick="kopieerTekst(\'' + esc(s.overzicht) + '\')">Link kopiëren</button></td></tr>';
+        }).join('') + '</table>' : '<p class="leeg">Nog geen sites.</p>';
+        if (B.superadmin) {
+          html += '<div class="rij"><input id="s-code-' + esc(b.id) + '" placeholder="Sitecode (bv. 0438)" style="width:150px">' +
+            '<input id="s-naam-' + esc(b.id) + '" placeholder="Naam (bv. Aarschot)">' +
+            '<button type="button" onclick="siteToevoegen(\'' + esc(b.id) + '\')">+ Site</button></div>';
+        }
+        html += '<div class="rij"><button type="button" class="bknop hoofd" onclick="openUitnodigen(\'' + esc(b.id) + '\')"' + (b.sites.length ? '' : ' disabled title="Voeg eerst een site toe"') + '>✉ Iemand uitnodigen</button></div>';
+
+        var open = B.uitnodigingen.filter(function (u) { return u.bedrijfId === b.id; });
+        if (open.length) {
+          html += '<div class="sub">Open uitnodigingen</div><table><tr><th>Voor</th><th>Rol</th><th>E-mail</th><th>Geldig tot</th><th></th></tr>' + open.map(function (u) {
+            return '<tr><td>' + esc(u.site ? u.siteNaam : b.naam + ' (alle sites)') + '</td><td>' + esc(u.rol) + '</td><td>' + esc(u.email || 'iedereen met de link') + '</td><td>' + datum(u.verloopt) + '</td><td>' +
+              '<button type="button" class="bknop mini" onclick="deelCode(\'' + esc(u.code) + '\')">Delen</button> ' +
+              '<button type="button" class="bknop mini" onclick="kopieerTekst(\'' + esc(u.link) + '\')">Kopiëren</button> ' +
+              '<button type="button" class="bknop mini rood" onclick="intrekken(\'' + esc(u.code) + '\')">Intrekken</button></td></tr>';
+          }).join('') + '</table>';
+        }
+        var mensen = B.gebruikers.filter(function (u) { return u.bedrijf === b.id; });
+        html += '<div class="sub">Gebruikers (' + mensen.length + ')</div>';
+        html += mensen.length ? '<table><tr><th>Naam</th><th>Status</th><th>Site</th><th>Rol</th></tr>' +
+          mensen.map(function (u) { return gebruikerRij(u, b.sites, B.superadmin, (B.superadmin || u.rol === 'Bedrijfsadmin') ? 'Alle sites van ' + b.naam : ''); }).join('') + '</table>'
+          : '<p class="leeg">Nog niemand. Nodig iemand uit met de knop hierboven.</p>';
+        html += '</div>';
+      });
+      if (B.superadmin) {
+        var zonder = B.gebruikers.filter(function (u) { return !u.bedrijf; });
+        var alleSites = [];
+        B.bedrijven.forEach(function (b) { b.sites.forEach(function (s) { alleSites.push({ code: s.code, naam: b.naam + ' ' + s.naam }); }); });
+        html += '<div class="kaart"><h2>Gebruikers zonder bedrijf <span class="tel">(' + zonder.length + ')</span></h2>' +
+          '<p class="uitleg">Deze mensen zien nog alles, zoals vroeger. Kies een site om ze alleen die site te laten zien.</p>' +
+          (zonder.length ? '<table><tr><th>Naam</th><th>Status</th><th>Site</th><th>Rol</th></tr>' +
+            zonder.map(function (u) { return gebruikerRij(u, alleSites, true, '— Geen bedrijf (ziet alles)'); }).join('') + '</table>' : '<p class="leeg">Iedereen heeft een bedrijf.</p>') +
+          '</div>';
+      }
+      $('bwrap').innerHTML = html;
+    }
+
+    function bedrijfToevoegen() {
+      var naam = $('b-nieuw').value.trim();
+      if (!naam) { toast('Vul de naam van het bedrijf in'); return; }
+      bserver('dashBedrijfOpslaan', [{ naam: naam }], function (b) { nieuwBeheer(b); toast('Bedrijf ' + naam + ' toegevoegd'); }, toast);
+    }
+    function bedrijfHernoemen(id) {
+      var naam = prompt('Nieuwe naam voor ' + bedrijfVan(id).naam + ':', bedrijfVan(id).naam);
+      if (!naam || !naam.trim()) return;
+      bserver('dashBedrijfOpslaan', [{ id: id, naam: naam.trim() }], function (b) { nieuwBeheer(b); toast('Naam gewijzigd'); }, toast);
+    }
+    function siteToevoegen(bid) {
+      var code = $('s-code-' + bid).value.trim(), naam = $('s-naam-' + bid).value.trim();
+      if (!code || !naam) { toast('Vul de sitecode en de naam in'); return; }
+      bserver('dashSiteOpslaan', [{ bedrijfId: bid, code: code, naam: naam }], function (b) { nieuwBeheer(b); toast('Site ' + naam + ' (' + code + ') opgeslagen'); laad(false); }, toast);
+    }
+    function gebruikerZetten(sel) {
+      var email = sel.getAttribute('data-email');
+      var rij = sel.closest('tr');
+      var site = rij.querySelector('select[data-veld="site"]').value;
+      var rolSel = rij.querySelector('select[data-veld="rol"]');
+      var rol = rolSel ? rolSel.value : '';
+      sel.disabled = true;
+      bserver('dashGebruikerSite', [email, site, rol], function (b) { nieuwBeheer(b); toast('Opgeslagen'); }, function (f) { sel.disabled = false; toast(f); tekenBeheer(); });
+    }
+
+    function openUitnodigen(bid) {
+      U.bedrijfId = bid; U.nieuw = null;
+      var b = bedrijfVan(bid);
+      $('utitel').textContent = 'Iemand uitnodigen · ' + b.naam;
+      $('u-rol').value = 'Gebruiker';
+      $('u-rol').hidden = $('u-rollabel').hidden = !D.beheer.superadmin;
+      $('u-email').value = ''; $('u-fout').textContent = '';
+      $('u-maak').disabled = false; $('u-maak').textContent = 'Uitnodiging maken';
+      $('u-form').hidden = false; $('u-klaar').hidden = true;
+      uSites();
+      $('uvenster').hidden = false;
+    }
+    function uSites() {
+      var b = bedrijfVan(U.bedrijfId);
+      var admin = $('u-rol').value === 'Bedrijfsadmin';
+      $('u-site').innerHTML = siteOpties(b.sites, '', admin ? 'Alle sites van ' + b.naam : '');
+    }
+    function uitnodigingMaken() {
+      var p = { bedrijfId: U.bedrijfId, site: $('u-site').value, rol: $('u-rol').hidden ? 'Gebruiker' : $('u-rol').value, email: $('u-email').value.trim() };
+      $('u-maak').disabled = true; $('u-maak').textContent = 'Bezig…'; $('u-fout').textContent = '';
+      bserver('dashUitnodigen', [p], function (b) {
+        U.nieuw = b.nieuw; D.beheer = b; tekenBeheer();
+        $('u-form').hidden = true; $('u-klaar').hidden = false;
+        $('u-tekst').innerHTML = 'Uitnodiging klaar voor <b>' + esc(b.nieuw.waar) + '</b> (' + esc(b.nieuw.rol) + '), geldig tot ' + datum(b.nieuw.verloopt) + '. Deel deze link:';
+        $('u-link').textContent = b.nieuw.link;
+      }, function (f) { $('u-fout').textContent = f; $('u-maak').disabled = false; $('u-maak').textContent = 'Uitnodiging maken'; });
+    }
+    function deelTekst(n) {
+      return 'Je bent uitgenodigd voor Cleaning Melding (' + n.waar + '). Open deze link, maak je account en je kan meteen aan de slag:\n' + n.link;
+    }
+    function deelUitnodiging(n) {
+      if (!n) return;
+      if (navigator.share) { navigator.share({ title: 'Uitnodiging Cleaning Melding', text: deelTekst(n) }).catch(function () { }); return; }
+      location.href = 'mailto:?subject=' + encodeURIComponent('Uitnodiging Cleaning Melding') + '&body=' + encodeURIComponent(deelTekst(n));
+    }
+    function deelCode(code) {
+      var u = D.beheer.uitnodigingen.filter(function (x) { return x.code === code; })[0];
+      if (u) deelUitnodiging({ link: u.link, waar: u.site ? u.siteNaam : bedrijfVan(u.bedrijfId).naam });
+    }
+    function intrekken(code) {
+      if (!confirm('Deze uitnodiging intrekken? De link werkt daarna niet meer.')) return;
+      bserver('dashUitnodigingIntrekken', [code], function (b) { nieuwBeheer(b); toast('Uitnodiging ingetrokken'); }, toast);
+    }
+    function kopieerTekst(tekst) {
+      var klaar = function () { toast('Link gekopieerd'); };
+      var reserve = function () {
+        var t = document.createElement('textarea'); t.value = tekst; document.body.appendChild(t); t.select();
+        try { document.execCommand('copy'); klaar(); } catch (e) { prompt('Kopieer deze link:', tekst); }
+        t.remove();
+      };
+      if (navigator.clipboard) navigator.clipboard.writeText(tekst).then(klaar, reserve); else reserve();
+    }
+
     // Start: onthouden login gebruiken, anders het inlogscherm
+    toonUitnodiging();
     verversToken = lees('dashRT');
-    if (verversToken) { $('loginknop').disabled = true; $('loginknop').textContent = 'Bezig…'; nieuwToken().then(function () { laad(true); }, function () { toonLogin(''); }); }
+    if (verversToken) { $('loginknop').disabled = true; $('loginknop').textContent = 'Bezig…'; nieuwToken().then(function () { naLogin(); }, function () { toonLogin(''); }); }
     setInterval(function () { if (D && idToken) laad(false); }, 60000);
   </script>
 </body>
