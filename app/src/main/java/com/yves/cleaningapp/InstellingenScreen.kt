@@ -82,6 +82,20 @@ fun InstellingenScreen(vm: AppViewModel) {
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
             )
             Text(Auth.email, color = Grijs, fontSize = 13.sp)
+            // Op welke site zit je? bv. Duracell Heist · 1460
+            Text(if (HuidigeSite.sites.size > 1) "Jouw sites" else "Jouw site", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            if (HuidigeSite.sites.isEmpty()) {
+                Text(HuidigeSite.naam.ifBlank { "Nog geen site gekoppeld" }, color = Grijs, fontSize = 14.sp)
+            }
+            HuidigeSite.sites.forEach { (code, naam) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("📍 $naam", fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text(
+                        code, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Teal,
+                        modifier = Modifier.background(Teal.copy(alpha = 0.12f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
+                    )
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = { vm.profielOpslaan(voornaam, achternaam) },

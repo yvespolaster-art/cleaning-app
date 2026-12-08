@@ -150,6 +150,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         magRegistraties = s.registraties
         if (s.site.isNotBlank()) { HuidigeSite.naam = s.site; prefs.site = s.site }
         HuidigeSite.meerdere = s.meerdereSites
+        if (s.sites.isNotEmpty()) HuidigeSite.sites = s.sites
         if (s.naam.isNotBlank()) prefs.naam = s.naam
         if (s.email.isNotBlank()) prefs.email = s.email
         val vn = s.voornaam.ifBlank { s.naam.substringBefore(' ') }

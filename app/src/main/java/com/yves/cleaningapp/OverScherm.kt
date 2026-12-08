@@ -27,6 +27,7 @@ val versies = listOf(
     Versie(
         "1.${BuildConfig.VERSION_CODE}", "8 december 2026", listOf(
             "Bovenaan elk scherm staat nu je site, bv. Duracell Aarschot; zie je meerdere sites, dan staat de site ook bij elke melding",
+            "In Instellingen zie je op welke site je zit, met de sitecode (bv. Duracell Heist · 1460)",
         ),
     ),
     Versie(

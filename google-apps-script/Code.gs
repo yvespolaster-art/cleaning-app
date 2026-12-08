@@ -350,7 +350,12 @@ function metMeldingen_(s, p) {
   var g = null;
   if (s.status === 'Actief') { try { g = controleer_(s.email); s.registraties = g.registraties; } catch (e) { } }
   if (p.met === 'meldingen' && g) s.meldingen = binnen_(bereik_(g), meldingen_(true, Number(p.since) || 0));
-  if (g) { var si = siteLabel_(g); s.site = si.naam; s.meerdereSites = si.meerdere; }
+  if (g) {
+    var si = siteLabel_(g); s.site = si.naam; s.meerdereSites = si.meerdere;
+    // Voor Instellingen: op welke site(s) zit je, met de sitecode (bv. Duracell Heist · 1460)
+    var br = bereik_(g);
+    s.sites = (br || Object.keys(sitesData_().sites)).map(function (c) { return { code: c, naam: siteNaam_(c) }; });
+  }
   return s;
 }
 

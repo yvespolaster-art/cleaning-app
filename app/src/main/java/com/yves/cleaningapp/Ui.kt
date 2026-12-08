@@ -158,6 +158,8 @@ object HuidigeSite {
     var naam by mutableStateOf("")
     /** Meerdere sites zichtbaar: dan staat de site ook bij elke melding. */
     var meerdere by mutableStateOf(false)
+    /** Code + naam van elke site van deze gebruiker (voor Instellingen). */
+    var sites by mutableStateOf<List<Pair<String, String>>>(emptyList())
 }
 
 @Composable

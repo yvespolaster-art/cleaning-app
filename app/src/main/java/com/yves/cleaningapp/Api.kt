@@ -68,6 +68,8 @@ data class LoginStatus(
     val site: String = "",
     /** Ziet deze gebruiker meldingen van meer dan één site? Dan staat de site bij elke melding. */
     val meerdereSites: Boolean = false,
+    /** De sites van deze gebruiker met hun code, bv. Duracell Heist · 1460. */
+    val sites: List<Pair<String, String>> = emptyList(),
 )
 
 fun Melding.naarJson(): JSONObject = JSONObject()
@@ -174,6 +176,9 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         o.optBoolean("registraties", true),
         o.optJSONArray("meldingen")?.let { arr -> (0 until arr.length()).map { melding(arr.getJSONObject(it)) } },
         o.optString("site", ""), o.optBoolean("meerdereSites", false),
+        o.optJSONArray("sites")?.let { arr ->
+            (0 until arr.length()).map { arr.getJSONObject(it).let { s -> s.optString("code") to s.optString("naam") } }
+        } ?: emptyList(),
     )
 
     /** Inloggen; geeft meteen ook de open meldingen (en die sinds [sinds]) mee. */
