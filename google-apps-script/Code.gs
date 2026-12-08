@@ -206,7 +206,10 @@ function api_(p) {
     var ik = wieIsHet_(p.token);   // controleert de Firebase-login
     switch (p.action) {
       case 'aanmelden':
-        return json_({ ok: true, data: metMeldingen_(aanmelden_(ik), p) });
+        return json_({ ok: true, data: metMeldingen_(aanmelden_(ik, p.code), p) });
+      case 'uitnodiging':   // sitenummer, uitnodigingscode of -link ingeven in de app (bv. op het wachtscherm)
+        if (!codeUitTekst_(p.code)) throw new Error('Vul een uitbatingsnummer of uitnodigingscode in.');
+        return json_({ ok: true, data: metMeldingen_(aanmelden_(ik, p.code), p) });
       case 'status':
         return json_({ ok: true, data: metMeldingen_(status_(ik.email), p) });
       case 'afmelden':
@@ -329,7 +332,26 @@ function zoekGebruiker_(t, email) {
   return -1;
 }
 
-function aanmelden_(ik) {
+/**
+ * Wat de gebruiker in de app ingaf bij "Sitenummer of uitnodigingscode":
+ * een link met ?uitnodiging=..., een uitnodigingscode of een sitenummer (bv. 1460).
+ */
+function codeUitTekst_(tekst) {
+  var t = String(tekst || '').trim();
+  var m = t.match(/uitnodiging=([A-Za-z0-9]+)/);
+  if (m) t = m[1];
+  return t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+}
+
+function aanmelden_(ik, code) {
+  code = codeUitTekst_(code);
+  // Uitnodiging: meteen actief met het juiste bedrijf en de juiste site
+  if (code && !siteInfo_(code) && zoekUitnodiging_(code)) {
+    uitnodigingGebruiken_(ik, code);
+    return status_(ik.email);
+  }
+  var gevraagdeSite = code && siteInfo_(code) ? siteInfo_(code) : null;
+  if (code && !gevraagdeSite) throw new Error('Onbekend uitbatingsnummer of uitnodigingscode: ' + code + '. Kijk het na of laat het leeg.');
   var nieuwWachtend = false;
   var res = metSlot_(function () {
     var t = rijen_(TAB_GEBRUIKERS);
@@ -341,19 +363,26 @@ function aanmelden_(ik) {
     if (opruimen) t = rijen_(TAB_GEBRUIKERS);
     var beheerder = isBeheerderMail_(ik.email);
     var i = zoekGebruiker_(t, ik.email);
+    if (gevraagdeSite) kopAanvullen_(TAB_GEBRUIKERS, KOP_GEBRUIKERS);
     if (i < 0) {
       t.sh.appendRow([ik.email, tekst_(ik.naam), tekst_(ik.naam.split(' ')[0]),
-        beheerder ? 'Actief' : 'Wacht', beheerder ? 'Beheerder' : 'Gebruiker', new Date(), new Date(), '']);
+        beheerder ? 'Actief' : 'Wacht', beheerder ? 'Beheerder' : 'Gebruiker', new Date(), new Date(), '', '',
+        (gevraagdeSite && !beheerder) ? gevraagdeSite.bedrijfId : '', tekst_((gevraagdeSite && !beheerder) ? gevraagdeSite.code : '')]);
       nieuwWachtend = !beheerder;
     } else {
       if (beheerder) t.sh.getRange(i + 2, 4, 1, 2).setValues([['Actief', 'Beheerder']]);
       t.sh.getRange(i + 2, 7).setValue(new Date());
+      // Wie nog wacht en nog geen site heeft, mag zelf zijn sitenummer doorgeven (de beheerder keurt nog goed)
+      if (gevraagdeSite && !beheerder && !isActief_(t.rijen[i]) && !String(t.rijen[i][9] || '').trim()) {
+        t.sh.getRange(i + 2, 10, 1, 2).setValues([[gevraagdeSite.bedrijfId, tekst_(gevraagdeSite.code)]]);
+      }
     }
     return status_(ik.email);
   });
   logboek_(ik.email, res.naam || ik.naam, nieuwWachtend ? 'Toegang gevraagd' : 'Ingelogd');
   if (nieuwWachtend) {
-    try { stuurPush_('Nieuwe toegangsaanvraag', ik.naam + ' (' + ik.email + ') vraagt toegang', 0, true); } catch (e) { console.log(e); }
+    var waar = gevraagdeSite ? ' voor ' + siteNaam_(gevraagdeSite.code) : '';
+    try { stuurPush_('Nieuwe toegangsaanvraag', ik.naam + ' (' + ik.email + ') vraagt toegang' + waar, 0, true); } catch (e) { console.log(e); }
   }
   return res;
 }
@@ -364,9 +393,13 @@ function status_(email) {
   if (i < 0) return { status: 'Onbekend', rol: '', naam: '', voornaam: '', email: email };
   var r = t.rijen[i];
   var status = isActief_(r) ? 'Actief' : (String(r[3]).trim().toLowerCase() === 'geweigerd' ? 'Geweigerd' : 'Wacht');
+  var site = isBeheerderMail_(r[0]) ? '' : String(r[10] || '').replace(/^'/, '').trim();
+  var bedrijf = isBeheerderMail_(r[0]) ? null : sitesData_().bedrijven[String(r[9] || '').trim()];
   return {
     status: status, rol: isBeheerderMail_(r[0]) ? 'Beheerder' : String(r[4]),
-    naam: String(r[1]), voornaam: String(r[2]), email: String(r[0])
+    naam: String(r[1]), voornaam: String(r[2]), email: String(r[0]),
+    // Voor de app: bij welk bedrijf en welke site hoort deze gebruiker? (leeg = alles)
+    bedrijf: bedrijf ? bedrijf.naam : '', site: site, siteNaam: site ? siteNaam_(site) : ''
   };
 }
 
@@ -412,7 +445,7 @@ function gebruikers_() {
     var s = status_(r[0]);
     return {
       id: String(r[0]), naam: String(r[1]), email: String(r[0]), status: s.status, rol: s.rol,
-      aangevraagd: ms_(r[5]), laatstGezien: ms_(r[6]),
+      aangevraagd: ms_(r[5]), laatstGezien: ms_(r[6]), siteNaam: s.siteNaam || '',
       registraties: s.rol === 'Beheerder' || String(r[8] || '').trim().toLowerCase() !== 'nee'
     };
   });
@@ -1312,7 +1345,12 @@ function dashGebruikerSite(idToken, email, site, rol) {
 
 /** Uitnodiging gebruiken: na inloggen op de uitnodigingslink. Zet het account meteen actief, met bedrijf en site. */
 function dashUitnodigingGebruiken(idToken, code) {
-  var ik = wieIsHet_(idToken);
+  return uitnodigingGebruiken_(wieIsHet_(idToken), code);
+}
+
+/** Uitnodiging gebruiken (dashboard of app): zet het account meteen actief, met bedrijf en site. */
+function uitnodigingGebruiken_(ik, code) {
+  if (!code) throw new Error('Vul de uitnodigingscode in.');
   if (isBeheerderMail_(ik.email)) return { al: true };
   var res = metSlot_(function () {
     var u = zoekUitnodiging_(code);

@@ -83,6 +83,7 @@ private fun Inloggen(vm: AppViewModel) {
     var herhaal by remember { mutableStateOf("") }
     var onthouden by rememberSaveable { mutableStateOf(true) }
     var privacyGelezen by rememberSaveable { mutableStateOf(false) }
+    var code by rememberSaveable { mutableStateOf("") }
 
     TabRow(selectedTabIndex = tab, containerColor = Color.Transparent, contentColor = Teal) {
         Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Inloggen", fontWeight = FontWeight.SemiBold) })
@@ -101,6 +102,7 @@ private fun Inloggen(vm: AppViewModel) {
     )
     WachtwoordVeld(wachtwoord, { wachtwoord = it }, if (tab == 1) "Kies een wachtwoord (min. 6 tekens)" else "Wachtwoord")
     if (tab == 1) WachtwoordVeld(herhaal, { herhaal = it }, "Herhaal wachtwoord")
+    SiteOfCodeVeld(code, verplicht = tab == 1) { code = it }
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = onthouden, onCheckedChange = { onthouden = it })
@@ -119,8 +121,9 @@ private fun Inloggen(vm: AppViewModel) {
     Button(
         onClick = {
             if (activity == null) return@Button
+            if (code.isNotBlank()) vm.prefs.code = code   // wordt bij het aanmelden doorgegeven
             if (tab == 0) vm.loginMetWachtwoord(activity, email, wachtwoord, onthouden)
-            else vm.registreer(activity, voornaam, naam, email, wachtwoord, herhaal, onthouden)
+            else vm.registreer(activity, voornaam, naam, email, wachtwoord, herhaal, onthouden, code)
         },
         enabled = !vm.bezig && (tab == 0 || privacyGelezen),
         modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -147,7 +150,7 @@ private fun Inloggen(vm: AppViewModel) {
         HorizontalDivider(Modifier.weight(1f))
     }
     OutlinedButton(
-        onClick = { activity?.let { vm.loginMetGoogle(it) } },
+        onClick = { if (code.isNotBlank()) vm.prefs.code = code; activity?.let { vm.loginMetGoogle(it) } },
         enabled = !vm.bezig, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
     ) {
         Icon(Icons.Filled.AccountCircle, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -160,6 +163,18 @@ private fun Inloggen(vm: AppViewModel) {
         fontSize = 12.sp, color = Grijs, textAlign = TextAlign.Center,
     )
     if (tab == 0) PrivacyLink(vm)
+}
+
+/** Uitbatingsnummer (bv. 1460 Heist, 0438 Aarschot) of de uitnodigingslink/-code die je kreeg. */
+@Composable
+private fun SiteOfCodeVeld(waarde: String, verplicht: Boolean = false, onWijzig: (String) -> Unit) {
+    OutlinedTextField(
+        waarde, onWijzig, label = { Text("Uitbatingsnummer" + if (verplicht) "" else " (nieuwe gebruikers)") }, singleLine = true,
+        supportingText = {
+            Text("Bv. 1460 (Heist) of 0438 (Aarschot). Kreeg je een uitnodiging? Plak de link of code: dan heb je meteen toegang.")
+        },
+        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+    )
 }
 
 /** Link naar de privacyverklaring (webpagina in NL/FR/EN). */
@@ -196,12 +211,25 @@ private fun Wachten(vm: AppViewModel) {
     Icon(Icons.Filled.HourglassTop, contentDescription = null, tint = Teal, modifier = Modifier.size(40.dp))
     Text("Je aanvraag is verstuurd", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
     Text(
-        "Ingelogd als ${Auth.email}. De beheerder moet je nog toelaten. Daarna kan je alles zien en doen in de app.",
+        "Ingelogd als ${Auth.email}" + (if (vm.siteNaam.isNotBlank()) " voor ${vm.siteNaam}" else "") +
+            ". De beheerder moet je nog toelaten. Daarna kan je alles zien en doen in de app.",
         textAlign = TextAlign.Center, color = Grijs,
     )
     Button(onClick = { vm.controleerStatus() }, enabled = !vm.bezig, modifier = Modifier.fillMaxWidth().height(52.dp)) {
         Text(if (vm.bezig) "Bezig…" else "Opnieuw controleren")
     }
+    var code by rememberSaveable { mutableStateOf("") }
+    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+    Text(
+        if (vm.siteNaam.isBlank()) "Geef je uitbatingsnummer door, of plak de uitnodiging die je kreeg:"
+        else "Kreeg je een uitnodiging? Plak de link of code:",
+        fontSize = 14.sp, textAlign = TextAlign.Center,
+    )
+    SiteOfCodeVeld(code) { code = it }
+    OutlinedButton(
+        onClick = { vm.uitnodigingGebruiken(code) },
+        enabled = !vm.bezig && code.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp),
+    ) { Text("Doorgeven") }
     TextButton(onClick = { vm.uitloggen() }) { Text("Ander account gebruiken") }
 }
 

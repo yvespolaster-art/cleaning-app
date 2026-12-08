@@ -51,6 +51,8 @@ data class Gebruiker(
     val laatstGezien: Long,
     /** Mag registraties zien (app en dashboard). */
     val registraties: Boolean = true,
+    /** Site van deze gebruiker, bv. "Duracell Heist" (leeg = alle sites of nog niet gekozen). */
+    val siteNaam: String = "",
 )
 
 data class LoginStatus(
@@ -62,6 +64,9 @@ data class LoginStatus(
     val registraties: Boolean = true,
     /** Open meldingen die meteen meekomen (sneller opstarten); null bij een oude server. */
     val meldingen: List<Melding>? = null,
+    /** Bedrijf en site, bv. "Duracell" en "Duracell Heist" (leeg = alles). */
+    val bedrijf: String = "",
+    val siteNaam: String = "",
 )
 
 fun Melding.naarJson(): JSONObject = JSONObject()
@@ -166,11 +171,17 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         o.tekst("status"), o.tekst("rol"), o.tekst("naam"), o.tekst("voornaam"), o.tekst("email"),
         o.optBoolean("registraties", true),
         o.optJSONArray("meldingen")?.let { arr -> (0 until arr.length()).map { melding(arr.getJSONObject(it)) } },
+        o.tekst("bedrijf"), o.tekst("siteNaam"),
     )
 
     /** Inloggen; geeft meteen ook de open meldingen (en die sinds [sinds]) mee. */
-    suspend fun aanmelden(sinds: Long = 0): LoginStatus = loginStatus(
-        vraag(mapOf("action" to "aanmelden", "met" to "meldingen", "since" to sinds.toString())).getJSONObject("data"),
+    suspend fun aanmelden(sinds: Long = 0, code: String = ""): LoginStatus = loginStatus(
+        vraag(mapOf("action" to "aanmelden", "met" to "meldingen", "since" to sinds.toString(), "code" to code)).getJSONObject("data"),
+    )
+
+    /** Uitnodigingscode (of de hele uitnodigingslink) gebruiken: je account wordt meteen actief voor die site. */
+    suspend fun uitnodiging(code: String, sinds: Long = 0): LoginStatus = loginStatus(
+        vraag(mapOf("action" to "uitnodiging", "code" to code, "met" to "meldingen", "since" to sinds.toString())).getJSONObject("data"),
     )
 
     suspend fun status(sinds: Long = 0): LoginStatus = loginStatus(
@@ -300,6 +311,7 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
                 o.tekst("id"), o.tekst("naam"), o.tekst("email"), o.tekst("status"),
                 o.tekst("rol"), o.optLong("aangevraagd"), o.optLong("laatstGezien"),
                 o.optBoolean("registraties", true),
+                o.tekst("siteNaam"),
             )
         }
     }

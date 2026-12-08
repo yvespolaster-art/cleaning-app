@@ -31,6 +31,16 @@ class Prefs(context: Context) {
         get() = tekst("email")
         set(v) = zet("email", v.trim())
 
+    /** Sitenummer of uitnodigingscode die bij het registreren werd ingevuld (wordt na het bevestigen van de mail gebruikt). */
+    var code: String
+        get() = tekst("code")
+        set(v) = zet("code", v.trim())
+
+    /** Site van deze gebruiker, bv. "Duracell Heist" (leeg = alle sites). */
+    var siteNaam: String
+        get() = tekst("siteNaam")
+        set(v) = zet("siteNaam", v)
+
     var sheetUrl: String
         get() = tekst("sheetUrl")
         set(v) = zet("sheetUrl", v)
