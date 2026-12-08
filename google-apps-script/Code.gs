@@ -126,6 +126,12 @@ var TAKEN = [
 /** Firebase-project voor directe pushmeldingen (leeg = uit). */
 var FIREBASE_PROJECT = 'cleaning-melding-app';
 var FIREBASE_API_KEY = 'AIzaSyAPqb-_8X9sLr_kefD8o7OdOEfSlieiyRA';
+/** Firebase-project van de Automaten app (colastock-dadcc). Een login daar wordt ook aanvaard,
+ *  zodat het gezamenlijke dashboard (kuis + koffie) met één login werkt. Herkend op e-mailadres. */
+var AUTOMATEN_API_KEY = 'AIzaSyBwXxi89XcNFYSscIPpGq4eSGUYDKYXnNo';
+/** Link achter "Dashboard openen" in de app. Leeg = het dashboard van Cleaning Melding.
+ *  Staat het gezamenlijke dashboard online, vul dan bv. 'https://colastock-dadcc.web.app/beheer/' in. */
+var GEDEELD_DASHBOARD_URL = '';
 
 /** Vaste link van de web-app (de implementatie die de app en de QR-codes gebruiken). */
 var WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzF0MFCIRiDOEi1-A5j4P00APBKe4PDUEojaTAy1AOC3NZdGHDCxAUrwdtL0qe_7P3QEg/exec';
@@ -227,7 +233,9 @@ function doPost(e) {
   try {
     var b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var toegelaten = { verstuurMelding: verstuurMelding, verstuurRegistratie: verstuurRegistratie,
-      overzichtData: overzichtData, oplossenWeb: oplossenWeb };
+      overzichtData: overzichtData, oplossenWeb: oplossenWeb,
+      // Gezamenlijk dashboard (Firebase): vraagt een geldige login, controleert zelf wie wat mag zien
+      dashboardGegevens: dashboardGegevens, kuisVoorBeheer: kuisVoorBeheer };
     var fn = Object.prototype.hasOwnProperty.call(toegelaten, b.fn) ? toegelaten[b.fn] : null;
     if (!fn) return json_({ ok: false, error: 'Onbekende actie' });
     return json_({ ok: true, data: fn.apply(null, Array.isArray(b.args) ? b.args : []) });
@@ -308,7 +316,7 @@ function api_(p) {
         if (p.aan === '1' || p.aan === '0') return json_({ ok: true, data: dashRegistratiesZetten_(p.aan === '1', gebruiker) });
         return json_({ ok: true, data: dashRegistraties_() });
       case 'dashboard':
-        return json_({ ok: true, data: { url: WEB_APP_URL + '?dashboard=1' } });
+        return json_({ ok: true, data: { url: GEDEELD_DASHBOARD_URL || (WEB_APP_URL + '?dashboard=1') } });
       case 'pushToken':
         return json_({ ok: true, data: pushTokenBewaren_(ik.email, p.push) });
       default:
@@ -330,10 +338,15 @@ function wieIsHet_(idToken) {
   var cache = CacheService.getScriptCache();
   var bewaard = cache.get(sleutel);
   if (bewaard) return JSON.parse(bewaard);
-  var a = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    payload: JSON.stringify({ idToken: idToken })
-  });
+  var opzoeken = function (key) {
+    return UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + key, {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ idToken: idToken })
+    });
+  };
+  var a = opzoeken(FIREBASE_API_KEY);
+  // Geen login van Cleaning Melding? Misschien een login van de Automaten app (gezamenlijk dashboard).
+  if (a.getResponseCode() !== 200) a = opzoeken(AUTOMATEN_API_KEY);
   if (a.getResponseCode() !== 200) throw fout_('Je login is verlopen. Log opnieuw in.', 'NIET_INGELOGD');
   var u = (JSON.parse(a.getContentText()).users || [])[0];
   if (!u || !u.email) throw fout_('Geen e-mailadres gevonden bij dit account.', 'NIET_INGELOGD');
@@ -1065,6 +1078,34 @@ function dashboardGegevens(idToken, week, bezoek, site) {
     sites: alleSites.map(function (c) { return { code: c, naam: siteNaam_(c) }; }),
     siteKeuze: keuze,
     beheer: beheer_(g)   // bedrijven, sites en uitnodigingen (null als je die niet mag beheren)
+  };
+}
+
+/**
+ * Voor het gezamenlijke dashboard (kuis + koffie) op Firebase. Login van Cleaning Melding of van de
+ * Automaten app (zelfde e-mailadres). Geeft per site de kuismeldingen en registraties van een week.
+ * @param {string} idToken  Firebase-login
+ * @param {string} week     maandag als JJJJ-MM-DD (leeg = deze week)
+ * @param {string} site     sitecode (bv. 0438) of leeg = alle sites die je mag zien
+ */
+function kuisVoorBeheer(idToken, week, site) {
+  var ik = wieIsHet_(idToken);
+  var g = controleer_(ik.email);
+  var dag = /^\d{4}-\d{2}-\d{2}$/.test(String(week || '')) ? new Date(week + 'T12:00:00') : new Date();
+  dag.setHours(0, 0, 0, 0);
+  dag.setDate(dag.getDate() - (dag.getDay() + 6) % 7);
+  var vanaf = dag.getTime(), tot = vanaf + 7 * 86400000;
+  var binnen = function (x) { return x.tijd >= vanaf && x.tijd < tot; };
+  var br = bereik_(g), alle = br || Object.keys(sitesData_().sites);
+  if (site) { if (alle.indexOf(String(site)) < 0) throw new Error('Je hebt geen toegang tot deze site.'); br = [String(site)]; }
+  var open = binnen_(br, meldingen_(true, 0));
+  return {
+    ik: g.naam || ik.naam, superadmin: !!g.superadmin, vanaf: vanaf, tot: tot,
+    sites: alle.map(function (c) { return { code: c, naam: siteNaam_(c) }; }),
+    open: open.sort(function (a, b) { return b.tijd - a.tijd; }),
+    meldingen: binnen_(br, meldingen_(false, vanaf)).filter(binnen).sort(function (a, b) { return b.tijd - a.tijd; }),
+    registraties: g.registraties ? binnen_(br, registraties_(vanaf)).filter(binnen).sort(function (a, b) { return b.tijd - a.tijd; }) : null,
+    dashboardUrl: WEB_APP_URL + '?dashboard=1'
   };
 }
 
