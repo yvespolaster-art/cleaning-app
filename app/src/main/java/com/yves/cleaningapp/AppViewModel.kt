@@ -210,7 +210,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Uitnodiging: account meteen actief voor die site. Sitenummer: de beheerder ziet voor welke site je toegang vraagt.
      */
     fun uitnodigingGebruiken(code: String) = doe {
-        if (code.isBlank()) throw ApiFout("Typ je sitenummer of plak de uitnodigingslink")
+        if (code.isBlank()) throw ApiFout("Typ je uitbatingsnummer of plak de uitnodigingslink")
         laatstGeladen = System.currentTimeMillis()
         val s = prefs.api().uitnodiging(code.trim(), startVanVandaag())
         bewaarProfiel(s)
@@ -235,6 +235,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!email.contains("@")) throw ApiFout("Vul een geldig e-mailadres in")
         if (wachtwoord.length < 6) throw ApiFout("Wachtwoord moet minstens 6 tekens hebben")
         if (wachtwoord != herhaal) throw ApiFout("De twee wachtwoorden zijn niet hetzelfde")
+        if (code.isBlank()) throw ApiFout("Vul je uitbatingsnummer in (bv. 1460 Heist of 0438 Aarschot) of plak je uitnodiging")
         Auth.registreer(email, wachtwoord, voornaam, naam)
         prefs.code = code   // na het bevestigen van de mail doorgeven aan de server
         if (onthouden) Auth.onthoud(activity, email, wachtwoord)

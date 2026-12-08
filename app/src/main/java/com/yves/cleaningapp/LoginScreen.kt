@@ -102,7 +102,7 @@ private fun Inloggen(vm: AppViewModel) {
     )
     WachtwoordVeld(wachtwoord, { wachtwoord = it }, if (tab == 1) "Kies een wachtwoord (min. 6 tekens)" else "Wachtwoord")
     if (tab == 1) WachtwoordVeld(herhaal, { herhaal = it }, "Herhaal wachtwoord")
-    if (tab == 1) SiteOfCodeVeld(code) { code = it }
+    SiteOfCodeVeld(code, verplicht = tab == 1) { code = it }
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = onthouden, onCheckedChange = { onthouden = it })
@@ -121,6 +121,7 @@ private fun Inloggen(vm: AppViewModel) {
     Button(
         onClick = {
             if (activity == null) return@Button
+            if (code.isNotBlank()) vm.prefs.code = code   // wordt bij het aanmelden doorgegeven
             if (tab == 0) vm.loginMetWachtwoord(activity, email, wachtwoord, onthouden)
             else vm.registreer(activity, voornaam, naam, email, wachtwoord, herhaal, onthouden, code)
         },
@@ -149,7 +150,7 @@ private fun Inloggen(vm: AppViewModel) {
         HorizontalDivider(Modifier.weight(1f))
     }
     OutlinedButton(
-        onClick = { activity?.let { vm.loginMetGoogle(it) } },
+        onClick = { if (code.isNotBlank()) vm.prefs.code = code; activity?.let { vm.loginMetGoogle(it) } },
         enabled = !vm.bezig, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
     ) {
         Icon(Icons.Filled.AccountCircle, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -164,11 +165,11 @@ private fun Inloggen(vm: AppViewModel) {
     if (tab == 0) PrivacyLink(vm)
 }
 
-/** Sitenummer (bv. 1460 Heist, 0438 Aarschot) of de uitnodigingslink/-code die je kreeg. */
+/** Uitbatingsnummer (bv. 1460 Heist, 0438 Aarschot) of de uitnodigingslink/-code die je kreeg. */
 @Composable
-private fun SiteOfCodeVeld(waarde: String, onWijzig: (String) -> Unit) {
+private fun SiteOfCodeVeld(waarde: String, verplicht: Boolean = false, onWijzig: (String) -> Unit) {
     OutlinedTextField(
-        waarde, onWijzig, label = { Text("Sitenummer of uitnodigingscode") }, singleLine = true,
+        waarde, onWijzig, label = { Text("Uitbatingsnummer" + if (verplicht) "" else " (nieuwe gebruikers)") }, singleLine = true,
         supportingText = {
             Text("Bv. 1460 (Heist) of 0438 (Aarschot). Kreeg je een uitnodiging? Plak de link of code: dan heb je meteen toegang.")
         },
@@ -220,7 +221,7 @@ private fun Wachten(vm: AppViewModel) {
     var code by rememberSaveable { mutableStateOf("") }
     HorizontalDivider(Modifier.padding(vertical = 4.dp))
     Text(
-        if (vm.siteNaam.isBlank()) "Geef je sitenummer door, of plak de uitnodiging die je kreeg:"
+        if (vm.siteNaam.isBlank()) "Geef je uitbatingsnummer door, of plak de uitnodiging die je kreeg:"
         else "Kreeg je een uitnodiging? Plak de link of code:",
         fontSize = 14.sp, textAlign = TextAlign.Center,
     )

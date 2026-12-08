@@ -90,9 +90,9 @@ Op het online dashboard staat (voor jou en voor een bedrijfsadmin) een tabblad *
 2. **Nieuw bedrijf:** tabblad Bedrijven → naam invullen → *+ Bedrijf toevoegen* → sitecode (bv. uitbatingsnummer) en naam → *+ Site*.
 3. **Uitnodigen:** *✉ Iemand uitnodigen* → rol en site kiezen → *Delen…* (WhatsApp, Gmail, sms). De link is 14 dagen geldig en werkt één keer. Vul je een e-mailadres in, dan werkt hij alleen voor dat adres.
 4. **De uitgenodigde persoon** opent de link, maakt een account (of logt in), bevestigt zijn e-mail en is meteen actief. Daarna kan hij ook in de app inloggen met hetzelfde account.
-5. **In de app** kan iemand bij *Registreren* het veld **Sitenummer of uitnodigingscode** invullen:
+5. **In de app** kan iemand bij *Registreren* (en bij *Inloggen*, voor nieuwe gebruikers) het veld **Uitbatingsnummer** invullen:
    - de uitnodigingslink of -code plakken → na het bevestigen van de mail meteen actief voor die site;
-   - of gewoon het sitenummer (1460 Heist, 0438 Aarschot) → de aanvraag komt bij jou binnen *voor die site*; jij keurt goed.
+   - of gewoon het uitbatingsnummer (1460 Heist, 0438 Aarschot) → de aanvraag komt bij jou binnen *voor die site*; jij keurt goed.
    Wie al wacht (bv. na inloggen met Google), kan het op het wachtscherm nog doorgeven.
 
 Wie ziet wat:

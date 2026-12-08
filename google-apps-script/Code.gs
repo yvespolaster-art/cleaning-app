@@ -208,7 +208,7 @@ function api_(p) {
       case 'aanmelden':
         return json_({ ok: true, data: metMeldingen_(aanmelden_(ik, p.code), p) });
       case 'uitnodiging':   // sitenummer, uitnodigingscode of -link ingeven in de app (bv. op het wachtscherm)
-        if (!codeUitTekst_(p.code)) throw new Error('Vul een sitenummer of uitnodigingscode in.');
+        if (!codeUitTekst_(p.code)) throw new Error('Vul een uitbatingsnummer of uitnodigingscode in.');
         return json_({ ok: true, data: metMeldingen_(aanmelden_(ik, p.code), p) });
       case 'status':
         return json_({ ok: true, data: metMeldingen_(status_(ik.email), p) });
@@ -351,7 +351,7 @@ function aanmelden_(ik, code) {
     return status_(ik.email);
   }
   var gevraagdeSite = code && siteInfo_(code) ? siteInfo_(code) : null;
-  if (code && !gevraagdeSite) throw new Error('Onbekend sitenummer of uitnodigingscode: ' + code + '. Kijk het na of laat het leeg.');
+  if (code && !gevraagdeSite) throw new Error('Onbekend uitbatingsnummer of uitnodigingscode: ' + code + '. Kijk het na of laat het leeg.');
   var nieuwWachtend = false;
   var res = metSlot_(function () {
     var t = rijen_(TAB_GEBRUIKERS);
