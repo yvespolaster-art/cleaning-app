@@ -82,6 +82,10 @@ fun InstellingenScreen(vm: AppViewModel) {
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
             )
             Text(Auth.email, color = Grijs, fontSize = 13.sp)
+            Text(
+                if (vm.siteNaam.isNotBlank()) "Site: ${vm.siteNaam}" else "Site: alle sites",
+                color = Grijs, fontSize = 13.sp,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = { vm.profielOpslaan(voornaam, achternaam) },
@@ -101,6 +105,10 @@ fun InstellingenScreen(vm: AppViewModel) {
             Kaart {
                 Text(g.naam, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                 Text("${g.email} · aangevraagd ${tijdTekst(g.aangevraagd)}", color = Grijs, fontSize = 13.sp)
+                Text(
+                    if (g.siteNaam.isNotBlank()) "Vraagt toegang voor ${g.siteNaam}" else "Geen site opgegeven (ziet alles)",
+                    color = if (g.siteNaam.isNotBlank()) Teal else Grijs, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { vm.gebruikerZetten(g, "Actief") }, shape = RoundedCornerShape(10.dp)) { Text("Toestaan") }
                     OutlinedButton(
@@ -119,7 +127,8 @@ fun InstellingenScreen(vm: AppViewModel) {
                     Column(Modifier.weight(1f)) {
                         Text(g.naam + if (g.rol == "Beheerder") " (beheerder)" else "", fontSize = 15.sp)
                         Text(
-                            g.email + if (g.laatstGezien > 0) " · actief ${tijdTekst(g.laatstGezien)}" else "",
+                            g.email + (if (g.siteNaam.isNotBlank()) " · ${g.siteNaam}" else "") +
+                                if (g.laatstGezien > 0) " · actief ${tijdTekst(g.laatstGezien)}" else "",
                             color = Grijs, fontSize = 12.sp,
                         )
                     }

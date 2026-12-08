@@ -144,8 +144,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var magRegistraties by mutableStateOf(true)
         private set
 
+    /** Site van deze gebruiker, bv. "Duracell Heist" (leeg = alle sites). */
+    var siteNaam by mutableStateOf(prefs.siteNaam)
+        private set
+
     private fun bewaarProfiel(s: LoginStatus) {
         rol = s.rol
+        siteNaam = s.siteNaam
+        prefs.siteNaam = s.siteNaam
         magRegistraties = s.registraties
         if (s.naam.isNotBlank()) prefs.naam = s.naam
         if (s.email.isNotBlank()) prefs.email = s.email
@@ -181,7 +187,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Meteen aanmelden bij de Sheet: die controleert zelf of het e-mailadres bevestigd is (1 stap minder). */
     private suspend fun naInloggen() {
         laatstGeladen = System.currentTimeMillis()
-        val s = prefs.api().aanmelden(startVanVandaag())
+        val s = prefs.api().aanmelden(startVanVandaag(), prefs.code)
+        prefs.code = ""   // sitenummer/uitnodiging is verwerkt
         bevestigMail = false
         bewaarProfiel(s)
         zetToegang(s.status)
@@ -198,6 +205,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (lijst != null) toonMeldingen(lijst, bewaren = true) else vernieuwMeldingen()
     }
 
+    /**
+     * Sitenummer, uitnodigingscode of -link ingeven (bv. op het wachtscherm).
+     * Uitnodiging: account meteen actief voor die site. Sitenummer: de beheerder ziet voor welke site je toegang vraagt.
+     */
+    fun uitnodigingGebruiken(code: String) = doe {
+        if (code.isBlank()) throw ApiFout("Typ je sitenummer of plak de uitnodigingslink")
+        laatstGeladen = System.currentTimeMillis()
+        val s = prefs.api().uitnodiging(code.trim(), startVanVandaag())
+        bewaarProfiel(s)
+        zetToegang(s.status)
+        verwerkMeegestuurd(s)
+        if (s.status == "Actief") bericht = "Welkom${if (s.siteNaam.isNotBlank()) " bij ${s.siteNaam}" else ""}!"
+    }
+
     fun loginMetWachtwoord(activity: Activity, email: String, wachtwoord: String, onthouden: Boolean) = doe {
         if (email.isBlank() || wachtwoord.isBlank()) throw ApiFout("Vul je e-mail en wachtwoord in")
         Auth.loginMetWachtwoord(email, wachtwoord)
@@ -208,13 +229,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun registreer(
         activity: Activity, voornaam: String, naam: String, email: String,
-        wachtwoord: String, herhaal: String, onthouden: Boolean,
+        wachtwoord: String, herhaal: String, onthouden: Boolean, code: String = "",
     ) = doe {
         if (voornaam.isBlank() || naam.isBlank()) throw ApiFout("Vul je voornaam en naam in")
         if (!email.contains("@")) throw ApiFout("Vul een geldig e-mailadres in")
         if (wachtwoord.length < 6) throw ApiFout("Wachtwoord moet minstens 6 tekens hebben")
         if (wachtwoord != herhaal) throw ApiFout("De twee wachtwoorden zijn niet hetzelfde")
         Auth.registreer(email, wachtwoord, voornaam, naam)
+        prefs.code = code   // na het bevestigen van de mail doorgeven aan de server
         if (onthouden) Auth.onthoud(activity, email, wachtwoord)
         bevestigMail = true
         bericht = "Bevestigingsmail verstuurd naar ${email.trim()}"
@@ -257,6 +279,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Auth.uitloggen(context)
         }
         zetToegang("Onbekend")
+        siteNaam = ""; prefs.siteNaam = ""; prefs.code = ""
         openMeldingen = emptyList(); vandaag = emptyList(); archief = emptyList(); gebruikers = emptyList()
         prefs.meldingenCache = "[]"
     }
