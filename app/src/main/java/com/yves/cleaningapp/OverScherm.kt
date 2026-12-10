@@ -25,6 +25,11 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 
 val versies = listOf(
     Versie(
+        "2.5", "10 december 2026", listOf(
+            "Archief: nieuwe tabel Oplostijd - hoeveel problemen binnen welke tijdspanne opgelost werden en hoe lang dat gemiddeld duurde",
+        ),
+    ),
+    Versie(
         "2.4", "10 december 2026", listOf(
             "Opgelost: de app sloot zichzelf af bij het updaten",
         ),

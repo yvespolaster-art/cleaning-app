@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -84,7 +85,7 @@ fun ArchiefScreen(vm: AppViewModel) {
                     Gezicht(false)
                     Text(" ${lijst.size - blij} problemen", fontWeight = FontWeight.SemiBold)
                 }
-                gemiddeld?.let { Text("Gemiddeld opgelost in $it min", fontSize = 13.sp, color = Grijs) }
+                gemiddeld?.let { Text("Gemiddeld opgelost in ${duurTekst(it)}", fontSize = 13.sp, color = Grijs) }
                 if (periode == 0) {
                     Text(
                         "Elke maand begint het archief opnieuw op 0. Oudere meldingen blijven bewaard in de Google Sheet " +
@@ -93,6 +94,9 @@ fun ArchiefScreen(vm: AppViewModel) {
                     )
                 }
             }
+        }
+        if (opgelost.isNotEmpty()) {
+            item { OplostijdTabel(opgelost) }
         }
         item {
             OutlinedButton(onClick = { vm.exportArchief(lijst) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
@@ -138,6 +142,60 @@ private fun ArchiefRij(m: Melding, onVerwijder: () -> Unit) {
                 }
             }
             Vuilbak("Deze melding", onVerwijder)
+        }
+    }
+}
+
+/** Minuten als leesbare duur: 45 min, 1 u 20 min, 3 u. */
+private fun duurTekst(minuten: Long): String = when {
+    minuten < 60 -> "$minuten min"
+    minuten % 60 == 0L -> "${minuten / 60} u"
+    else -> "${minuten / 60} u ${minuten % 60} min"
+}
+
+/** Tijdspannes voor de tabel: titel en bovengrens in minuten (de laatste heeft geen grens). */
+private val TIJDSPANNES = listOf(
+    "Binnen 15 min" to 15L,
+    "15 tot 30 min" to 30L,
+    "30 min tot 1 uur" to 60L,
+    "1 tot 2 uur" to 120L,
+    "Langer dan 2 uur" to Long.MAX_VALUE,
+)
+
+/** Tabel: hoeveel problemen binnen welke tijdspanne opgelost werden, en hoe lang dat gemiddeld duurde. */
+@Composable
+private fun OplostijdTabel(opgelost: List<Melding>) {
+    val minuten = opgelost.map { (it.opgelostOp - it.tijd) / 60_000 }
+    Kaart {
+        Text("Oplostijd", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        Row {
+            Text("Tijdspanne", Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Grijs)
+            Text("Aantal", Modifier.width(56.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Grijs, textAlign = TextAlign.End)
+            Text("Gemiddeld", Modifier.width(92.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Grijs, textAlign = TextAlign.End)
+        }
+        HorizontalDivider()
+        var ondergrens = 0L
+        TIJDSPANNES.forEach { (titel, bovengrens) ->
+            val van = ondergrens
+            val groep = minuten.filter { it >= van && it < bovengrens }
+            ondergrens = bovengrens
+            Row {
+                Text(titel, Modifier.weight(1f), fontSize = 14.sp)
+                Text("${groep.size}", Modifier.width(56.dp), fontSize = 14.sp, textAlign = TextAlign.End)
+                Text(
+                    if (groep.isEmpty()) "–" else duurTekst(groep.average().toLong()),
+                    Modifier.width(92.dp), fontSize = 14.sp, textAlign = TextAlign.End,
+                )
+            }
+        }
+        HorizontalDivider()
+        Row {
+            Text("Totaal", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("${minuten.size}", Modifier.width(56.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+            Text(
+                duurTekst(minuten.average().toLong()),
+                Modifier.width(92.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End,
+            )
         }
     }
 }
