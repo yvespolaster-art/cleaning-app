@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -83,6 +84,8 @@ private fun WachtwoordVeld(waarde: String, onWijzig: (String) -> Unit, label: St
 private fun Inloggen(vm: AppViewModel) {
     val activity = LocalContext.current as? Activity
     var registreren by rememberSaveable { mutableStateOf(false) }
+    var voornaam by rememberSaveable { mutableStateOf("") }
+    var achternaam by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf(vm.prefs.email) }
     var wachtwoord by remember { mutableStateOf("") }
     var herhaal by remember { mutableStateOf("") }
@@ -110,6 +113,16 @@ private fun Inloggen(vm: AppViewModel) {
         Text(
             "Na het registreren gaat je aanvraag naar de beheerder van je site.",
             color = Grijs, textAlign = TextAlign.Center, fontSize = 14.sp,
+        )
+        OutlinedTextField(
+            voornaam, { voornaam = it.take(40) }, label = { Text("Voornaam") }, singleLine = true, enabled = !vm.bezig,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+        )
+        OutlinedTextField(
+            achternaam, { achternaam = it.take(60) }, label = { Text("Achternaam") }, singleLine = true, enabled = !vm.bezig,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
         )
     }
 
@@ -149,7 +162,7 @@ private fun Inloggen(vm: AppViewModel) {
     Button(
         onClick = {
             if (activity == null) return@Button
-            if (registreren) vm.registreer(activity, email, wachtwoord, herhaal, siteCode, privacyGelezen, onthouden)
+            if (registreren) vm.registreer(activity, voornaam, achternaam, email, wachtwoord, herhaal, siteCode, privacyGelezen, onthouden)
             else vm.loginMetWachtwoord(activity, email, wachtwoord, onthouden)
         },
         enabled = !vm.bezig,

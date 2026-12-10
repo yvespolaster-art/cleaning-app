@@ -216,10 +216,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Nieuwe gebruiker: zelfde velden en volgorde van controles als in Automatenbeheer. */
     fun registreer(
-        activity: Activity, email: String, wachtwoord: String, herhaal: String,
+        activity: Activity, voornaam: String, achternaam: String, email: String, wachtwoord: String, herhaal: String,
         siteCode: String, privacyGelezen: Boolean, onthouden: Boolean,
     ) = doe {
         val code = siteCode.trim().uppercase()
+        if (voornaam.isBlank() || achternaam.isBlank()) throw ApiFout("Vul je voornaam en achternaam in.")
         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) throw ApiFout("Vul een geldig e-mailadres in.")
         if (wachtwoord.length < 6) throw ApiFout("Kies een wachtwoord met minstens zes tekens.")
         if (wachtwoord != herhaal) throw ApiFout("De twee wachtwoorden zijn niet gelijk.")
@@ -231,7 +232,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (prefs.api().siteBestaat(code) == false) throw ApiFout("Onbekend uitbatingsnummer. Vraag het na bij je beheerder.")
         prefs.onthouden = onthouden
         prefs.aangevraagdeSite = code   // gaat mee met de eerste aanmelding bij de Sheet (na het bevestigen van de mail)
-        Auth.registreer(email, wachtwoord, "", "")
+        Auth.registreer(email, wachtwoord, voornaam, achternaam)   // naam komt zo in de kolom Naam van de Sheet
         if (onthouden) Auth.onthoud(activity, email, wachtwoord)
         bevestigMail = true
         bericht = "Bevestigingsmail verstuurd naar ${email.trim()}"
