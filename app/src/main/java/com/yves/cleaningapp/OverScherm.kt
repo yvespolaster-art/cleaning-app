@@ -25,119 +25,12 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 
 val versies = listOf(
     Versie(
-        "1.${BuildConfig.VERSION_CODE}", "8 december 2026", listOf(
-            "Bovenaan elk scherm staat nu je site, bv. Duracell Aarschot; zie je meerdere sites, dan staat de site ook bij elke melding",
-            "In Instellingen zie je op welke site je zit, met de sitecode (bv. Duracell Heist · 1460)",
-        ),
-    ),
-    Versie(
-        "1.59", "8 december 2026", listOf(
-            "Privacyverklaring (NL/FR/EN): link bij Registreren, Inloggen en Over de app, en onderaan alle QR-pagina's",
-            "Bij Registreren moet je aanvinken dat je de privacyverklaring gelezen hebt",
-            "Op de QR-pagina's staat waarom je naam verplicht is",
-            "Oude gegevens worden automatisch opgeruimd volgens de bewaartermijnen in de privacyverklaring",
-        ),
-    ),
-    Versie(
-        "1.57", "6 december 2026", listOf(
-            "Overzichts-QR voor de kuisploeg: één pagina met alle meldingen (open, vandaag opgelost, complimenten), afvinken met je naam, zonder app (QR → Overzichts-QR voor de kuisploeg)",
-            "NFC-tags: bij elke QR-code en voor de kuisploeg-pagina kan je de link op een NFC-tag zetten (QR → Op NFC-tag zetten); gsm ertegen houden opent de pagina",
-            "Bij Meldingen zie je nu ook 'Vandaag opgelost' met wie het opgelost heeft en om hoe laat",
-        ),
-    ),
-    Versie(
-        "1.52", "1 december 2026", listOf(
-            "Nieuw logo van YP Software Solutions bij Over de app",
-            "Kleur per afdeling kiezen in Instellingen (voor iedereen), of een eigen kleur per QR bij Wijzigen; meldingen en Opgelost krijgen die kleur",
-            "QR-codes en stickers zwart om af te drukken, alleen het Sodexo-logo in kleur",
-            "Nieuwe QR voor een sanitair blok maakt meteen ook de Registratie-QR voor die ruimte (vinkje)",
-            "Kleur per afdeling staat nu op een aparte pagina in Instellingen",
-            "Bij een nieuwe QR-code wordt niet meer gevraagd waar ze hangt (wasbak, deur, ...)",
-            "Zelf de naam van een QR-code kiezen (of automatisch laten maken)",
-            "Op de QR-stickers staat alleen nog het Sodexo-logo",
-            "Nieuw tabblad QR met 4 soorten, elk in een eigen kleur: Sanitaire blokken (groen), Registratie (rood), Vergaderzalen (blauw) en Bureau's (zwart)",
-            "Registratie Sodexo: de kuisploeg scant, vult enkel de naam in en vinkt aan wat er gedaan is (zoals de papieren lijst)",
-            "Vergaderzalen en bureau's krijgen een eigen scanpagina; de keuzes pas je zelf aan: voor de hele afdeling tegelijk (Instellingen → QR-code instellingen) of apart per QR (Wijzigen)",
-            "Vuilbakje bij complimenten op het beginscherm",
-            "Alleen de beheerder ziet het logboek (met vuilbakje per regel) en kan mensen toelaten of verwijderen",
-            "Pushmelding als iemand het dashboard opent, vernieuwt of het lang open laat staan (om het half uur)",
-            "Ook een pushmelding als iemand laat weten dat alles in orde is (😊)",
-            "Nieuw tabblad Registratie: registraties per week bekijken, wissen en als PDF bewaren; oudere weken in het archief",
-            "Online dashboard met login en per week, met 2 tabellen: meldingen en registraties",
-            "Sodexo-logo onderaan de QR-stickers en onderaan het scanformulier",
-            "QR-codes in de kleur van hun afdeling (groen, rood, blauw, zwart)",
-            "QR-codes apart aanvinken en als PDF maken: 2 per blad (A6) met snijlijnen",
-            "Beheerder kiest per gebruiker of die de registraties mag zien",
-            "Dashboard: meldingen en registraties per week; registraties op het dashboard aan/uit in de app (Instellingen)",
-            "Sneller: de app toont meteen de laatste meldingen en haalt de nieuwe in één keer op",
-            "Sneller inloggen (één stap minder, wachtwoord bewaren pas achteraf)",
-            "Opgelost en vuilbakje: de melding verdwijnt meteen",
-            "Nieuwe pushmelding terwijl de app open staat? De lijst vernieuwt vanzelf",
-            "Knop in Instellingen om de batterijbesparing uit te zetten, zodat meldingen meteen binnenkomen",
-            "Scanformulier zegt meteen 'Bedankt!' na versturen",
-        ),
-    ),
-    Versie(
-        "1.11", "30 november 2026", listOf(
-            "Updates worden nu via de browser gedownload, zodat Google Play Protect de app niet meer blokkeert",
-            "Juiste versienummers en volgorde in 'Wat is er nieuw'",
-        ),
-    ),
-    Versie(
-        "1.8", "30 november 2026", listOf(
-            "Widget voor je beginscherm: open meldingen met groen vinkje (opgelost) en ? (details), grootte aanpasbaar",
-            "Nieuw logo en nieuwe naam: Cleaning Melding",
-        ),
-    ),
-    Versie(
-        "1.7", "30 november 2026", listOf(
-            "Registreren en inloggen met e-mail en wachtwoord (ook met je Sodexo-adres)",
-            "Wachtwoord onthouden via de wachtwoordmanager van je gsm",
-            "Knop 'Wachtwoord vergeten?'",
-            "E-mailadres bevestigen via een link, voor extra veiligheid",
-        ),
-    ),
-    Versie(
-        "1.6", "30 november 2026", listOf(
-            "Logo van de maker in \"Over de app\"",
-            "Archief begint elke maand opnieuw op 0, met maandoverzicht (alles blijft bewaard in de Google Sheet)",
-            "Filter \"Vorige maand\" in het archief",
-        ),
-    ),
-    Versie(
-        "1.5", "30 november 2026", listOf(
-            "Nieuw scherm \"Over de app\" met versie, makers en wijzigingen per versie",
-        ),
-    ),
-    Versie(
-        "1.4", "30 november 2026", listOf(
-            "Inloggen met je Google-account (Firebase), geen code meer nodig",
-            "Beheerders worden automatisch herkend",
-            "Begroeting op het beginscherm met je voornaam",
-            "Voornaam en naam aanpassen in Instellingen",
-            "Logboek: zien wie inlogt, uitlogt en toegang vraagt",
-            "Vuilbakjes om meldingen en gebruikers te verwijderen",
-            "Terugknoppen in de schermen",
-            "Naam is verplicht bij een melding via QR-code",
-            "Nieuw ontwerp van Meldingen en Locaties & QR",
-        ),
-    ),
-    Versie(
-        "1.3", "30 november 2026", listOf(
-            "Directe pushmeldingen via Firebase bij een nieuw probleem",
-            "Pushmelding bij een nieuwe toegangsaanvraag",
-            "Vaste ondertekening zodat updates vanuit de app werken",
-        ),
-    ),
-    Versie(
-        "1.2", "30 november 2026", listOf(
-            "Eerste versie",
-            "Meldingen via QR-codes aan WC's en wasbakken, met blij en minder blij gezichtje",
-            "Archief met zoeken, filters en export naar PDF",
-            "QR-codes toevoegen, wijzigen, verwijderen en als PDF downloaden",
-            "Geen dubbele meldingen voor hetzelfde probleem",
-            "Alles gratis opgeslagen in een Google Sheet",
-            "Updates rechtstreeks vanuit de app via GitHub",
+        "2.0", "10 december 2026", listOf(
+            "Wachtwoord vergeten? Je krijgt nu een Nederlandse mail van Sodexo met een link om een nieuw wachtwoord te kiezen",
+            "Nieuwe gebruiker: voornaam, achternaam en uitbatingsnummer; je aanvraag gaat naar de beheerder van je site",
+            "Bovenaan elk scherm staat je site, bv. Duracell Aarschot",
+            "Privacyverklaring (NL/FR/EN) bij Registreren, Inloggen en Over de app",
+            "Updates komen automatisch via Firebase App Distribution",
         ),
     ),
 )
@@ -162,7 +55,7 @@ fun OverScherm(vm: AppViewModel, terug: () -> Unit) {
                     Image(painterResource(R.drawable.ic_logo_volledig), contentDescription = "Logo Cleaning Melding", modifier = Modifier.size(84.dp))
                     Spacer(Modifier.height(10.dp))
                     Woordmerk()
-                    Text("Versie 1.${Updater.huidigeVersie}", color = Grijs, fontSize = 14.sp)
+                    Text("Versie ${Updater.naam()}", color = Grijs, fontSize = 14.sp)
                     Spacer(Modifier.height(12.dp))
                     Image(
                         painterResource(R.drawable.yp_logo), contentDescription = "YP Software Solutions",

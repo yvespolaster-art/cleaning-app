@@ -42,6 +42,11 @@ jobs:
             echo "::warning::Secret KEYSTORE_BASE64 ontbreekt. De APK krijgt een tijdelijke sleutel en updates via de app werken dan niet."
           fi
 
+      - name: Versienummer (build 73 = 2.0, zie app/build.gradle.kts)
+        run: |
+          N=${{ github.run_number }}
+          if [ "$N" -ge 73 ]; then echo "VERSIE=2.$((N - 73))" >> "$GITHUB_ENV"; else echo "VERSIE=1.$N" >> "$GITHUB_ENV"; fi
+
       - name: APK bouwen
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -51,7 +56,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk "Cleaning-1.${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "Cleaning-${{ env.VERSIE }}.apk"
 
       - name: Uitrollen of tegenhouden? (zie uitrollen.txt)
         run: |
@@ -71,9 +76,9 @@ jobs:
           fi
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase.json"
-          printf 'Versie 1.%s\n%s\n' "${{ github.run_number }}" "${COMMIT_BERICHT:-}" > "$RUNNER_TEMP/notes.txt"
+          printf 'Versie %s\n%s\n' "${{ env.VERSIE }}" "${COMMIT_BERICHT:-}" > "$RUNNER_TEMP/notes.txt"
           APP_ID=$(python3 -c "import json;print(json.load(open('app/google-services.json'))['client'][0]['client_info']['mobilesdk_app_id'])")
-          npx --yes firebase-tools@latest appdistribution:distribute "Cleaning-1.${{ github.run_number }}.apk" \
+          npx --yes firebase-tools@latest appdistribution:distribute "Cleaning-${{ env.VERSIE }}.apk" \
             --app "$APP_ID" --groups collegas --release-notes-file "$RUNNER_TEMP/notes.txt"
           rm -f "$RUNNER_TEMP/firebase.json"
 
@@ -82,7 +87,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cleaning-test-apk
-          path: Cleaning-1.${{ github.run_number }}.apk
+          path: Cleaning-${{ env.VERSIE }}.apk
           retention-days: 7
 
       - name: Release publiceren
@@ -90,9 +95,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
-          name: Versie 1.${{ github.run_number }}
+          name: Versie ${{ env.VERSIE }}
           body: Nieuwe versie van de Cleaning app. Installeer via de app of download de APK hieronder.
-          files: Cleaning-1.${{ github.run_number }}.apk
+          files: Cleaning-${{ env.VERSIE }}.apk
           prerelease: ${{ env.TEGEN }}
           make_latest: ${{ env.TEGEN == 'true' && 'false' || 'true' }}
 

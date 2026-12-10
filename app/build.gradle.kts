@@ -7,6 +7,9 @@ plugins {
 
 // Op GitHub krijgt elke build automatisch een hoger versienummer (ook nodig voor App Distribution).
 val buildNummer = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+// Versie 2: build 73 = 2.0, build 74 = 2.1, ... (oudere builds heetten 1.<build>). Zelfde regel in .github/workflows/apk.yml.
+val versie2Start = 73
+val versieNaam = if (buildNummer >= versie2Start) "2.${buildNummer - versie2Start}" else "1.$buildNummer"
 val githubRepo = System.getenv("GITHUB_REPOSITORY") ?: ""
 val webAppUrl = System.getenv("WEB_APP_URL")?.takeIf { it.isNotBlank() }
     ?: "https://script.google.com/macros/s/AKfycbzF0MFCIRiDOEi1-A5j4P00APBKe4PDUEojaTAy1AOC3NZdGHDCxAUrwdtL0qe_7P3QEg/exec"
@@ -22,7 +25,8 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = buildNummer
-        versionName = "1.$buildNummer"
+        versionName = versieNaam
+        buildConfigField("int", "VERSIE2_START", "$versie2Start")
         buildConfigField("String", "GITHUB_REPO", "\"$githubRepo\"")
         buildConfigField("String", "WEB_APP_URL", "\"$webAppUrl\"")
     }

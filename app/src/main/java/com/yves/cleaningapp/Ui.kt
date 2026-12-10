@@ -146,7 +146,7 @@ private fun UpdateBalk(u: Updater.Update, bezig: Boolean, installeer: () -> Unit
         Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = Teal)
         Spacer(Modifier.width(10.dp))
         val tekst = if (u.aanmelden) "Zet automatische updates aan (één keer aanmelden met Google)"
-        else "Nieuwe versie 1.${u.versie} beschikbaar"
+        else "Nieuwe versie ${Updater.naam(u.versie)} beschikbaar"
         Text(tekst, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         if (bezig) {
             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)

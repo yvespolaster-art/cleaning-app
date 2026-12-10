@@ -619,7 +619,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun zoekUpdate(handmatig: Boolean) {
         viewModelScope.launch {
             update = Updater.zoek(context, handmatig)
-            if (handmatig && update == null) bericht = "Je hebt de nieuwste versie (1.${Updater.huidigeVersie})"
+            if (handmatig && update == null) bericht = "Je hebt de nieuwste versie (${Updater.naam()})"
         }
     }
 

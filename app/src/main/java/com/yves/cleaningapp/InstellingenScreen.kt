@@ -270,7 +270,7 @@ fun InstellingenScreen(vm: AppViewModel) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Over de app", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Versie 1.${Updater.huidigeVersie} · makers · wat is er nieuw", color = Grijs, fontSize = 12.sp)
+                    Text("Versie ${Updater.naam()} · makers · wat is er nieuw", color = Grijs, fontSize = 12.sp)
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Grijs)
             }
