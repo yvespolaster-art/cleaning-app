@@ -181,10 +181,23 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         } ?: emptyList(),
     )
 
-    /** Inloggen; geeft meteen ook de open meldingen (en die sinds [sinds]) mee. */
-    suspend fun aanmelden(sinds: Long = 0): LoginStatus = loginStatus(
-        vraag(mapOf("action" to "aanmelden", "met" to "meldingen", "since" to sinds.toString())).getJSONObject("data"),
+    /** Inloggen; geeft meteen ook de open meldingen (en die sinds [sinds]) mee. [site] = uitbatingsnummer van een nieuwe aanvraag. */
+    suspend fun aanmelden(sinds: Long = 0, site: String = ""): LoginStatus = loginStatus(
+        vraag(
+            mapOf("action" to "aanmelden", "met" to "meldingen", "since" to sinds.toString()) +
+                (if (site.isNotBlank()) mapOf("site" to site) else emptyMap()),
+        ).getJSONObject("data"),
     )
+
+    /**
+     * Bestaat dit uitbatingsnummer? (vóór het registreren, zonder login)
+     * null = de Sheet kent deze vraag nog niet (oudere versie van het script): dan niet tegenhouden.
+     */
+    suspend fun siteBestaat(code: String): Boolean? = try {
+        vraagMetToken(mapOf("action" to "siteCheck", "code" to code), "").getJSONObject("data").optBoolean("geldig", false)
+    } catch (e: ApiFout) {
+        if (e.message?.startsWith("Google gaf een fout") == true) throw e else null
+    }
 
     suspend fun status(sinds: Long = 0): LoginStatus = loginStatus(
         vraag(mapOf("action" to "status", "met" to "meldingen", "since" to sinds.toString())).getJSONObject("data"),

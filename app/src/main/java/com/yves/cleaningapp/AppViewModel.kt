@@ -101,6 +101,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 taak()
             } catch (e: ApiFout) {
                 if (e.code == "NIET_GEVERIFIEERD") bevestigMail = true
+                if (e.code == "ONBEKENDE_SITE") prefs.aangevraagdeSite = ""
                 if (e.code == "GEEN_TOEGANG" || e.code == "NIET_INGELOGD") {
                     zetToegang(if (Auth.ingelogd && e.code == "GEEN_TOEGANG") "Wacht" else "Onbekend")
                 }
@@ -185,7 +186,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Meteen aanmelden bij de Sheet: die controleert zelf of het e-mailadres bevestigd is (1 stap minder). */
     private suspend fun naInloggen() {
         laatstGeladen = System.currentTimeMillis()
-        val s = prefs.api().aanmelden(startVanVandaag())
+        val s = prefs.api().aanmelden(startVanVandaag(), prefs.aangevraagdeSite)
+        prefs.aangevraagdeSite = ""   // aanvraag met uitbatingsnummer is ingediend
         bevestigMail = false
         bewaarProfiel(s)
         zetToegang(s.status)
@@ -203,25 +205,41 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loginMetWachtwoord(activity: Activity, email: String, wachtwoord: String, onthouden: Boolean) = doe {
-        if (email.isBlank() || wachtwoord.isBlank()) throw ApiFout("Vul je e-mail en wachtwoord in")
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) throw ApiFout("Vul een geldig e-mailadres in.")
+        if (wachtwoord.isEmpty()) throw ApiFout("Vul je wachtwoord in.")
+        prefs.onthouden = onthouden
         Auth.loginMetWachtwoord(email, wachtwoord)
         naInloggen()
         // Pas daarna vragen om het wachtwoord te bewaren, zodat inloggen niet hoeft te wachten
         if (onthouden) viewModelScope.launch { Auth.onthoud(activity, email, wachtwoord) }
     }
 
+    /** Nieuwe gebruiker: zelfde velden en volgorde van controles als in Automatenbeheer. */
     fun registreer(
-        activity: Activity, voornaam: String, naam: String, email: String,
-        wachtwoord: String, herhaal: String, onthouden: Boolean,
+        activity: Activity, email: String, wachtwoord: String, herhaal: String,
+        siteCode: String, privacyGelezen: Boolean, onthouden: Boolean,
     ) = doe {
-        if (voornaam.isBlank() || naam.isBlank()) throw ApiFout("Vul je voornaam en naam in")
-        if (!email.contains("@")) throw ApiFout("Vul een geldig e-mailadres in")
-        if (wachtwoord.length < 6) throw ApiFout("Wachtwoord moet minstens 6 tekens hebben")
-        if (wachtwoord != herhaal) throw ApiFout("De twee wachtwoorden zijn niet hetzelfde")
-        Auth.registreer(email, wachtwoord, voornaam, naam)
+        val code = siteCode.trim().uppercase()
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) throw ApiFout("Vul een geldig e-mailadres in.")
+        if (wachtwoord.length < 6) throw ApiFout("Kies een wachtwoord met minstens zes tekens.")
+        if (wachtwoord != herhaal) throw ApiFout("De twee wachtwoorden zijn niet gelijk.")
+        if (!Regex("^[A-Z0-9]{2,12}$").matches(code)) {
+            throw ApiFout("Vul je uitbatingsnummer in (bv. 1460 voor Heist of 0438 voor Aarschot).")
+        }
+        if (!privacyGelezen) throw ApiFout("Vink eerst aan dat je de privacyverklaring gelezen hebt.")
+        // Eerst nakijken of het uitbatingsnummer bestaat, zodat er geen account zonder geldige site ontstaat.
+        if (prefs.api().siteBestaat(code) == false) throw ApiFout("Onbekend uitbatingsnummer. Vraag het na bij je beheerder.")
+        prefs.onthouden = onthouden
+        prefs.aangevraagdeSite = code   // gaat mee met de eerste aanmelding bij de Sheet (na het bevestigen van de mail)
+        Auth.registreer(email, wachtwoord, "", "")
         if (onthouden) Auth.onthoud(activity, email, wachtwoord)
         bevestigMail = true
         bericht = "Bevestigingsmail verstuurd naar ${email.trim()}"
+    }
+
+    /** Opgeslagen e-mail en wachtwoord uit de wachtwoordmanager invullen (zonder meteen aan te melden). */
+    fun vulOpgeslagenLogin(activity: Activity, vul: (String, String) -> Unit) {
+        viewModelScope.launch { Auth.opgeslagenLogin(activity)?.let { vul(it.first, it.second) } }
     }
 
     fun ikHebBevestigd() = doe {

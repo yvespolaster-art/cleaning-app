@@ -36,6 +36,16 @@ class Prefs(context: Context) {
         get() = tekst("site")
         set(v) = zet("site", v.trim())
 
+    /** Uitbatingsnummer dat bij het registreren werd ingevuld; gaat mee met de eerste aanmelding bij de Sheet. */
+    var aangevraagdeSite: String
+        get() = tekst("aangevraagdeSite")
+        set(v) = zet("aangevraagdeSite", v.trim())
+
+    /** Vinkje "Onthoud mijn wachtwoord" op het aanmeldscherm. */
+    var onthouden: Boolean
+        get() = sp.getBoolean("onthouden", false)
+        set(v) = sp.edit().putBoolean("onthouden", v).apply()
+
     var sheetUrl: String
         get() = tekst("sheetUrl")
         set(v) = zet("sheetUrl", v)

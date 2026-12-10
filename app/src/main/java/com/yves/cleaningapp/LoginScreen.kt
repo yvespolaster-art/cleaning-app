@@ -9,9 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.HourglassTop
-import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -54,10 +52,11 @@ fun LoginScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun WachtwoordVeld(waarde: String, onWijzig: (String) -> Unit, label: String) {
+private fun WachtwoordVeld(waarde: String, onWijzig: (String) -> Unit, label: String, ondertekst: String? = null) {
     var zichtbaar by remember { mutableStateOf(false) }
     OutlinedTextField(
         waarde, onWijzig, label = { Text(label) }, singleLine = true,
+        supportingText = if (ondertekst != null) ({ Text(ondertekst) }) else null,
         visualTransformation = if (zichtbaar) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingIcon = {
@@ -72,47 +71,70 @@ private fun WachtwoordVeld(waarde: String, onWijzig: (String) -> Unit, label: St
     )
 }
 
+/** Zelfde opbouw als in Automatenbeheer: aanmelden met e-mail + wachtwoord, of een nieuwe gebruiker registreren. */
 @Composable
 private fun Inloggen(vm: AppViewModel) {
     val activity = LocalContext.current as? Activity
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    var voornaam by rememberSaveable { mutableStateOf("") }
-    var naam by rememberSaveable { mutableStateOf("") }
+    var registreren by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf(vm.prefs.email) }
     var wachtwoord by remember { mutableStateOf("") }
     var herhaal by remember { mutableStateOf("") }
-    var onthouden by rememberSaveable { mutableStateOf(true) }
+    var siteCode by rememberSaveable { mutableStateOf("") }
+    var onthouden by rememberSaveable { mutableStateOf(vm.prefs.onthouden) }
     var privacyGelezen by rememberSaveable { mutableStateOf(false) }
+    var opgeslagenGevraagd by rememberSaveable { mutableStateOf(false) }
 
-    // tab 0 = aanmelden (alleen e-mail + wachtwoord), tab 1 = nieuwe gebruiker registreren
-    Text(if (tab == 0) "Aanmelden" else "Nieuwe gebruiker", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+    // Wachtwoord eerder onthouden? Dan biedt de gsm het opgeslagen wachtwoord meteen aan om in te vullen.
+    LaunchedEffect(Unit) {
+        if (!opgeslagenGevraagd && vm.prefs.onthouden && activity != null) {
+            opgeslagenGevraagd = true
+            vm.vulOpgeslagenLogin(activity) { e, w -> email = e; wachtwoord = w }
+        }
+    }
 
-    if (tab == 1) {
+    fun wissel(naarRegistreren: Boolean) {
+        registreren = naarRegistreren
+        wachtwoord = ""
+        herhaal = ""
+    }
+
+    Text(if (registreren) "Nieuwe gebruiker" else "Aanmelden", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    if (registreren) {
         Text(
-            "Maak een account met je e-mailadres (bv. je Sodexo-adres). Na het registreren gaat je aanvraag naar de beheerder.",
+            "Na het registreren gaat je aanvraag naar de beheerder van je site.",
             color = Grijs, textAlign = TextAlign.Center, fontSize = 14.sp,
         )
-        OutlinedTextField(voornaam, { voornaam = it }, label = { Text("Voornaam") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
-        OutlinedTextField(naam, { naam = it }, label = { Text("Naam") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
     }
+
     OutlinedTextField(
-        email, { email = it }, label = { Text("E-mail") }, singleLine = true,
+        email, { email = it }, label = { Text("E-mailadres") }, singleLine = true, enabled = !vm.bezig,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
     )
-    WachtwoordVeld(wachtwoord, { wachtwoord = it }, if (tab == 1) "Kies een wachtwoord (min. 6 tekens)" else "Wachtwoord")
-    if (tab == 1) WachtwoordVeld(herhaal, { herhaal = it }, "Herhaal wachtwoord")
-
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = onthouden, onCheckedChange = { onthouden = it })
-        Text("Wachtwoord onthouden", modifier = Modifier.weight(1f))
-        if (tab == 0) TextButton(onClick = { vm.wachtwoordVergeten(email) }) { Text("Wachtwoord vergeten?", fontSize = 13.sp) }
+    WachtwoordVeld(wachtwoord, { wachtwoord = it }, "Wachtwoord", if (registreren) "Minstens zes tekens" else null)
+    if (registreren) {
+        WachtwoordVeld(herhaal, { herhaal = it }, "Herhaal wachtwoord")
+        OutlinedTextField(
+            siteCode, { siteCode = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(12) },
+            label = { Text("Uitbatingsnummer") }, singleLine = true, enabled = !vm.bezig,
+            supportingText = { Text("bv. 1460 Heist, 0438 Aarschot") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+        )
     }
 
-    if (tab == 1) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = onthouden, onCheckedChange = { onthouden = it }, enabled = !vm.bezig)
+        Column(Modifier.weight(1f)) {
+            Text("Onthoud mijn wachtwoord")
+            Text("Via de wachtwoordmanager van Android", fontSize = 12.sp, color = Grijs)
+        }
+    }
+
+    if (registreren) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = privacyGelezen, onCheckedChange = { privacyGelezen = it })
-            Text("Ik heb de privacyverklaring gelezen", modifier = Modifier.weight(1f), fontSize = 14.sp)
+            Checkbox(checked = privacyGelezen, onCheckedChange = { privacyGelezen = it }, enabled = !vm.bezig)
+            Text("Ik heb de privacyverklaring gelezen", modifier = Modifier.weight(1f))
         }
         PrivacyLink(vm)
     }
@@ -120,56 +142,27 @@ private fun Inloggen(vm: AppViewModel) {
     Button(
         onClick = {
             if (activity == null) return@Button
-            if (tab == 0) vm.loginMetWachtwoord(activity, email, wachtwoord, onthouden)
-            else vm.registreer(activity, voornaam, naam, email, wachtwoord, herhaal, onthouden)
+            if (registreren) vm.registreer(activity, email, wachtwoord, herhaal, siteCode, privacyGelezen, onthouden)
+            else vm.loginMetWachtwoord(activity, email, wachtwoord, onthouden)
         },
-        enabled = !vm.bezig && (tab == 0 || privacyGelezen),
+        enabled = !vm.bezig,
         modifier = Modifier.fillMaxWidth().height(54.dp),
         shape = RoundedCornerShape(14.dp),
     ) {
         if (vm.bezig) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Color.White)
-        else Text(if (tab == 0) "Aanmelden" else "Registreren", fontSize = 16.sp)
+        else Text(if (registreren) "Registreren" else "Aanmelden", fontSize = 16.sp)
     }
-
     OutlinedButton(
-        onClick = { tab = if (tab == 0) 1 else 0; wachtwoord = ""; herhaal = "" },
+        onClick = { wissel(!registreren) },
         enabled = !vm.bezig, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
     ) {
-        Text(if (tab == 0) "Nieuwe gebruiker" else "Terug naar aanmelden", fontSize = 16.sp)
+        Text(if (registreren) "Terug naar aanmelden" else "Nieuwe gebruiker", fontSize = 16.sp)
     }
-
-    if (tab == 1) return
-
-    if (tab == 0) {
-        OutlinedButton(
-            onClick = { activity?.let { vm.opgeslagenLogin(it) } },
-            enabled = !vm.bezig, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
-        ) {
-            Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Opgeslagen wachtwoord gebruiken")
+    if (!registreren) {
+        TextButton(onClick = { vm.wachtwoordVergeten(email) }, enabled = !vm.bezig) {
+            Text("Wachtwoord vergeten?", fontSize = 13.sp, color = Teal)
         }
     }
-
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-        HorizontalDivider(Modifier.weight(1f))
-        Text("  of  ", color = Grijs, fontSize = 13.sp)
-        HorizontalDivider(Modifier.weight(1f))
-    }
-    OutlinedButton(
-        onClick = { activity?.let { vm.loginMetGoogle(it) } },
-        enabled = !vm.bezig, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
-    ) {
-        Icon(Icons.Filled.AccountCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text("Inloggen met Google")
-    }
-    Text(
-        "Nieuwe gebruikers worden pas toegelaten na goedkeuring door de beheerder. Je blijft ingelogd tot je zelf uitlogt. " +
-            "Door in te loggen met Google ga je akkoord met de privacyverklaring.",
-        fontSize = 12.sp, color = Grijs, textAlign = TextAlign.Center,
-    )
-    if (tab == 0) PrivacyLink(vm)
 }
 
 /** Link naar de privacyverklaring (webpagina in NL/FR/EN). */
@@ -198,7 +191,7 @@ private fun MailBevestigen(vm: AppViewModel) {
     OutlinedButton(onClick = { vm.stuurBevestigingOpnieuw() }, enabled = !vm.bezig, modifier = Modifier.fillMaxWidth()) {
         Text("Mail opnieuw sturen")
     }
-    TextButton(onClick = { vm.uitloggen() }) { Text("Ander account gebruiken") }
+    OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Terug naar aanmelden") }
 }
 
 @Composable
@@ -217,5 +210,5 @@ private fun Wachten(vm: AppViewModel) {
 private fun Geweigerd(vm: AppViewModel) {
     Text("Je aanvraag werd geweigerd", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Rood)
     Text("Neem contact op met de beheerder als dit een vergissing is.", textAlign = TextAlign.Center, color = Grijs)
-    OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth()) { Text("Ander account gebruiken") }
+    OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Terug naar aanmelden") }
 }

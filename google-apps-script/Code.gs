@@ -202,6 +202,8 @@ function toonGegevens() {
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
+  // Nieuwe gebruiker: bestaat het uitbatingsnummer? (zonder login, geeft alleen ja/nee terug)
+  if (p.action === 'siteCheck') return json_({ ok: true, data: { geldig: !!siteInfo_(siteCodeUit_(p.code)) } });
   if (p.action) return api_(p);
   if (p.html === '1') return paginaAlsJson_(p);
   if (p.privacy) return privacyPagina_(p.taal);
@@ -249,7 +251,7 @@ function api_(p) {
     var ik = wieIsHet_(p.token);   // controleert de Firebase-login
     switch (p.action) {
       case 'aanmelden':
-        return json_({ ok: true, data: metMeldingen_(aanmelden_(ik), p) });
+        return json_({ ok: true, data: metMeldingen_(aanmelden_(ik, p.site), p) });
       case 'status':
         return json_({ ok: true, data: metMeldingen_(status_(ik.email), p) });
       case 'afmelden':
@@ -396,7 +398,13 @@ function zoekGebruiker_(t, email) {
   return -1;
 }
 
-function aanmelden_(ik) {
+/** Uitbatingsnummer opschonen (bv. " 0438" -> "0438"). */
+function siteCodeUit_(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); }
+
+/** [siteCode] = uitbatingsnummer dat een nieuwe gebruiker in de app invulde (leeg bij oudere apps). */
+function aanmelden_(ik, siteCode) {
+  var code = siteCodeUit_(siteCode);
+  var site = code ? siteInfo_(code) : null;
   var nieuwWachtend = false;
   var res = metSlot_(function () {
     var t = rijen_(TAB_GEBRUIKERS);
@@ -409,8 +417,10 @@ function aanmelden_(ik) {
     var beheerder = isBeheerderMail_(ik.email);
     var i = zoekGebruiker_(t, ik.email);
     if (i < 0) {
+      if (code && !site) throw fout_('Onbekend uitbatingsnummer. Vraag het na bij je beheerder.', 'ONBEKENDE_SITE');
       t.sh.appendRow([ik.email, tekst_(ik.naam), tekst_(ik.naam.split(' ')[0]),
-        beheerder ? 'Actief' : 'Wacht', beheerder ? 'Beheerder' : 'Gebruiker', new Date(), new Date(), '']);
+        beheerder ? 'Actief' : 'Wacht', beheerder ? 'Beheerder' : 'Gebruiker', new Date(), new Date(), '',
+        '', site ? site.bedrijfId : '', site ? tekst_(code) : '']);   // Registraties, Bedrijf, Site
       nieuwWachtend = !beheerder;
     } else {
       if (beheerder) t.sh.getRange(i + 2, 4, 1, 2).setValues([['Actief', 'Beheerder']]);
@@ -420,7 +430,11 @@ function aanmelden_(ik) {
   });
   logboek_(ik.email, res.naam || ik.naam, nieuwWachtend ? 'Toegang gevraagd' : 'Ingelogd');
   if (nieuwWachtend) {
-    try { stuurPush_('Nieuwe toegangsaanvraag', ik.naam + ' (' + ik.email + ') vraagt toegang', 0, true); } catch (e) { console.log(e); }
+    // Hoofdbeheerder + beheerders/bedrijfsadmins van die site (zonder site: zoals vroeger alle beheerders)
+    try {
+      stuurPush_('Nieuwe toegangsaanvraag', ik.naam + ' (' + ik.email + ') vraagt toegang' + (site ? ' voor ' + siteNaam_(code) : ''),
+        0, site ? 'site' : true, site ? code : undefined);
+    } catch (e) { console.log(e); }
   }
   return res;
 }
@@ -699,7 +713,9 @@ function stuurPush_(titel, tekst, id, alleenBeheerders, site) {
       if (isBeheerderMail_(r[0])) return true;
       return sitesVanRij_(r).indexOf(String(site)) >= 0;
     })
-    .filter(function (r) { return !alleenBeheerders || isBeheerderMail_(r[0]) || String(r[4]) === 'Beheerder'; })
+    // alleenBeheerders === 'site': ook de bedrijfsadmins (de site-filter hierboven houdt het bij hun eigen site)
+    .filter(function (r) { return !alleenBeheerders || isBeheerderMail_(r[0]) || String(r[4]) === 'Beheerder' ||
+      (alleenBeheerders === 'site' && String(r[4]) === 'Bedrijfsadmin'); })
     .map(function (r) { return String(r[7]); });
   if (!tokens.length) return;
   var url = 'https://fcm.googleapis.com/v1/projects/' + FIREBASE_PROJECT + '/messages:send';
