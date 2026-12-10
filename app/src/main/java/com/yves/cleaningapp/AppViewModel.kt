@@ -127,7 +127,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /* ---------- Opstarten, login ---------- */
 
     fun opstart() {
-        viewModelScope.launch { update = Updater.zoek() }
+        viewModelScope.launch { update = Updater.zoek(context) }
         if (!Auth.ingelogd) {
             zetToegang("Onbekend")
             return
@@ -591,15 +591,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun zoekUpdate(handmatig: Boolean) {
         viewModelScope.launch {
-            update = Updater.zoek()
+            update = Updater.zoek(context, handmatig)
             if (handmatig && update == null) bericht = "Je hebt de nieuwste versie (1.${Updater.huidigeVersie})"
         }
     }
 
     fun installeerUpdate() {
         val u = update ?: return
-        Updater.openDownload(context, u)
-        bericht = "De nieuwe versie wordt gedownload. Tik daarna op het bestand om te installeren."
+        if (updateBezig) return
+        updateBezig = true
+        viewModelScope.launch {
+            if (u.aanmelden) {
+                // Eén keer aanmelden met Google; daarna meteen kijken of er een nieuwe versie is.
+                val fout = Updater.aanmelden()
+                if (fout != null) {
+                    bericht = fout
+                } else {
+                    update = Updater.zoek(context)
+                    if (update == null) bericht = "Updates staan aan. Je hebt de nieuwste versie."
+                }
+            } else {
+                val fout = Updater.installeer()
+                if (fout != null) bericht = fout
+            }
+            updateBezig = false
+        }
+    }
+
+    fun updateNietNu() {
+        if (update?.aanmelden == true) Updater.nietNu(context)
+        update = null
     }
 }
 

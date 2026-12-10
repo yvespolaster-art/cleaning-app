@@ -119,7 +119,7 @@ fun App(vm: AppViewModel = viewModel()) {
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            vm.update?.let { UpdateBalk(it, vm.updateBezig, vm::installeerUpdate) }
+            vm.update?.let { UpdateBalk(it, vm.updateBezig, vm::installeerUpdate, vm::updateNietNu) }
             Box(Modifier.weight(1f)) {
                 if (vm.toegang != "Actief") {
                     LoginScreen(vm)
@@ -138,16 +138,24 @@ fun App(vm: AppViewModel = viewModel()) {
 }
 
 @Composable
-private fun UpdateBalk(u: Updater.Update, bezig: Boolean, installeer: () -> Unit) {
+private fun UpdateBalk(u: Updater.Update, bezig: Boolean, installeer: () -> Unit, nietNu: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(Color(0xFFCCFBF1)).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = Teal)
         Spacer(Modifier.width(10.dp))
-        Text("Nieuwe versie 1.${u.versie} beschikbaar", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        if (bezig) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-        else Button(onClick = installeer, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Installeren") }
+        val tekst = if (u.aanmelden) "Zet automatische updates aan (één keer aanmelden met Google)"
+        else "Nieuwe versie 1.${u.versie} beschikbaar"
+        Text(tekst, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        if (bezig) {
+            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+        } else {
+            if (u.aanmelden) TextButton(onClick = nietNu) { Text("Niet nu") }
+            Button(onClick = installeer, contentPadding = PaddingValues(horizontal = 14.dp)) {
+                Text(if (u.aanmelden) "Aanzetten" else "Installeren")
+            }
+        }
     }
 }
 

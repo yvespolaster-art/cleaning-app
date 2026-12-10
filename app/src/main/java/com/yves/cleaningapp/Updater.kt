@@ -1,53 +1,84 @@
 package com.yves.cleaningapp
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
+import com.google.firebase.appdistribution.FirebaseAppDistribution
+import com.google.firebase.appdistribution.FirebaseAppDistributionException
+import kotlinx.coroutines.tasks.await
 
-/** Zoekt nieuwe versies op GitHub (Releases) en installeert ze. */
+/**
+ * Updates via Firebase App Distribution (gratis).
+ *
+ * GitHub bouwt elke nieuwe versie en zet ze in App Distribution (zie .github/workflows/apk.yml).
+ * Alleen wie uitgenodigd is (Firebase-console > App Distribution > Testers) kan updaten.
+ * De eerste keer meldt de gebruiker zich één keer aan met zijn Google-account ("Updates aanzetten").
+ */
 object Updater {
 
-    data class Update(val versie: Int, val titel: String, val apkUrl: String)
+    /** [aanmelden] = nog niet aangemeld bij App Distribution: de balk vraagt om updates aan te zetten. */
+    data class Update(val versie: Int, val titel: String, val aanmelden: Boolean = false)
 
     val huidigeVersie: Int get() = BuildConfig.VERSION_CODE
 
-    suspend fun zoek(): Update? = withContext(Dispatchers.IO) {
-        val repo = BuildConfig.GITHUB_REPO
-        if (repo.isBlank()) return@withContext null
-        try {
-            val c = URL("https://api.github.com/repos/$repo/releases/latest").openConnection() as HttpURLConnection
-            c.setRequestProperty("Accept", "application/vnd.github+json")
-            c.connectTimeout = 10_000
-            c.readTimeout = 15_000
-            if (c.responseCode != 200) return@withContext null
-            val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-            c.disconnect()
-            val versie = j.optString("tag_name").filter { it.isDigit() }.toIntOrNull() ?: return@withContext null
-            if (versie <= huidigeVersie) return@withContext null
-            val assets = j.optJSONArray("assets") ?: return@withContext null
-            for (i in 0 until assets.length()) {
-                val a = assets.getJSONObject(i)
-                if (a.optString("name").endsWith(".apk")) {
-                    return@withContext Update(versie, j.optString("name", "Versie 1.$versie"), a.optString("browser_download_url"))
-                }
-            }
-            null
+    private const val PREFS = "updates"
+    private const val NIET_NU = "aanmelden_niet_nu_versie"
+
+    private val distributie get() = FirebaseAppDistribution.getInstance()
+
+    /** Zoekt een nieuwe versie. Geeft een "aanmelden"-update terug zolang updates nog niet aan staan. */
+    suspend fun zoek(context: Context, handmatig: Boolean = false): Update? {
+        val d = distributie
+        if (!d.isTesterSignedIn) {
+            val overgeslagen = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getInt(NIET_NU, 0) == huidigeVersie
+            return if (handmatig || !overgeslagen) Update(0, "Updates aanzetten", aanmelden = true) else null
+        }
+        return try {
+            val release = d.checkForNewRelease().await() ?: return null
+            val versie = release.versionCode.toInt()
+            if (versie <= huidigeVersie) null else Update(versie, "Versie ${release.displayVersion}")
         } catch (e: Exception) {
             null
         }
     }
 
-    /** Opent de download van de nieuwe versie in de browser; daarna installeer je zelf het bestand. */
-    fun openDownload(context: Context, update: Update) {
-        val i = Intent(Intent.ACTION_VIEW, Uri.parse(update.apkUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            context.startActivity(i)
-        } catch (_: Exception) {
-        }
+    /** "Niet nu" op de aanmeldbalk: tot de volgende versie niet meer vragen. */
+    fun nietNu(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(NIET_NU, huidigeVersie).apply()
     }
+
+    /** Eén keer aanmelden met Google. Geeft een foutmelding terug, of null als het gelukt is. */
+    suspend fun aanmelden(): String? = try {
+        distributie.signInTester().await()
+        null
+    } catch (e: Exception) {
+        foutTekst(e)
+    }
+
+    /**
+     * Downloadt en installeert de nieuwe versie. Android vraagt daarna zelf om te bevestigen.
+     * Geeft een foutmelding terug, of null als het gelukt is.
+     */
+    suspend fun installeer(voortgang: (Float) -> Unit = {}): String? = try {
+        distributie.updateApp()
+            .addOnProgressListener { p ->
+                if (p.apkFileTotalBytes > 0) voortgang(p.apkBytesDownloaded.toFloat() / p.apkFileTotalBytes)
+            }
+            .await()
+        null
+    } catch (e: Exception) {
+        foutTekst(e)
+    }
+
+    private fun foutTekst(e: Exception): String =
+        when ((e as? FirebaseAppDistributionException)?.errorCode) {
+            FirebaseAppDistributionException.Status.NETWORK_FAILURE -> "Geen internet. Probeer later opnieuw."
+            FirebaseAppDistributionException.Status.AUTHENTICATION_CANCELED -> "Aanmelden geannuleerd."
+            FirebaseAppDistributionException.Status.AUTHENTICATION_FAILURE ->
+                "Aanmelden lukt niet. Vraag Yves om je uit te nodigen voor updates."
+            FirebaseAppDistributionException.Status.INSTALLATION_CANCELED ->
+                "Installatie geannuleerd. Tik opnieuw op Installeren."
+            FirebaseAppDistributionException.Status.API_DISABLED ->
+                "Updates staan nog niet aan in Firebase (Firebase App Testers API)."
+            else -> "Updaten lukt niet. Probeer later opnieuw."
+        }
 }

@@ -7,7 +7,7 @@ Android-app voor cleaning-meldingen via QR-codes aan WC's en wasbakken.
 - In de app kan je QR-codes maken, wijzigen, verwijderen en als PDF downloaden.
 - Er is een archief met zoeken, filters en export naar PDF.
 - Inloggen gaat met goedkeuring door de beheerder.
-- Updates komen automatisch via GitHub Releases.
+- Updates komen automatisch via Firebase App Distribution (GitHub bouwt de APK).
 
 Alles draait gratis op een Google Sheet met Apps Script (map `google-apps-script/`).
 

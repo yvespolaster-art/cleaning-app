@@ -1,7 +1,8 @@
 name: APK bouwen en publiceren
 
-# Bij elke wijziging op 'main' bouwt GitHub gratis een nieuwe APK
-# en zet hem bij "Releases". De app ziet dat en biedt de update aan.
+# Bij elke wijziging op 'main' bouwt GitHub gratis een nieuwe APK,
+# zet hem bij "Releases" (als reservekopie) en in Firebase App Distribution.
+# De app haalt updates uit App Distribution, zodat de repo privé kan blijven.
 on:
   push:
     branches: [main]
@@ -50,6 +51,24 @@ jobs:
           VRIJ=$(grep -v '^#' uitrollen.txt | tr -d ' \r' | grep . | head -1)
           echo "VRIJ=${VRIJ:-nieuwste}" >> "$GITHUB_ENV"
           if [ "${VRIJ:-nieuwste}" = "nieuwste" ]; then echo "TEGEN=false" >> "$GITHUB_ENV"; else echo "TEGEN=true" >> "$GITHUB_ENV"; fi
+
+      - name: Naar Firebase App Distribution (groep collegas)
+        if: env.TEGEN != 'true'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          COMMIT_BERICHT: ${{ github.event.head_commit.message }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::warning::Secret FIREBASE_SERVICE_ACCOUNT ontbreekt. De APK staat niet in App Distribution, dus de app ziet geen update."
+            exit 0
+          fi
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase.json"
+          printf 'Versie 1.%s\n%s\n' "${{ github.run_number }}" "${COMMIT_BERICHT:-}" > "$RUNNER_TEMP/notes.txt"
+          APP_ID=$(python3 -c "import json;print(json.load(open('app/google-services.json'))['client'][0]['client_info']['mobilesdk_app_id'])")
+          npx --yes firebase-tools@latest appdistribution:distribute "Cleaning-1.${{ github.run_number }}.apk" \
+            --app "$APP_ID" --groups collegas --release-notes-file "$RUNNER_TEMP/notes.txt"
+          rm -f "$RUNNER_TEMP/firebase.json"
 
       - name: Release publiceren
         uses: softprops/action-gh-release@v2

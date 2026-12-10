@@ -27,7 +27,7 @@ Dan zijn de geheime sleutels al ingesteld. Je moet enkel nog de web-app-link toe
 
 ### B. Zelf uploaden
 1. Maak een gratis account op **github.com**.
-2. Klik op **New repository**, noem het `cleaning-app` en kies **Public**. Dat is nodig zodat de app updates kan downloaden. Er staat geen geheime informatie in de code.
+2. Klik op **New repository**, noem het `cleaning-app` en kies **Private**. Updates lopen via Firebase App Distribution, dus de code hoeft niet openbaar te zijn.
 3. Upload alle bestanden uit deze map, **ook de verborgen map `.github`**.
 4. Ga naar **Settings → Secrets and variables → Actions → New repository secret** en maak deze twee aan:
    - `KEYSTORE_BASE64`: de inhoud van het bestand `keystore_base64.txt`
@@ -98,8 +98,20 @@ Wie ziet wat:
 - Gebruikers **zonder bedrijf** (iedereen van vroeger) zien nog alles. Geef ze in het tabblad Bedrijven een site.
 - QR-codes van vóór deze versie horen bij Heist (1460). Een kuisploeg-overzicht per site vind je bij de site (*Link kopiëren*).
 
-## Updates
-Bij elke nieuwe versie verschijnt bovenaan in de app de balk **"Nieuwe versie beschikbaar → Installeren"**. De eerste keer vraagt Android of de app andere apps mag installeren. Zet dat aan en tik dan opnieuw op **Installeren**.
+## Updates (Firebase App Distribution, gratis)
+GitHub bouwt bij elke wijziging een nieuwe APK en zet die in **Firebase App Distribution** voor de groep `collegas`. De app haalt updates daar, dus de GitHub-repo mag privé zijn.
+
+**Eenmalig instellen** (Firebase-console, project *cleaning-melding-app*):
+1. Open **App Distribution** en klik op *Aan de slag*.
+2. Ga naar **Testers & Groups** en maak een groep met alias `collegas`. Voeg daar de e-mailadressen van iedereen die de app gebruikt aan, het jouwe ook.
+3. Zet in de **Google Cloud-console** onder *API's* de **Firebase App Testers API** aan.
+4. Maak in de Google Cloud-console een **serviceaccount** aan (*IAM → Serviceaccounts*) met de rol **Firebase App Distribution Admin**. Maak er een JSON-sleutel van.
+5. Op GitHub: ga naar *Settings → Secrets and variables → Actions → New repository secret* met de naam `FIREBASE_SERVICE_ACCOUNT` en plak de volledige inhoud van dat JSON-bestand.
+
+**Voor de gebruikers:** de eerste keer verschijnt bovenaan de balk **"Zet automatische updates aan"**. Tik op *Aanzetten* en meld je aan met het Google-account waarop je de uitnodiging kreeg. Daarna verschijnt bij elke nieuwe versie **"Nieuwe versie beschikbaar → Installeren"**.
+De eerste keer vraagt Android of de app andere apps mag installeren. Zet dat aan.
+
+Een nieuwe versie tegenhouden kan nog steeds via `uitrollen.txt`. Een tegengehouden build gaat niet naar App Distribution.
 
 ## Privacy en automatisch opruimen
 - De privacyverklaring staat op `…/exec?privacy=1` (Nederlands, Frans en Engels). De link staat onderaan elke QR-pagina, bij Registreren en Inloggen in de app, bij *Over de app* en op het dashboard. De tekst zit in `google-apps-script/bron/privacy.html`.

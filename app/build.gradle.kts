@@ -5,7 +5,7 @@ plugins {
     id("com.google.gms.google-services")
 }
 
-// Op GitHub krijgt elke build automatisch een hoger versienummer.
+// Op GitHub krijgt elke build automatisch een hoger versienummer (ook nodig voor App Distribution).
 val buildNummer = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 val githubRepo = System.getenv("GITHUB_REPOSITORY") ?: ""
 val webAppUrl = System.getenv("WEB_APP_URL")?.takeIf { it.isNotBlank() }
@@ -76,6 +76,8 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
     implementation("com.google.firebase:firebase-auth")
+    // Updates via Firebase App Distribution (gratis); de app wordt niet via de Play Store verdeeld.
+    implementation("com.google.firebase:firebase-appdistribution:16.0.0-beta14")
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
