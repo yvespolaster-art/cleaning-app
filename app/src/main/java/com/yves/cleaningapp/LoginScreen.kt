@@ -48,6 +48,13 @@ fun LoginScreen(vm: AppViewModel) {
             vm.toegang == "Geweigerd" -> Geweigerd(vm)
             else -> Inloggen(vm)
         }
+
+        // Logo YP Software Solutions onderaan (zelfde als in Automatenbeheer)
+        Spacer(Modifier.height(12.dp))
+        Image(
+            painterResource(R.drawable.yp_logo), contentDescription = "YP Software Solutions",
+            modifier = Modifier.widthIn(max = 240.dp).fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(14.dp)),
+        )
     }
 }
 
