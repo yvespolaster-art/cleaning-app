@@ -1,14 +1,15 @@
 package com.yves.cleaningapp
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SentimentDissatisfied
+import androidx.compose.material.icons.filled.SentimentSatisfied
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,15 +67,29 @@ fun ArchiefScreen(vm: AppViewModel) {
             )
         }
         item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Deze maand", "Vorige maand", "Alles").forEachIndexed { i, t ->
-                    FilterChip(selected = periode == i, onClick = { periode = i }, label = { Text(t) })
+            // Alles op één rij die de volle breedte vult (afgestemd op ±412dp breed, zoals de S25 Ultra):
+            // korte namen voor de periode, icoontjes voor de rest. De knoppen verdelen de breedte onderling.
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                listOf("Deze", "Vorige", "Alles").forEachIndexed { i, t ->
+                    KleinChip(periode == i, { periode = i }, Modifier.weight(1.4f)) {
+                        Text(t, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                    }
                 }
+                Spacer(Modifier.width(4.dp))
                 // Toont de tabel Oplostijd voor de gekozen periode
-                FilterChip(selected = tijdspanne, onClick = { tijdspanne = !tijdspanne }, label = { Text("Tijdspanne") })
-                Spacer(Modifier.width(8.dp))
-                listOf("Alle", "Tevreden", "Problemen").forEachIndexed { i, t ->
-                    FilterChip(selected = soort == i, onClick = { soort = i }, label = { Text(t) })
+                KleinChip(tijdspanne, { tijdspanne = !tijdspanne }, Modifier.weight(1f)) {
+                    Icon(Icons.Filled.Timer, contentDescription = "Tijdspanne", modifier = Modifier.size(20.dp))
+                }
+                // Tik = alleen die soort tonen, nog eens tikken = terug alle meldingen
+                KleinChip(soort == 1, { soort = if (soort == 1) 0 else 1 }, Modifier.weight(1f)) {
+                    Icon(Icons.Filled.SentimentSatisfied, contentDescription = "Tevreden", modifier = Modifier.size(20.dp))
+                }
+                KleinChip(soort == 2, { soort = if (soort == 2) 0 else 2 }, Modifier.weight(1f)) {
+                    Icon(Icons.Filled.SentimentDissatisfied, contentDescription = "Problemen", modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -92,7 +107,7 @@ fun ArchiefScreen(vm: AppViewModel) {
                 if (periode == 0) {
                     Text(
                         "Elke maand begint het archief opnieuw op 0. Oudere meldingen blijven bewaard in de Google Sheet " +
-                            "en vind je terug via 'Vorige maand' of 'Alles'.",
+                            "en vind je terug via 'Vorige' of 'Alles'.",
                         fontSize = 12.sp, color = Grijs,
                     )
                 }
@@ -205,5 +220,21 @@ private fun OplostijdTabel(opgelost: List<Melding>) {
                 Modifier.width(92.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End,
             )
         }
+    }
+}
+
+/** Filterknop zonder vaste zijmarge: krijgt zijn breedte van de rij, zodat de balk mooi gevuld is. */
+@Composable
+private fun KleinChip(gekozen: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, inhoud: @Composable () -> Unit) {
+    Surface(
+        selected = gekozen,
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(8.dp),
+        color = if (gekozen) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = if (gekozen) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        border = if (gekozen) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Box(Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) { inhoud() }
     }
 }
