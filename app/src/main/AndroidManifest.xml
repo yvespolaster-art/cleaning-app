@@ -37,7 +37,6 @@
              Zonder dit crasht de app ("You need to use a Theme.AppCompat theme"). -->
         <activity
             android:name="com.google.firebase.appdistribution.impl.InstallActivity"
-            android:exported="false"
             android:theme="@style/Theme.CleaningApp.Updates"
             tools:replace="android:theme" />
 
