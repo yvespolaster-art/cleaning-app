@@ -25,6 +25,7 @@ fun ArchiefScreen(vm: AppViewModel) {
     var zoek by rememberSaveable { mutableStateOf("") }
     var periode by rememberSaveable { mutableIntStateOf(0) }
     var soort by rememberSaveable { mutableIntStateOf(0) }
+    var tijdspanne by rememberSaveable { mutableStateOf(false) }
 
     val sinds = when (periode) {
         0 -> startVanMaand(0)
@@ -69,6 +70,8 @@ fun ArchiefScreen(vm: AppViewModel) {
                 listOf("Deze maand", "Vorige maand", "Alles").forEachIndexed { i, t ->
                     FilterChip(selected = periode == i, onClick = { periode = i }, label = { Text(t) })
                 }
+                // Toont de tabel Oplostijd voor de gekozen periode
+                FilterChip(selected = tijdspanne, onClick = { tijdspanne = !tijdspanne }, label = { Text("Tijdspanne") })
                 Spacer(Modifier.width(8.dp))
                 listOf("Alle", "Tevreden", "Problemen").forEachIndexed { i, t ->
                     FilterChip(selected = soort == i, onClick = { soort = i }, label = { Text(t) })
@@ -95,8 +98,11 @@ fun ArchiefScreen(vm: AppViewModel) {
                 }
             }
         }
-        if (opgelost.isNotEmpty()) {
-            item { OplostijdTabel(opgelost) }
+        if (tijdspanne) {
+            item {
+                if (opgelost.isNotEmpty()) OplostijdTabel(opgelost)
+                else Kaart { Text("Nog geen opgeloste problemen in deze periode.", fontSize = 13.sp, color = Grijs) }
+            }
         }
         item {
             OutlinedButton(onClick = { vm.exportArchief(lijst) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
@@ -135,10 +141,11 @@ private fun ArchiefRij(m: Melding, onVerwijder: () -> Unit) {
                 Text(regel, fontSize = 12.sp, color = Grijs)
                 if (m.opmerking.isNotBlank()) Text("\"${m.opmerking}\"", fontSize = 13.sp, color = Grijs)
                 if (m.status == "Opgelost") {
-                    val duur = (m.opgelostOp - m.tijd) / 60_000
-                    Text("Opgelost door ${m.opgelostDoor} na $duur min", fontSize = 12.sp, color = Teal)
+                    val duur = ((m.opgelostOp - m.tijd) / 60_000).coerceAtLeast(0)
+                    Text("Stond ${duurTekst(duur)} open · opgelost door ${m.opgelostDoor}", fontSize = 12.sp, color = Teal)
                 } else if (m.isOpen) {
-                    Text("Nog open", fontSize = 12.sp, color = Oranje)
+                    val duur = ((System.currentTimeMillis() - m.tijd) / 60_000).coerceAtLeast(0)
+                    Text("Staat al ${duurTekst(duur)} open", fontSize = 12.sp, color = Oranje)
                 }
             }
             Vuilbak("Deze melding", onVerwijder)
@@ -146,9 +153,10 @@ private fun ArchiefRij(m: Melding, onVerwijder: () -> Unit) {
     }
 }
 
-/** Minuten als leesbare duur: 45 min, 1 u 20 min, 3 u. */
+/** Minuten als leesbare duur: 45 min, 1 u 20 min, 3 u, 2 d 5 u. */
 private fun duurTekst(minuten: Long): String = when {
     minuten < 60 -> "$minuten min"
+    minuten >= 1440 -> if (minuten % 1440 < 60) "${minuten / 1440} d" else "${minuten / 1440} d ${minuten % 1440 / 60} u"
     minuten % 60 == 0L -> "${minuten / 60} u"
     else -> "${minuten / 60} u ${minuten % 60} min"
 }

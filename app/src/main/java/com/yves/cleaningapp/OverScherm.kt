@@ -25,6 +25,12 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 
 val versies = listOf(
     Versie(
+        "2.6", "10 december 2026", listOf(
+            "Archief: knop Tijdspanne naast Deze maand, Vorige maand en Alles toont de tabel Oplostijd",
+            "Archief: bij elke melding staat hoelang ze open stond (of al open staat)",
+        ),
+    ),
+    Versie(
         "2.5", "10 december 2026", listOf(
             "Archief: nieuwe tabel Oplostijd - hoeveel problemen binnen welke tijdspanne opgelost werden en hoe lang dat gemiddeld duurde",
         ),
