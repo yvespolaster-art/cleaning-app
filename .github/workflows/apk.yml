@@ -4,10 +4,10 @@ name: APK bouwen en publiceren
 # zet hem bij "Releases" (als reservekopie) en in Firebase App Distribution.
 # De app haalt updates uit App Distribution, zodat de repo privé kan blijven.
 # Testbuild: handmatig starten (workflow_dispatch) met test = true. Dan alleen een APK als download,
-# niets naar collega's en geen release.
+# niets naar collega's en geen release. Een push naar een branch test-... is ook altijd een testbuild.
 on:
   push:
-    branches: [main]
+    branches: [main, 'test-*']   # test-*: altijd testbuild (zie hieronder)
   workflow_dispatch:
     inputs:
       test:
@@ -60,7 +60,7 @@ jobs:
           if [ "${VRIJ:-nieuwste}" = "nieuwste" ]; then echo "TEGEN=false" >> "$GITHUB_ENV"; else echo "TEGEN=true" >> "$GITHUB_ENV"; fi
 
       - name: Naar Firebase App Distribution (groep collegas)
-        if: env.TEGEN != 'true' && !inputs.test
+        if: env.TEGEN != 'true' && !(inputs.test || github.ref != 'refs/heads/main')
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           COMMIT_BERICHT: ${{ github.event.head_commit.message }}
@@ -78,7 +78,7 @@ jobs:
           rm -f "$RUNNER_TEMP/firebase.json"
 
       - name: Test-APK bewaren (alleen bij een testbuild)
-        if: inputs.test
+        if: inputs.test || github.ref != 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
           name: cleaning-test-apk
@@ -86,7 +86,7 @@ jobs:
           retention-days: 7
 
       - name: Release publiceren
-        if: '!inputs.test'
+        if: "!(inputs.test || github.ref != 'refs/heads/main')"
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
@@ -97,7 +97,7 @@ jobs:
           make_latest: ${{ env.TEGEN == 'true' && 'false' || 'true' }}
 
       - name: Tegenhouden - alleen de vrijgegeven versie aanbieden
-        if: env.TEGEN == 'true' && !inputs.test
+        if: env.TEGEN == 'true' && !(inputs.test || github.ref != 'refs/heads/main')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -109,7 +109,7 @@ jobs:
           gh release edit "$VRIJ" --prerelease=false --latest
 
       - name: Alles vrijgeven
-        if: env.TEGEN != 'true' && !inputs.test
+        if: env.TEGEN != 'true' && !(inputs.test || github.ref != 'refs/heads/main')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
