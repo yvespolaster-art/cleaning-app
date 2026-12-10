@@ -365,6 +365,8 @@ function wachtwoordReset(email, welk) {
   });
   var j = {};
   try { j = JSON.parse(r.getContentText()); } catch (e) { }
+  // Onbekend adres: Firebase antwoordt 200 zonder link (verraadt niets). Dan ook geen mail.
+  if (r.getResponseCode() === 200 && !j.oobLink) return RESET_ANTWOORD;
   if (r.getResponseCode() !== 200 || !j.oobLink) {
     var fout = String((j.error && j.error.message) || r.getResponseCode());
     if (fout.indexOf('EMAIL_NOT_FOUND') === 0 || fout.indexOf('USER_DISABLED') === 0) return RESET_ANTWOORD;
