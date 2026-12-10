@@ -84,13 +84,14 @@ private fun Inloggen(vm: AppViewModel) {
     var onthouden by rememberSaveable { mutableStateOf(true) }
     var privacyGelezen by rememberSaveable { mutableStateOf(false) }
 
-    TabRow(selectedTabIndex = tab, containerColor = Color.Transparent, contentColor = Teal) {
-        Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Inloggen", fontWeight = FontWeight.SemiBold) })
-        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Registreren", fontWeight = FontWeight.SemiBold) })
-    }
+    // tab 0 = aanmelden (alleen e-mail + wachtwoord), tab 1 = nieuwe gebruiker registreren
+    Text(if (tab == 0) "Aanmelden" else "Nieuwe gebruiker", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
 
     if (tab == 1) {
-        Text("Maak een account met je e-mailadres (bv. je Sodexo-adres).", color = Grijs, textAlign = TextAlign.Center, fontSize = 14.sp)
+        Text(
+            "Maak een account met je e-mailadres (bv. je Sodexo-adres). Na het registreren gaat je aanvraag naar de beheerder.",
+            color = Grijs, textAlign = TextAlign.Center, fontSize = 14.sp,
+        )
         OutlinedTextField(voornaam, { voornaam = it }, label = { Text("Voornaam") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
         OutlinedTextField(naam, { naam = it }, label = { Text("Naam") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
     }
@@ -127,8 +128,17 @@ private fun Inloggen(vm: AppViewModel) {
         shape = RoundedCornerShape(14.dp),
     ) {
         if (vm.bezig) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Color.White)
-        else Text(if (tab == 0) "Inloggen" else "Registreren", fontSize = 16.sp)
+        else Text(if (tab == 0) "Aanmelden" else "Registreren", fontSize = 16.sp)
     }
+
+    OutlinedButton(
+        onClick = { tab = if (tab == 0) 1 else 0; wachtwoord = ""; herhaal = "" },
+        enabled = !vm.bezig, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
+    ) {
+        Text(if (tab == 0) "Nieuwe gebruiker" else "Terug naar aanmelden", fontSize = 16.sp)
+    }
+
+    if (tab == 1) return
 
     if (tab == 0) {
         OutlinedButton(
@@ -194,15 +204,13 @@ private fun MailBevestigen(vm: AppViewModel) {
 @Composable
 private fun Wachten(vm: AppViewModel) {
     Icon(Icons.Filled.HourglassTop, contentDescription = null, tint = Teal, modifier = Modifier.size(40.dp))
-    Text("Je aanvraag is verstuurd", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-    Text(
-        "Ingelogd als ${Auth.email}. De beheerder moet je nog toelaten. Daarna kan je alles zien en doen in de app.",
-        textAlign = TextAlign.Center, color = Grijs,
-    )
+    Text("Je aanvraag is verstuurd.", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+    Text("Wacht op bevestiging van de beheerder.", fontSize = 16.sp, textAlign = TextAlign.Center)
+    Text("Aangemeld als ${Auth.email}", textAlign = TextAlign.Center, color = Grijs, fontSize = 14.sp)
     Button(onClick = { vm.controleerStatus() }, enabled = !vm.bezig, modifier = Modifier.fillMaxWidth().height(52.dp)) {
         Text(if (vm.bezig) "Bezig…" else "Opnieuw controleren")
     }
-    TextButton(onClick = { vm.uitloggen() }) { Text("Ander account gebruiken") }
+    OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Terug naar aanmelden") }
 }
 
 @Composable
