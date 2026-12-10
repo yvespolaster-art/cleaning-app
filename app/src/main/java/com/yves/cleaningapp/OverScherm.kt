@@ -25,6 +25,12 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 
 val versies = listOf(
     Versie(
+        "2.2", "10 december 2026", listOf(
+            "Staat de app tijdelijk buiten gebruik (door de beheerder), dan zie je dat meteen bij het openen",
+            "De tekst van de wachtwoordmail kan de beheerder nu zelf aanpassen",
+        ),
+    ),
+    Versie(
         "2.0", "10 december 2026", listOf(
             "Wachtwoord vergeten? Je krijgt nu een Nederlandse mail van Sodexo met een link om een nieuw wachtwoord te kiezen",
             "Nieuwe gebruiker: voornaam, achternaam en uitbatingsnummer; je aanvraag gaat naar de beheerder van je site",

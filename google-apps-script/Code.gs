@@ -209,6 +209,8 @@ function doGet(e) {
     try { return json_({ ok: true, data: wachtwoordReset(p.email, 'cleaning') }); }
     catch (err) { return json_({ ok: false, error: String((err && err.message) || err) }); }
   }
+  // Hoofdknop en bedrijven aan/uit (openbaar, zonder login): staat alles of een site uit?
+  if (p.action === 'schakelaars') return json_({ ok: true, data: schakelaarStatus_() });
   if (p.action) return api_(p);
   if (p.html === '1') return paginaAlsJson_(p);
   if (p.privacy) return privacyPagina_(p.taal);
@@ -244,7 +246,9 @@ function doPost(e) {
       // Gezamenlijk dashboard (Firebase): vraagt een geldige login, controleert zelf wie wat mag zien
       dashboardGegevens: dashboardGegevens, kuisVoorBeheer: kuisVoorBeheer,
       // Wachtwoord vergeten (app en dashboard): Nederlandse mail als Sodexo, met limieten
-      wachtwoordReset: wachtwoordReset };
+      wachtwoordReset: wachtwoordReset,
+      // Hoofdknop, bedrijven aan/uit en mailtekst (dashboard, alleen de hoofdbeheerder)
+      beheerInstellingen: beheerInstellingen, beheerZetten: beheerZetten, mailTest: mailTest };
     var fn = Object.prototype.hasOwnProperty.call(toegelaten, b.fn) ? toegelaten[b.fn] : null;
     if (!fn) return json_({ ok: false, error: 'Onbekende actie' });
     return json_({ ok: true, data: fn.apply(null, Array.isArray(b.args) ? b.args : []) });
@@ -256,6 +260,7 @@ function doPost(e) {
 function api_(p) {
   try {
     var ik = wieIsHet_(p.token);   // controleert de Firebase-login
+    if (p.action !== 'afmelden' && !isBeheerderMail_(ik.email)) appBuitenGebruik_(ik.email);
     switch (p.action) {
       case 'aanmelden':
         return json_({ ok: true, data: metMeldingen_(aanmelden_(ik, p.site), p) });
@@ -350,12 +355,192 @@ var RESET_PROJECTEN = {
   automaten: { project: 'colastock-dadcc', actie: 'https://sodexo-meldingen.web.app/__/auth/action',
     app: 'de Automatenbeheer-app en het dashboard' }
 };
+/* Tekst van de wachtwoordmail: aan te passen op het dashboard (vak Mails, alleen de hoofdbeheerder).
+ * {app} = naam van de app, {email} = het adres van de persoon. De link komt altijd in de knop. */
+var MAIL_STANDAARD = {
+  afzender: 'Sodexo',
+  onderwerp: 'Kies een nieuw wachtwoord',
+  boven: 'Hallo,\n\nJe vroeg een nieuw wachtwoord voor {app} (account {email}).',
+  knop: 'Nieuw wachtwoord kiezen',
+  onder: 'De link werkt één uur en maar één keer.\nHeb je dit niet zelf gevraagd? Dan mag je deze mail negeren. Je wachtwoord blijft hetzelfde.\n\nGroeten,\nSodexo'
+};
+var MAIL_MAX = { afzender: 60, onderwerp: 120, boven: 1500, knop: 60, onder: 1500 };
+
+function mailInstellingen_() {
+  var m = {};
+  try { m = JSON.parse(PropertiesService.getScriptProperties().getProperty('MAIL_RESET') || '{}'); } catch (e) { }
+  return mailSchoon_(m);
+}
+
+/** Lege velden krijgen de standaardtekst; te lange tekst wordt afgekapt. */
+function mailSchoon_(m) {
+  var uit = {};
+  Object.keys(MAIL_STANDAARD).forEach(function (k) {
+    var v = String((m && m[k]) || '').replace(/\r/g, '').trim().slice(0, MAIL_MAX[k]);
+    if (k === 'afzender' || k === 'onderwerp' || k === 'knop') v = v.replace(/\s+/g, ' ');
+    uit[k] = v || MAIL_STANDAARD[k];
+  });
+  return uit;
+}
+
+/* ---------- Hoofdknop en bedrijven aan/uit (dashboard, alleen de hoofdbeheerder) ----------
+ * Alles UIT = niets werkt nog: de QR-pagina's tonen "Tijdelijk buiten gebruik", meldingen worden geweigerd,
+ * er gaan geen mails weg en de apps en het dashboard zijn dicht (behalve voor de hoofdbeheerder).
+ * Per bedrijf: altijd, test tot een datum (daarna vanzelf uit) of uit. */
+var BUITEN_GEBRUIK = 'Tijdelijk buiten gebruik.';
+
+function schakelaars_() {
+  var s = {};
+  try { s = JSON.parse(PropertiesService.getScriptProperties().getProperty('SCHAKELAARS') || '{}'); } catch (e) { }
+  return { alles: s.alles !== false, bedrijven: s.bedrijven || {} };
+}
+function schakelaarsBewaren_(s) {
+  PropertiesService.getScriptProperties().setProperty('SCHAKELAARS', JSON.stringify({ alles: s.alles, bedrijven: s.bedrijven }));
+}
+function bedrijfSleutel_(naam) { return String(naam || '').trim().toLowerCase(); }
+/** Staat dit bedrijf nu uit? (op Uit gezet, of de testperiode is voorbij) */
+function bedrijfUit_(b) {
+  return !!b && (b.stand === 'uit' || (b.stand === 'test' && Number(b.tot) > 0 && Date.now() >= Number(b.tot)));
+}
+/** Sitecodes die nu uit staan: de sites die het dashboard meegaf + de Cleaning-sites van dat bedrijf. */
+function uitSites_(s) {
+  s = s || schakelaars_();
+  var uit = {}, data = null;
+  Object.keys(s.bedrijven).forEach(function (k) {
+    var b = s.bedrijven[k];
+    if (!bedrijfUit_(b)) return;
+    (b.sites || []).forEach(function (c) { uit[String(c)] = true; });
+    if (!data) { try { data = sitesData_(); } catch (e) { data = { sites: {} }; } }
+    Object.keys(data.sites).forEach(function (c) { if (bedrijfSleutel_(data.sites[c].bedrijfNaam) === k) uit[c] = true; });
+  });
+  return Object.keys(uit);
+}
+/** '' = werkt, anders de reden. [site] = sitecode; leeg = alleen de hoofdknop. */
+function buitenGebruik_(site) {
+  var s = schakelaars_();
+  if (!s.alles) return BUITEN_GEBRUIK;
+  if (site && uitSites_(s).indexOf(String(site).trim()) >= 0) return BUITEN_GEBRUIK;
+  return '';
+}
+/** Voor de apps, de QR-pagina's en het dashboard (openbaar): staat alles uit, en welke sites? */
+function schakelaarStatus_() {
+  var s = schakelaars_();
+  return { alles: s.alles, uitSites: s.alles ? uitSites_(s) : [] };
+}
+/** Cleaning app: alles uit, of horen al je sites bij een bedrijf dat uit staat? */
+function appBuitenGebruik_(email) {
+  var s = schakelaars_();
+  if (!s.alles) throw fout_(BUITEN_GEBRUIK, 'BUITEN_GEBRUIK');
+  var uit = uitSites_(s);
+  if (!uit.length) return;
+  var g = null;
+  try { g = controleer_(email); } catch (e) { return; }
+  var br = bereik_(g);
+  if (br && br.length && br.every(function (c) { return uit.indexOf(String(c)) >= 0; })) throw fout_(BUITEN_GEBRUIK, 'BUITEN_GEBRUIK');
+}
+/** Wat een QR-code toont als alles of dit bedrijf uit staat. */
+function buitenGebruikPagina_() {
+  return HtmlService.createHtmlOutput(
+    '<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:420px;margin:60px auto;padding:24px;text-align:center;color:#17202A">' +
+    '<div style="font-size:44px">&#9208;</div><h2 style="margin:12px 0 8px">Tijdelijk buiten gebruik</h2>' +
+    '<p style="color:#56606B;margin:0">Temporairement hors service · Temporarily out of service</p></div>')
+    .setTitle('Tijdelijk buiten gebruik').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function alleenHoofdbeheerder_(idToken) {
+  var ik = wieIsHet_(idToken);
+  if (!isBeheerderMail_(ik.email)) throw new Error('Alleen de hoofdbeheerder kan dit.');
+  return ik;
+}
+
+/** Dashboard, vakken Aan/uit en Mails: de stand, de bedrijven van de Cleaning app en de mailtekst. */
+function beheerInstellingen(idToken) {
+  alleenHoofdbeheerder_(idToken);
+  var s = schakelaars_(), data = sitesData_();
+  var cleaning = Object.keys(data.bedrijven).map(function (id) {
+    var b = data.bedrijven[id];
+    return { naam: b.naam, sites: b.sites.map(function (x) { return { code: x.code, naam: x.naam }; }) };
+  });
+  return { alles: s.alles, bedrijven: s.bedrijven, cleaningBedrijven: cleaning, nu: Date.now(),
+    mail: mailInstellingen_(), mailStandaard: MAIL_STANDAARD };
+}
+
+/** wat = { alles: true/false } | { bedrijf: { naam, stand: altijd|test|uit, maanden: 1-3, sites: [...] } } | { mail: {...} of 'standaard' } */
+function beheerZetten(idToken, wat) {
+  var ik = alleenHoofdbeheerder_(idToken);
+  wat = wat || {};
+  var props = PropertiesService.getScriptProperties();
+  var slot = LockService.getScriptLock();
+  slot.waitLock(10000);
+  try {
+    if (typeof wat.alles === 'boolean' || wat.bedrijf) {
+      var s = schakelaars_();
+      if (typeof wat.alles === 'boolean') {
+        s.alles = wat.alles;
+        logboek_(ik.email, ik.naam, wat.alles ? 'Hoofdknop: alles AAN' : 'Hoofdknop: alles UIT');
+      }
+      if (wat.bedrijf) {
+        var naam = String(wat.bedrijf.naam || '').trim().slice(0, 80), k = bedrijfSleutel_(naam);
+        if (!k) throw new Error('Geen bedrijf gekozen.');
+        var stand = ['altijd', 'test', 'uit'].indexOf(wat.bedrijf.stand) >= 0 ? wat.bedrijf.stand : 'altijd';
+        var b = { naam: naam, stand: stand, sinds: Date.now(),
+          sites: (wat.bedrijf.sites || []).map(String).filter(function (c) { return /^[0-9A-Z]{2,12}$/.test(c); }).slice(0, 100) };
+        if (stand === 'test') {
+          b.maanden = Math.min(3, Math.max(1, Math.round(Number(wat.bedrijf.maanden) || 1)));
+          var tot = new Date(); tot.setMonth(tot.getMonth() + b.maanden); tot.setHours(23, 59, 59, 0);
+          b.tot = tot.getTime();
+        }
+        s.bedrijven[k] = b;
+        logboek_(ik.email, ik.naam, 'Bedrijf ' + naam + ': ' + (stand === 'test' ? 'test ' + b.maanden + ' maand(en)' : stand));
+      }
+      schakelaarsBewaren_(s);
+    }
+    if (wat.mail === 'standaard') props.deleteProperty('MAIL_RESET');
+    else if (wat.mail) props.setProperty('MAIL_RESET', JSON.stringify(mailSchoon_(wat.mail)));
+  } finally {
+    slot.releaseLock();
+  }
+  return beheerInstellingen(idToken);
+}
+
+/** Testmail naar de hoofdbeheerder zelf, met de tekst zoals die nu in het vak Mails staat (ook als die nog niet bewaard is). */
+function mailTest(idToken, mail) {
+  var ik = alleenHoofdbeheerder_(idToken);
+  var m = resetMail_(ik.email, 'https://sodexo-meldingen.web.app/__/auth/action?mode=resetPassword&lang=nl',
+    RESET_PROJECTEN.automaten.app, mailSchoon_(mail || mailInstellingen_()));
+  MailApp.sendEmail({ to: ik.email, name: m.afzender, subject: '[Test] ' + m.onderwerp, body: m.tekst, htmlBody: m.html });
+  return 'Testmail verstuurd naar ' + ik.email + '. (De knop in een testmail werkt niet.)';
+}
+
+/** Elke nacht (met opruimen): 7 dagen voor het einde van een testperiode een mail naar de hoofdbeheerder. */
+function testperiodesControleren_() {
+  var s = schakelaars_();
+  if (!s.alles) return;
+  var veranderd = false;
+  Object.keys(s.bedrijven).forEach(function (k) {
+    var b = s.bedrijven[k];
+    if (b.stand !== 'test' || !b.tot || b.gemeld) return;
+    var dagen = Math.ceil((b.tot - Date.now()) / 86400000);
+    if (dagen > 7) return;
+    b.gemeld = true;
+    veranderd = true;
+    var datum = Utilities.formatDate(new Date(b.tot), 'Europe/Brussels', 'dd/MM/yyyy');
+    MailApp.sendEmail({ to: BEHEERDERS[0], name: 'Sodexo', subject: 'Testperiode ' + b.naam + ' loopt af op ' + datum,
+      body: 'De testperiode van ' + b.naam + ' loopt af op ' + datum +
+        (dagen > 0 ? ' (nog ' + dagen + (dagen === 1 ? ' dag)' : ' dagen)') : '') + '.\n' +
+        'Daarna werken de QR-codes, de apps en het dashboard niet meer voor ' + b.naam + '.\n\n' +
+        'Verlengen of op Altijd zetten: https://sodexo-meldingen.web.app/dashboard/ (vak Aan/uit).' });
+  });
+  if (veranderd) schakelaarsBewaren_(s);
+}
+
 var RESET_ANTWOORD = 'Als dit adres een account heeft, krijg je zo een e-mail om een nieuw wachtwoord te kiezen. Kijk ook bij spam.';
 
 function wachtwoordReset(email, welk) {
   email = String(email || '').trim().toLowerCase();
   var p = RESET_PROJECTEN[welk] || RESET_PROJECTEN.automaten;
   if (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Vul een geldig e-mailadres in.');
+  if (!schakelaars_().alles) throw new Error(BUITEN_GEBRUIK);
   if (!resetToegelaten_(email)) return RESET_ANTWOORD;
 
   var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/projects/' + p.project + '/accounts:sendOobCode', {
@@ -374,8 +559,8 @@ function wachtwoordReset(email, welk) {
     throw new Error('Het lukt nu niet. Probeer het later opnieuw.');
   }
   var link = resetLink_(j.oobLink, p.actie);
-  var m = resetMail_(email, link, p.app);
-  MailApp.sendEmail({ to: email, name: 'Sodexo', subject: m.onderwerp, body: m.tekst, htmlBody: m.html });
+  var m = resetMail_(email, link, p.app, mailInstellingen_());
+  MailApp.sendEmail({ to: email, name: m.afzender, subject: m.onderwerp, body: m.tekst, htmlBody: m.html });
   return RESET_ANTWOORD;
 }
 
@@ -414,29 +599,30 @@ function resetLink_(oobLink, actie) {
   return basis + vraag;
 }
 
-function resetMail_(email, link, app) {
+function resetMail_(email, link, app, m) {
+  m = m || MAIL_STANDAARD;
   var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
-  var onderwerp = 'Kies een nieuw wachtwoord';
-  var tekst = 'Hallo,\n\n' +
-    'Je vroeg een nieuw wachtwoord voor ' + app + ' (account ' + email + ').\n\n' +
-    'Kies je nieuwe wachtwoord via deze link:\n' + link + '\n\n' +
-    'De link werkt één uur en maar één keer.\n' +
-    'Heb je dit niet zelf gevraagd? Dan mag je deze mail negeren. Je wachtwoord blijft hetzelfde.\n\n' +
-    'Groeten,\nSodexo';
+  var vul = function (s) { return String(s || '').split('{app}').join(app).split('{email}').join(email); };
+  // Alinea's (lege regel ertussen) en gewone regels (enter) zoals ze in het dashboard getypt zijn
+  var alineas = function (s, stijl) {
+    return esc(vul(s)).split(/\n{2,}/).map(function (a) {
+      return '<p style="margin:0 0 14px' + (stijl || '') + '">' + a.replace(/\n/g, '<br>') + '</p>';
+    }).join('');
+  };
+  var onderwerp = vul(m.onderwerp);
+  var tekst = vul(m.boven) + '\n\n' + vul(m.knop) + ':\n' + link + '\n\n' + vul(m.onder);
   var html = '<div style="background:#F3F5F7;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#17202A">' +
     '<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #E3E7EB">' +
-    '<div style="background:#2A295C;padding:18px 24px;color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:.5px">Sodexo</div>' +
+    '<div style="background:#2A295C;padding:18px 24px;color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:.5px">' + esc(m.afzender) + '</div>' +
     '<div style="padding:24px;font-size:15px;line-height:1.5">' +
-    '<p style="margin:0 0 12px">Hallo,</p>' +
-    '<p style="margin:0 0 20px">Je vroeg een nieuw wachtwoord voor ' + esc(app) + ' (account <b>' + esc(email) + '</b>).</p>' +
-    '<p style="margin:0 0 24px;text-align:center"><a href="' + esc(link) + '" style="display:inline-block;background:#EE0000;color:#ffffff;' +
-    'text-decoration:none;font-weight:bold;padding:12px 26px;border-radius:8px">Nieuw wachtwoord kiezen</a></p>' +
-    '<p style="margin:0 0 12px;color:#4A5560;font-size:13px">De link werkt één uur en maar één keer. Werkt de knop niet? ' +
-    'Kopieer dan deze link in je browser:<br><a href="' + esc(link) + '" style="color:#2A295C;word-break:break-all">' + esc(link) + '</a></p>' +
-    '<p style="margin:0 0 20px;color:#4A5560;font-size:13px">Heb je dit niet zelf gevraagd? Dan mag je deze mail negeren. Je wachtwoord blijft hetzelfde.</p>' +
-    '<p style="margin:0">Groeten,<br>Sodexo</p>' +
+    alineas(m.boven) +
+    '<p style="margin:8px 0 20px;text-align:center"><a href="' + esc(link) + '" style="display:inline-block;background:#EE0000;color:#ffffff;' +
+    'text-decoration:none;font-weight:bold;padding:12px 26px;border-radius:8px">' + esc(vul(m.knop)) + '</a></p>' +
+    '<p style="margin:0 0 16px;color:#4A5560;font-size:13px">Werkt de knop niet? Kopieer dan deze link in je browser:<br>' +
+    '<a href="' + esc(link) + '" style="color:#2A295C;word-break:break-all">' + esc(link) + '</a></p>' +
+    alineas(m.onder) +
     '</div></div></div>';
-  return { onderwerp: onderwerp, tekst: tekst, html: html };
+  return { onderwerp: onderwerp, tekst: tekst, html: html, afzender: m.afzender };
 }
 
 /* ---------- Gebruikers en login (Firebase: Google of e-mail + wachtwoord) ---------- */
@@ -727,6 +913,7 @@ function verstuurMelding(d) {
   d = d || {};
   var loc = locaties_().filter(function (l) { return l.id === String(d.locId); })[0];
   if (!loc) throw new Error('Deze QR-code is niet meer geldig.');
+  if (buitenGebruik_(siteVanLoc_(loc))) throw new Error(BUITEN_GEBRUIK);
   var soort = d.soort === 'Blij' ? 'Blij' : 'Probleem';
   var probleem = '';
   if (soort === 'Probleem') {
@@ -859,6 +1046,7 @@ function controleerFirebase() {
 
 function scanPagina_(locId) {
   var loc = locaties_().filter(function (l) { return l.id === String(locId); })[0];
+  if (buitenGebruik_(loc ? siteVanLoc_(loc) : '')) return buitenGebruikPagina_();
   if (loc && loc.soort === 'Registratie') return registratiePagina_(loc);
   var soort = SOORTEN[soortVan_(loc && loc.soort)];
   var t = HtmlService.createTemplate(SCAN_HTML);
@@ -888,6 +1076,7 @@ function scanPagina_(locId) {
  * je vult één keer je naam in en tikt op "Opgelost".
  */
 function overzichtPagina_(p) {
+  if (buitenGebruik_(siteInfo_(p && p.site) ? String(p.site).trim() : '')) return buitenGebruikPagina_();
   var t = HtmlService.createTemplate(OVERZICHT_HTML);
   t.site = siteInfo_(p && p.site) ? String(p.site).trim() : '';
   t.sodexoLogo = SODEXO_LOGO;
@@ -899,6 +1088,7 @@ function overzichtPagina_(p) {
 
 /** Gegevens voor de overzichtspagina (opgeroepen vanuit de pagina). */
 function overzichtData(site) {
+  if (buitenGebruik_(site && siteInfo_(site) ? String(site).trim() : '')) throw new Error(BUITEN_GEBRUIK);
   var start = new Date(); start.setHours(0, 0, 0, 0);
   var alle = meldingen_(true, start.getTime());
   if (site && siteInfo_(site)) alle = binnen_([String(site).trim()], alle);
@@ -912,6 +1102,7 @@ function overzichtData(site) {
 
 /** "Opgelost" vanop de overzichtspagina, met de naam die de persoon invulde. */
 function oplossenWeb(id, naam) {
+  if (buitenGebruik_('')) throw new Error(BUITEN_GEBRUIK);
   naam = schoon_(naam).slice(0, 80);
   if (!naam) throw new Error('Vul eerst je naam in.');
   return metSlot_(function () {
@@ -1064,6 +1255,7 @@ function verstuurRegistratie(d) {
   d = d || {};
   var loc = locaties_().filter(function (l) { return l.id === String(d.locId); })[0];
   if (!loc) throw new Error('Deze QR-code is niet meer geldig.');
+  if (buitenGebruik_(siteVanLoc_(loc))) throw new Error(BUITEN_GEBRUIK);
   var naam = schoon_(d.naam).slice(0, 80);
   if (!naam) throw new Error('Vul je naam in.');
   var gekozen = (d.taken || []).map(String);
@@ -1172,6 +1364,7 @@ function dashboardMelden_(email, naam, bezoek) {
 /** Wordt aangeroepen vanuit het dashboard, na inloggen. [week] = een dag in de gewenste week (JJJJ-MM-DD) of leeg. */
 function dashboardGegevens(idToken, week, bezoek, site) {
   var ik = wieIsHet_(idToken);
+  if (!isBeheerderMail_(ik.email) && buitenGebruik_('')) throw new Error(BUITEN_GEBRUIK);
   var g = controleer_(ik.email);
   dashboardMelden_(ik.email, g.naam || ik.naam, bezoek);
   var dag = /^\d{4}-\d{2}-\d{2}$/.test(String(week || '')) ? new Date(week + 'T12:00:00') : new Date();
@@ -1215,6 +1408,7 @@ function dashboardGegevens(idToken, week, bezoek, site) {
  */
 function kuisVoorBeheer(idToken, week, site) {
   var ik = wieIsHet_(idToken);
+  if (!isBeheerderMail_(ik.email) && buitenGebruik_('')) throw new Error(BUITEN_GEBRUIK);
   var g = controleer_(ik.email);
   var dag = /^\d{4}-\d{2}-\d{2}$/.test(String(week || '')) ? new Date(week + 'T12:00:00') : new Date();
   dag.setHours(0, 0, 0, 0);
@@ -1763,6 +1957,7 @@ function opruimVerslag_(r) {
  * Wordt elke nacht uitgevoerd (zie opruimenInstalleren) of via het menu.
  */
 function opruimen() {
+  try { testperiodesControleren_(); } catch (e) { console.log(e); }
   var r = { meldingenWeg: 0, persoonGewist: 0, registratiesWeg: 0, logboekWeg: 0, gebruikersWeg: 0 };
   metSlot_(function () {
     var stat = {};   // "maand|locatie|soort|probleem" -> aantal

@@ -44,6 +44,7 @@ fun LoginScreen(vm: AppViewModel) {
         Woordmerk()
 
         when {
+            vm.toegang == "Buiten" -> BuitenGebruik(vm)
             vm.bevestigMail -> MailBevestigen(vm)
             vm.toegang == "Wacht" -> Wachten(vm)
             vm.toegang == "Geweigerd" -> Geweigerd(vm)
@@ -224,6 +225,14 @@ private fun Wachten(vm: AppViewModel) {
         Text(if (vm.bezig) "Bezig…" else "Opnieuw controleren")
     }
     OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Terug naar aanmelden") }
+}
+
+@Composable
+private fun BuitenGebruik(vm: AppViewModel) {
+    Text("Tijdelijk buiten gebruik", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Rood)
+    Text("De app is tijdelijk buiten gebruik. Probeer het later opnieuw.", textAlign = TextAlign.Center, color = Grijs)
+    Button(onClick = { vm.controleerStatus() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Opnieuw proberen") }
+    OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Afmelden") }
 }
 
 @Composable

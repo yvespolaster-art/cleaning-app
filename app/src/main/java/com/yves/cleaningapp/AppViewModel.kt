@@ -105,7 +105,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (e.code == "GEEN_TOEGANG" || e.code == "NIET_INGELOGD") {
                     zetToegang(if (Auth.ingelogd && e.code == "GEEN_TOEGANG") "Wacht" else "Onbekend")
                 }
-                fout = e.message
+                // Hoofdknop of bedrijf uit (dashboard van de beheerder): scherm "Tijdelijk buiten gebruik"
+                if (e.code == "BUITEN_GEBRUIK") zetToegang("Buiten")
+                fout = if (e.code == "BUITEN_GEBRUIK") null else e.message
             } catch (e: Exception) {
                 fout = when (e) {
                     is java.net.UnknownHostException, is java.net.SocketTimeoutException ->
@@ -261,7 +263,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             prefs.api().wachtwoordReset(email).ifBlank { "Je krijgt een mail om een nieuw wachtwoord te kiezen" }
         } catch (e: ApiFout) {
             val tekst = e.message ?: ""
-            if (tekst.startsWith("Er zijn nu te veel") || tekst.startsWith("Vul een geldig")) throw e
+            if (tekst.startsWith("Er zijn nu te veel") || tekst.startsWith("Vul een geldig") || tekst.startsWith("Tijdelijk buiten gebruik")) throw e
             Auth.wachtwoordVergeten(email)
             "Je krijgt een mail om een nieuw wachtwoord te kiezen"
         }
