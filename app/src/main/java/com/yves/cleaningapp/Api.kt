@@ -199,6 +199,10 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         if (e.message?.startsWith("Google gaf een fout") == true) throw e else null
     }
 
+    /** Wachtwoord vergeten: het script mailt een Nederlandse link (afzender Sodexo). Geeft de tekst voor de gebruiker. */
+    suspend fun wachtwoordReset(email: String): String =
+        vraagMetToken(mapOf("action" to "wachtwoordReset", "email" to email.trim()), "").optString("data", "")
+
     suspend fun status(sinds: Long = 0): LoginStatus = loginStatus(
         vraag(mapOf("action" to "status", "met" to "meldingen", "since" to sinds.toString())).getJSONObject("data"),
     )

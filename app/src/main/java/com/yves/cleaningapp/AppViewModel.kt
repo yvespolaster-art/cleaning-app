@@ -255,8 +255,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun wachtwoordVergeten(email: String) = doe {
         if (!email.contains("@")) throw ApiFout("Vul eerst je e-mailadres in")
-        Auth.wachtwoordVergeten(email)
-        bericht = "Je krijgt een mail om een nieuw wachtwoord te kiezen"
+        bericht = try {
+            // Nederlandse mail via het script (afzender Sodexo). Lukt dat niet (oud script, geen verbinding
+            // met Google), dan toch de standaardmail van Firebase.
+            prefs.api().wachtwoordReset(email).ifBlank { "Je krijgt een mail om een nieuw wachtwoord te kiezen" }
+        } catch (e: ApiFout) {
+            val tekst = e.message ?: ""
+            if (tekst.startsWith("Er zijn nu te veel") || tekst.startsWith("Vul een geldig")) throw e
+            Auth.wachtwoordVergeten(email)
+            "Je krijgt een mail om een nieuw wachtwoord te kiezen"
+        }
     }
 
     fun opgeslagenLogin(activity: Activity) = doe {

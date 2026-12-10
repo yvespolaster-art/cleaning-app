@@ -204,6 +204,11 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   // Nieuwe gebruiker: bestaat het uitbatingsnummer? (zonder login, geeft alleen ja/nee terug)
   if (p.action === 'siteCheck') return json_({ ok: true, data: { geldig: !!siteInfo_(siteCodeUit_(p.code)) } });
+  // Wachtwoord vergeten (Cleaning app, zonder login): Nederlandse mail als Sodexo
+  if (p.action === 'wachtwoordReset') {
+    try { return json_({ ok: true, data: wachtwoordReset(p.email, 'cleaning') }); }
+    catch (err) { return json_({ ok: false, error: String((err && err.message) || err) }); }
+  }
   if (p.action) return api_(p);
   if (p.html === '1') return paginaAlsJson_(p);
   if (p.privacy) return privacyPagina_(p.taal);
@@ -237,7 +242,9 @@ function doPost(e) {
     var toegelaten = { verstuurMelding: verstuurMelding, verstuurRegistratie: verstuurRegistratie,
       overzichtData: overzichtData, oplossenWeb: oplossenWeb,
       // Gezamenlijk dashboard (Firebase): vraagt een geldige login, controleert zelf wie wat mag zien
-      dashboardGegevens: dashboardGegevens, kuisVoorBeheer: kuisVoorBeheer };
+      dashboardGegevens: dashboardGegevens, kuisVoorBeheer: kuisVoorBeheer,
+      // Wachtwoord vergeten (app en dashboard): Nederlandse mail als Sodexo, met limieten
+      wachtwoordReset: wachtwoordReset };
     var fn = Object.prototype.hasOwnProperty.call(toegelaten, b.fn) ? toegelaten[b.fn] : null;
     if (!fn) return json_({ ok: false, error: 'Onbekende actie' });
     return json_({ ok: true, data: fn.apply(null, Array.isArray(b.args) ? b.args : []) });
@@ -330,6 +337,104 @@ function api_(p) {
   } catch (err) {
     return json_({ ok: false, error: String((err && err.message) || err), code: (err && err.code) || '' });
   }
+}
+
+/* ---------- Wachtwoord vergeten: Nederlandse mail met afzender "Sodexo" ----------
+ * De app of het dashboard vraagt hier een nieuwe-wachtwoordmail. Firebase maakt de veilige link
+ * (accounts:sendOobCode met returnOobLink, met de rechten van wie het script uitrolde), dit script
+ * mailt die in het Nederlands. Het wachtwoord zelf wordt nog altijd door Firebase gewijzigd.
+ * Beveiliging: alleen bestaande accounts krijgen een mail (naar hun eigen adres), max. 1 mail per adres
+ * per 2 minuten, max. 20 per uur en 60 per dag in totaal. Het antwoord verraadt niet of een adres bestaat. */
+var RESET_PROJECTEN = {
+  cleaning: { project: 'cleaning-melding-app', actie: '', app: 'de Cleaning app' },
+  automaten: { project: 'colastock-dadcc', actie: 'https://sodexo-meldingen.web.app/__/auth/action',
+    app: 'de Automatenbeheer-app en het dashboard' }
+};
+var RESET_ANTWOORD = 'Als dit adres een account heeft, krijg je zo een e-mail om een nieuw wachtwoord te kiezen. Kijk ook bij spam.';
+
+function wachtwoordReset(email, welk) {
+  email = String(email || '').trim().toLowerCase();
+  var p = RESET_PROJECTEN[welk] || RESET_PROJECTEN.automaten;
+  if (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Vul een geldig e-mailadres in.');
+  if (!resetToegelaten_(email)) return RESET_ANTWOORD;
+
+  var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/projects/' + p.project + '/accounts:sendOobCode', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': p.project, 'X-Firebase-Locale': 'nl' },
+    payload: JSON.stringify({ requestType: 'PASSWORD_RESET', email: email, returnOobLink: true })
+  });
+  var j = {};
+  try { j = JSON.parse(r.getContentText()); } catch (e) { }
+  if (r.getResponseCode() !== 200 || !j.oobLink) {
+    var fout = String((j.error && j.error.message) || r.getResponseCode());
+    if (fout.indexOf('EMAIL_NOT_FOUND') === 0 || fout.indexOf('USER_DISABLED') === 0) return RESET_ANTWOORD;
+    console.error('wachtwoordReset: ' + fout);
+    throw new Error('Het lukt nu niet. Probeer het later opnieuw.');
+  }
+  var link = resetLink_(j.oobLink, p.actie);
+  var m = resetMail_(email, link, p.app);
+  MailApp.sendEmail({ to: email, name: 'Sodexo', subject: m.onderwerp, body: m.tekst, htmlBody: m.html });
+  return RESET_ANTWOORD;
+}
+
+/** Limieten tegen misbruik (per adres, per uur, per dag). */
+function resetToegelaten_(email) {
+  var cache = CacheService.getScriptCache();
+  var adres = 'reset_' + Utilities.base64EncodeWebSafe(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, email)).slice(0, 40);
+  var slot = LockService.getScriptLock();
+  slot.waitLock(10000);
+  try {
+    if (cache.get(adres)) return false;   // net nog een mail gestuurd: stil negeren
+    var uur = 'reset_uur_' + Math.floor(Date.now() / 3600000);
+    var nUur = Number(cache.get(uur) || 0);
+    var props = PropertiesService.getScriptProperties();
+    var dag = 'reset_dag_' + Utilities.formatDate(new Date(), 'Europe/Brussels', 'yyyyMMdd');
+    var nDag = Number(props.getProperty(dag) || 0);
+    if (nUur >= 20 || nDag >= 60 || MailApp.getRemainingDailyQuota() < 5) {
+      throw new Error('Er zijn nu te veel aanvragen. Probeer het over een uur opnieuw.');
+    }
+    cache.put(adres, '1', 120);
+    cache.put(uur, String(nUur + 1), 3700);
+    props.setProperty(dag, String(nDag + 1));
+    return true;
+  } finally {
+    slot.releaseLock();
+  }
+}
+
+/** Zet de link van Firebase op de eigen site (indien opgegeven) en in het Nederlands. */
+function resetLink_(oobLink, actie) {
+  var vraag = oobLink.indexOf('?') >= 0 ? oobLink.slice(oobLink.indexOf('?')) : '';
+  var basis = actie || oobLink.split('?')[0];
+  vraag = vraag.replace(/([?&])lang=[^&]*/, '$1lang=nl');
+  if (vraag.indexOf('lang=') < 0) vraag += (vraag ? '&' : '?') + 'lang=nl';
+  return basis + vraag;
+}
+
+function resetMail_(email, link, app) {
+  var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+  var onderwerp = 'Kies een nieuw wachtwoord';
+  var tekst = 'Hallo,\n\n' +
+    'Je vroeg een nieuw wachtwoord voor ' + app + ' (account ' + email + ').\n\n' +
+    'Kies je nieuwe wachtwoord via deze link:\n' + link + '\n\n' +
+    'De link werkt één uur en maar één keer.\n' +
+    'Heb je dit niet zelf gevraagd? Dan mag je deze mail negeren. Je wachtwoord blijft hetzelfde.\n\n' +
+    'Groeten,\nSodexo';
+  var html = '<div style="background:#F3F5F7;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#17202A">' +
+    '<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #E3E7EB">' +
+    '<div style="background:#2A295C;padding:18px 24px;color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:.5px">Sodexo</div>' +
+    '<div style="padding:24px;font-size:15px;line-height:1.5">' +
+    '<p style="margin:0 0 12px">Hallo,</p>' +
+    '<p style="margin:0 0 20px">Je vroeg een nieuw wachtwoord voor ' + esc(app) + ' (account <b>' + esc(email) + '</b>).</p>' +
+    '<p style="margin:0 0 24px;text-align:center"><a href="' + esc(link) + '" style="display:inline-block;background:#EE0000;color:#ffffff;' +
+    'text-decoration:none;font-weight:bold;padding:12px 26px;border-radius:8px">Nieuw wachtwoord kiezen</a></p>' +
+    '<p style="margin:0 0 12px;color:#4A5560;font-size:13px">De link werkt één uur en maar één keer. Werkt de knop niet? ' +
+    'Kopieer dan deze link in je browser:<br><a href="' + esc(link) + '" style="color:#2A295C;word-break:break-all">' + esc(link) + '</a></p>' +
+    '<p style="margin:0 0 20px;color:#4A5560;font-size:13px">Heb je dit niet zelf gevraagd? Dan mag je deze mail negeren. Je wachtwoord blijft hetzelfde.</p>' +
+    '<p style="margin:0">Groeten,<br>Sodexo</p>' +
+    '</div></div></div>';
+  return { onderwerp: onderwerp, tekst: tekst, html: html };
 }
 
 /* ---------- Gebruikers en login (Firebase: Google of e-mail + wachtwoord) ---------- */
