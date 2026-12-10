@@ -77,7 +77,7 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging")
     implementation("com.google.firebase:firebase-auth")
     // Updates via Firebase App Distribution (gratis); de app wordt niet via de Play Store verdeeld.
-    implementation("com.google.firebase:firebase-appdistribution:16.0.0-beta14")
+    implementation("com.google.firebase:firebase-appdistribution:16.0.0-beta17")
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
