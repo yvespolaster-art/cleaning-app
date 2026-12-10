@@ -138,7 +138,7 @@ var WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzF0MFCIRiDOEi1-A5j4P
 
 /** Openbare scanpagina's op Firebase Hosting (zonder Google-balk). Nieuwe QR-codes wijzen hierheen;
  *  oude QR-codes met WEB_APP_URL?loc=... blijven ook werken. */
-var FIREBASE_URL = 'https://colastock-dadcc.web.app/cleaning/';
+var FIREBASE_URL = 'https://sodexo-meldingen.web.app/cleaning/';
 
 /** Sodexo-logo onderaan het scanformulier. */
 var SODEXO_LOGO = 'https://raw.githubusercontent.com/yvespolaster-art/cleaning-app/main/logos/sodexo.png';

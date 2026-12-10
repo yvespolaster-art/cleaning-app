@@ -396,7 +396,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** QR-codes openen de scanpagina op Firebase Hosting (zonder Google-balk). */
-    private val qrBasis = "https://colastock-dadcc.web.app/cleaning/"
+    private val qrBasis = "https://sodexo-meldingen.web.app/cleaning/"
 
     fun scanLink(id: String): String {
         val basis = qrBasis
