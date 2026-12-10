@@ -418,7 +418,7 @@ function resetMail_(email, link, app) {
   var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
   var onderwerp = 'Kies een nieuw wachtwoord';
   var tekst = 'Hallo,\n\n' +
-    'Je vroeg een nieuw wachtwoord voor je account ' + email + '.\n\n' +
+    'Je vroeg een nieuw wachtwoord voor ' + app + ' (account ' + email + ').\n\n' +
     'Kies je nieuwe wachtwoord via deze link:\n' + link + '\n\n' +
     'De link werkt één uur en maar één keer.\n' +
     'Heb je dit niet zelf gevraagd? Dan mag je deze mail negeren. Je wachtwoord blijft hetzelfde.\n\n' +
@@ -428,7 +428,7 @@ function resetMail_(email, link, app) {
     '<div style="background:#2A295C;padding:18px 24px;color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:.5px">Sodexo</div>' +
     '<div style="padding:24px;font-size:15px;line-height:1.5">' +
     '<p style="margin:0 0 12px">Hallo,</p>' +
-    '<p style="margin:0 0 20px">Je vroeg een nieuw wachtwoord voor je account <b>' + esc(email) + '</b>.</p>' +
+    '<p style="margin:0 0 20px">Je vroeg een nieuw wachtwoord voor ' + esc(app) + ' (account <b>' + esc(email) + '</b>).</p>' +
     '<p style="margin:0 0 24px;text-align:center"><a href="' + esc(link) + '" style="display:inline-block;background:#EE0000;color:#ffffff;' +
     'text-decoration:none;font-weight:bold;padding:12px 26px;border-radius:8px">Nieuw wachtwoord kiezen</a></p>' +
     '<p style="margin:0 0 12px;color:#4A5560;font-size:13px">De link werkt één uur en maar één keer. Werkt de knop niet? ' +
