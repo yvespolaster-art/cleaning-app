@@ -25,6 +25,11 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 
 val versies = listOf(
     Versie(
+        "2.3", "10 december 2026", listOf(
+            "Opgelost: de app sloot zichzelf af bij het updaten",
+        ),
+    ),
+    Versie(
         "2.2", "10 december 2026", listOf(
             "Staat de app tijdelijk buiten gebruik (door de beheerder), dan zie je dat meteen bij het openen",
             "De tekst van de wachtwoordmail kan de beheerder nu zelf aanpassen",

@@ -3,4 +3,10 @@
     <style name="Theme.CleaningApp" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@android:color/white</item>
     </style>
+
+    <!-- Doorzichtig AppCompat-thema voor het updatescherm van Firebase App Distribution -->
+    <style name="Theme.CleaningApp.Updates" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
 </resources>

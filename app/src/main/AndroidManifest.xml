@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -31,6 +32,14 @@
                 <data android:scheme="cleaningmelding" android:host="meldingen" />
             </intent-filter>
         </activity>
+
+        <!-- Updatescherm van Firebase App Distribution: heeft een AppCompat-thema nodig.
+             Zonder dit crasht de app ("You need to use a Theme.AppCompat theme"). -->
+        <activity
+            android:name="com.google.firebase.appdistribution.impl.InstallActivity"
+            android:exported="false"
+            android:theme="@style/Theme.CleaningApp.Updates"
+            tools:replace="android:theme" />
 
         <receiver
             android:name=".MeldingenWidgetReceiver"
