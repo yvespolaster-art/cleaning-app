@@ -52,7 +52,28 @@ class MeldingWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 }
 
 object Notificaties {
-    const val KANAAL = "meldingen"
+    // Nieuw kanaal: Android laat een bestaand kanaal niet meer wijzigen. Dit kanaal trilt en speelt het meldingsgeluid af.
+    const val KANAAL = "meldingen_v2"
+    private const val OUD_KANAAL = "meldingen"
+
+    fun maakKanaal(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        runCatching { nm.deleteNotificationChannel(OUD_KANAAL) }
+        nm.createNotificationChannel(
+            NotificationChannel(KANAAL, "Nieuwe meldingen", NotificationManager.IMPORTANCE_HIGH).apply {
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 450, 200, 450)
+                enableLights(true)
+                setSound(
+                    android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+            }
+        )
+    }
 
     fun toon(context: Context, nieuw: List<Melding>) {
         val titel = if (nieuw.size == 1) nieuw[0].probleem.ifBlank { "Nieuwe melding" } else "${nieuw.size} nieuwe meldingen"
@@ -65,7 +86,7 @@ object Notificaties {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
         val nm = context.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(KANAAL, "Nieuwe meldingen", NotificationManager.IMPORTANCE_HIGH))
+        maakKanaal(context)
         val tikActie = PendingIntent.getActivity(
             context, 0,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),

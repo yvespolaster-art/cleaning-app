@@ -1,8 +1,6 @@
 package com.yves.cleaningapp
 
 import android.app.Application
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -15,10 +13,7 @@ import kotlinx.coroutines.launch
 class CleaningApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(Notificaties.KANAAL, "Nieuwe meldingen", NotificationManager.IMPORTANCE_HIGH),
-        )
+        Notificaties.maakKanaal(this)
     }
 }
 
