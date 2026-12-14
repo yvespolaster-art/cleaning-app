@@ -20,11 +20,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.repeatOnLifecycle
 
 @Composable
 fun MeldingenScreen(vm: AppViewModel) {
     val context = LocalContext.current
-    LaunchedEffect(Unit) { vm.laadMeldingenAlsNodig() }
+    // Zolang dit scherm zichtbaar is: bij het openen en daarna elke minuut stil bijwerken (geen knop nodig).
+    val levenscyclus = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    LaunchedEffect(levenscyclus) {
+        levenscyclus.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            vm.naarVoorgrond()
+            while (true) {
+                kotlinx.coroutines.delay(60_000)
+                vm.verversStil()
+            }
+        }
+    }
 
     val blij = vm.vandaag.count { it.isPositief }
     val problemen = vm.vandaag.count { !it.isPositief }

@@ -69,5 +69,10 @@ class Prefs(context: Context) {
         get() = tekst("cacheMeldingen", "[]")
         set(v) = zet("cacheMeldingen", v)
 
+    /** Laatst bekende QR-codes, zodat het QR-scherm meteen iets toont. */
+    var locatiesCache: String
+        get() = tekst("cacheLocaties", "[]")
+        set(v) = zet("cacheLocaties", v)
+
     fun api() = Api(url) { Auth.idToken() }
 }
