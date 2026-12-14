@@ -249,7 +249,7 @@ fun LocatiesScreen(vm: AppViewModel) {
                 OutlinedButton(
                     onClick = { keuzesVoor = soort }, modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(12.dp),
-                ) { Text("Keuzes bij het scannen aanpassen (${soort.label})", fontSize = 13.sp) }
+                ) { Text("Keuzes bij het scannen aanpassen", fontSize = 13.sp) }
             }
         }
 
