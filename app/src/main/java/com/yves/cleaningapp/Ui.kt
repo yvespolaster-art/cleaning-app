@@ -81,7 +81,8 @@ fun App(vm: AppViewModel = viewModel()) {
     }
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val zichtbaar = tabs.filter { it.label != "Registratie" || vm.magRegistraties }
+    // Registratie-knop weg als de gebruiker ze niet mag zien, of als Registratie uit staat voor dit bedrijf (dashboard › Bedrijven)
+    val zichtbaar = tabs.filter { it.label != "Registratie" || (vm.magRegistraties && QrSoort.Registratie.zichtbaar()) }
     if (tab > zichtbaar.lastIndex) tab = 0
     // Overzichts-QR gescand: meteen naar de open meldingen en vers ophalen
     var linkVerwerkt by rememberSaveable { mutableIntStateOf(0) }
@@ -168,7 +169,12 @@ object HuidigeSite {
     var meerdere by mutableStateOf(false)
     /** Code + naam van elke site van deze gebruiker (voor Instellingen). */
     var sites by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    /** Soorten QR-codes die voor dit bedrijf uit staan (in te stellen in het dashboard › Bedrijven). */
+    var soortenUit by mutableStateOf<List<String>>(emptyList())
 }
+
+/** Staat deze soort QR-code aan voor het bedrijf van deze gebruiker? */
+fun QrSoort.zichtbaar(): Boolean = code !in HuidigeSite.soortenUit
 
 @Composable
 fun Kop(titel: String, bezig: Boolean = false, onVernieuw: (() -> Unit)? = null) {

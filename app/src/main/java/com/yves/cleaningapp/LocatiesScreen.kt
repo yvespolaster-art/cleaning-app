@@ -64,6 +64,9 @@ fun LocatiesScreen(vm: AppViewModel) {
     var nfc by remember { mutableStateOf<Pair<String, String>?>(null) }   // (titel, link)
     var verwijder by remember { mutableStateOf<Locatie?>(null) }
     var soort by rememberSaveable { mutableStateOf(QrSoort.Registratie) }
+    // Alleen de soorten die voor dit bedrijf aan staan (dashboard › Bedrijven)
+    val afdelingen = qrAfdelingen.filter { it.first.zichtbaar() }.ifEmpty { qrAfdelingen }
+    LaunchedEffect(afdelingen) { if (afdelingen.none { it.first == soort }) soort = afdelingen.first().first }
     val kleurInt = vm.qrKleuren.getValue(soort)
     val kleur = Color(kleurInt)
     var keuzesVoor by remember { mutableStateOf<QrSoort?>(null) }
@@ -110,7 +113,7 @@ fun LocatiesScreen(vm: AppViewModel) {
                     modifier = Modifier.selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    qrAfdelingen.forEach { (afdeling, pictogram) ->
+                    afdelingen.forEach { (afdeling, pictogram) ->
                         val geselecteerd = soort == afdeling
                         Surface(
                             modifier = Modifier.size(48.dp),
@@ -342,7 +345,7 @@ private fun LocatieFormulier(
     }
     val naam = eigenNaam ?: autoNaam
     // Gekoppeld: bij een nieuwe QR van een sanitair blok meteen ook een Registratie-QR voor dezelfde ruimte
-    val kanKoppelen = bestaand == null && soort == QrSoort.Sanitair
+    val kanKoppelen = bestaand == null && soort == QrSoort.Sanitair && QrSoort.Registratie.zichtbaar()
     var metRegistratie by remember { mutableStateOf(true) }
     val zelfde = { a: String, b: String -> a.trim().equals(b.trim(), ignoreCase = true) }
     val regBestaat = vm.locaties.any {
@@ -485,11 +488,11 @@ private fun LocatieFormulier(
         val ok = ruimte.isNotBlank() && !bezig && (!eigen || eigenLijst.any { it.isNotBlank() } || soort == QrSoort.Registratie)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie, false, eigenNaam ?: "") },
+                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie && kanKoppelen, false, eigenNaam ?: "") },
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
             ) { Text("Opslaan") }
             Button(
-                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie, true, eigenNaam ?: "") },
+                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie && kanKoppelen, true, eigenNaam ?: "") },
                 colors = ButtonDefaults.buttonColors(containerColor = kleur, contentColor = Color.White),
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
             ) { Text("Opslaan & PDF") }

@@ -74,5 +74,10 @@ class Prefs(context: Context) {
         get() = tekst("cacheLocaties", "[]")
         set(v) = zet("cacheLocaties", v)
 
+    /** Soorten QR-codes die uit staan voor dit bedrijf (komma's ertussen). */
+    var soortenUit: String
+        get() = tekst("soortenUit", "")
+        set(v) = zet("soortenUit", v)
+
     fun api() = Api(url) { Auth.idToken() }
 }

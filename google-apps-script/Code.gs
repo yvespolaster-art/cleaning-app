@@ -284,6 +284,9 @@ function api_(p) {
         return json_({ ok: true, data: binnen_(br, locaties_()) });
       case 'locatieOpslaan':
         if (br) { if (p.id) magLocatie_(br, p.id); p.site = (p.id ? '' : br[0]); }
+        if (!p.id && qrUitVoor_(p.site || standaardSite_()).indexOf(soortVan_(p.soort)) >= 0) {
+          throw new Error('Deze soort QR-code staat uit voor dit bedrijf (dashboard › Bedrijven).');
+        }
         return json_({ ok: true, data: locatieOpslaan_(p) });
       case 'locatieVerwijderen':
         magLocatie_(br, p.id);
@@ -424,7 +427,25 @@ function buitenGebruik_(site) {
 /** Voor de apps, de QR-pagina's en het dashboard (openbaar): staat alles uit, en welke sites? */
 function schakelaarStatus_() {
   var s = schakelaars_();
-  return { alles: s.alles, uitSites: s.alles ? uitSites_(s) : [] };
+  return { alles: s.alles, uitSites: s.alles ? uitSites_(s) : [], qrUit: qrUitAlles_() };
+}
+
+/* ---------- Soorten QR-codes per bedrijf (site) aan/uit, in te stellen in het dashboard (Bedrijven) ----------
+ * QR_UIT = { sitecode: ['Douche', ...] }. Wat uit staat, verdwijnt in de app en het dashboard voor die site
+ * en kan daar niet meer nieuw gemaakt worden. Bestaande stickers blijven werken. */
+var QR_SOORTEN = ['Sanitair', 'Registratie', 'Vergaderzaal', 'Bureau', 'Douche'];
+function qrUitAlles_() {
+  try {
+    var m = JSON.parse(PropertiesService.getScriptProperties().getProperty('QR_UIT') || '{}');
+    return (m && typeof m === 'object' && !Array.isArray(m)) ? m : {};
+  } catch (e) { return {}; }
+}
+function qrUitVoor_(site) { var l = qrUitAlles_()[String(site || '').trim()]; return Array.isArray(l) ? l : []; }
+/** Soorten die uit staan op al deze sites (br = null: de hoofdbeheerder, die ziet alles). */
+function soortenUit_(br) {
+  if (!br || !br.length) return [];
+  var m = qrUitAlles_();
+  return QR_SOORTEN.filter(function (k) { return br.every(function (c) { return (m[c] || []).indexOf(k) >= 0; }); });
 }
 /** Cleaning app: alles uit, of horen al je sites bij een bedrijf dat uit staat? */
 function appBuitenGebruik_(email) {
@@ -494,6 +515,15 @@ function beheerZetten(idToken, wat) {
         logboek_(ik.email, ik.naam, 'Bedrijf ' + naam + ': ' + (stand === 'test' ? 'test ' + b.maanden + ' maand(en)' : stand));
       }
       schakelaarsBewaren_(s);
+    }
+    if (wat.qrUit) {
+      var qs = String(wat.qrUit.site || '').trim();
+      if (!/^[0-9A-Z]{2,12}$/.test(qs)) throw new Error('Geen site gekozen.');
+      var qlijst = (wat.qrUit.soorten || []).map(String).filter(function (k, i, a) { return QR_SOORTEN.indexOf(k) >= 0 && a.indexOf(k) === i; });
+      var qm = qrUitAlles_();
+      if (qlijst.length) qm[qs] = qlijst; else delete qm[qs];
+      props.setProperty('QR_UIT', JSON.stringify(qm));
+      logboek_(ik.email, ik.naam, 'QR-soorten uit voor ' + qs + ': ' + (qlijst.join(', ') || 'geen'));
     }
     if (wat.mail === 'standaard') props.deleteProperty('MAIL_RESET');
     else if (wat.mail) props.setProperty('MAIL_RESET', JSON.stringify(mailSchoon_(wat.mail)));
@@ -671,6 +701,8 @@ function metMeldingen_(s, p) {
     // Voor Instellingen: op welke site(s) zit je, met de sitecode (bv. Duracell Heist · 1460)
     var br = appBereik_(g);
     s.sites = (br || Object.keys(sitesData_().sites)).map(function (c) { return { code: c, naam: siteNaam_(c) }; });
+    // Soorten QR-codes die voor (al) je sites uit staan: de app toont ze niet
+    s.soortenUit = soortenUit_(br);
   }
   return s;
 }
@@ -1235,7 +1267,7 @@ function locatieOpslaan_(p) {
     var obj = locatieObj_(id, waarden, soort, eigen, eigenKleur, site);
     // Gekoppeld: bij een nieuwe QR van een sanitair blok meteen ook een Registratie-QR
     // voor dezelfde ruimte maken (tenzij die er al is, of uitgevinkt werd).
-    if (soort === 'Sanitair' && String(p.ookRegistratie) !== '0') {
+    if (soort === 'Sanitair' && String(p.ookRegistratie) !== '0' && qrUitVoor_(site || standaardSite_()).indexOf('Registratie') < 0) {
       var zelfde = function (a, b) { return String(a).trim().toLowerCase() === String(b).trim().toLowerCase(); };
       var zelfdeSite = function (r) { return (String(r[11] || '').replace(/^'/, '') || standaardSite_()) === (site || standaardSite_()); };
       var bestaat = t.rijen.some(function (r) {
