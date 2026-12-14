@@ -70,6 +70,8 @@ data class LoginStatus(
     val meerdereSites: Boolean = false,
     /** De sites van deze gebruiker met hun code, bv. Duracell Heist · 1460. */
     val sites: List<Pair<String, String>> = emptyList(),
+    /** Soorten QR-codes die voor je bedrijf uit staan (dashboard › Bedrijven); null bij een oude server. */
+    val soortenUit: List<String>? = null,
 )
 
 fun Melding.naarJson(): JSONObject = JSONObject()
@@ -181,6 +183,7 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         o.optJSONArray("sites")?.let { arr ->
             (0 until arr.length()).map { arr.getJSONObject(it).let { s -> s.optString("code") to s.optString("naam") } }
         } ?: emptyList(),
+        o.optJSONArray("soortenUit")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } },
     )
 
     /** Inloggen; geeft meteen ook de open meldingen (en die sinds [sinds]) mee. [site] = uitbatingsnummer van een nieuwe aanvraag. */

@@ -168,7 +168,12 @@ object HuidigeSite {
     var meerdere by mutableStateOf(false)
     /** Code + naam van elke site van deze gebruiker (voor Instellingen). */
     var sites by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    /** Soorten QR-codes die voor dit bedrijf uit staan (in te stellen in het dashboard › Bedrijven). */
+    var soortenUit by mutableStateOf<List<String>>(emptyList())
 }
+
+/** Staat deze soort QR-code aan voor het bedrijf van deze gebruiker? */
+fun QrSoort.zichtbaar(): Boolean = code !in HuidigeSite.soortenUit
 
 @Composable
 fun Kop(titel: String, bezig: Boolean = false, onVernieuw: (() -> Unit)? = null) {

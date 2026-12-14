@@ -181,7 +181,7 @@ fun InstellingenScreen(vm: AppViewModel) {
                 }
                 HorizontalDivider()
             }
-            QrSoort.entries.filter { it != QrSoort.Registratie }.forEach { s ->
+            QrSoort.entries.filter { it != QrSoort.Registratie && it.zichtbaar() }.forEach { s ->
                 Row(
                     Modifier.fillMaxWidth().clickable { keuzesVoor = s }.padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
