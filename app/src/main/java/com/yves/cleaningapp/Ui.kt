@@ -81,7 +81,8 @@ fun App(vm: AppViewModel = viewModel()) {
     }
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val zichtbaar = tabs.filter { it.label != "Registratie" || vm.magRegistraties }
+    // Registratie-knop weg als de gebruiker ze niet mag zien, of als Registratie uit staat voor dit bedrijf (dashboard › Bedrijven)
+    val zichtbaar = tabs.filter { it.label != "Registratie" || (vm.magRegistraties && QrSoort.Registratie.zichtbaar()) }
     if (tab > zichtbaar.lastIndex) tab = 0
     // Overzichts-QR gescand: meteen naar de open meldingen en vers ophalen
     var linkVerwerkt by rememberSaveable { mutableIntStateOf(0) }

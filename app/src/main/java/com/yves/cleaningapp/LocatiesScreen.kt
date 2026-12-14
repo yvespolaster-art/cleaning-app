@@ -345,7 +345,7 @@ private fun LocatieFormulier(
     }
     val naam = eigenNaam ?: autoNaam
     // Gekoppeld: bij een nieuwe QR van een sanitair blok meteen ook een Registratie-QR voor dezelfde ruimte
-    val kanKoppelen = bestaand == null && soort == QrSoort.Sanitair
+    val kanKoppelen = bestaand == null && soort == QrSoort.Sanitair && QrSoort.Registratie.zichtbaar()
     var metRegistratie by remember { mutableStateOf(true) }
     val zelfde = { a: String, b: String -> a.trim().equals(b.trim(), ignoreCase = true) }
     val regBestaat = vm.locaties.any {
@@ -488,11 +488,11 @@ private fun LocatieFormulier(
         val ok = ruimte.isNotBlank() && !bezig && (!eigen || eigenLijst.any { it.isNotBlank() } || soort == QrSoort.Registratie)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie, false, eigenNaam ?: "") },
+                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie && kanKoppelen, false, eigenNaam ?: "") },
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
             ) { Text("Opslaan") }
             Button(
-                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie, true, eigenNaam ?: "") },
+                onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie && kanKoppelen, true, eigenNaam ?: "") },
                 colors = ButtonDefaults.buttonColors(containerColor = kleur, contentColor = Color.White),
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
             ) { Text("Opslaan & PDF") }

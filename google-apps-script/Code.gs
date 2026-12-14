@@ -1267,7 +1267,7 @@ function locatieOpslaan_(p) {
     var obj = locatieObj_(id, waarden, soort, eigen, eigenKleur, site);
     // Gekoppeld: bij een nieuwe QR van een sanitair blok meteen ook een Registratie-QR
     // voor dezelfde ruimte maken (tenzij die er al is, of uitgevinkt werd).
-    if (soort === 'Sanitair' && String(p.ookRegistratie) !== '0') {
+    if (soort === 'Sanitair' && String(p.ookRegistratie) !== '0' && qrUitVoor_(site || standaardSite_()).indexOf('Registratie') < 0) {
       var zelfde = function (a, b) { return String(a).trim().toLowerCase() === String(b).trim().toLowerCase(); };
       var zelfdeSite = function (r) { return (String(r[11] || '').replace(/^'/, '') || standaardSite_()) === (site || standaardSite_()); };
       var bestaat = t.rijen.some(function (r) {
