@@ -39,7 +39,30 @@ class PushService : FirebaseMessagingService() {
             prefs.laatstGezien = id
         }
         Notificaties.toon(applicationContext, titel, tekst, if (id > 0) (id % Int.MAX_VALUE).toInt() else 2)
-        if (id > 0) scope.launch { WidgetData.bijwerken(applicationContext) }
+        if (id > 0) scope.launch {
+            // Sneller openen: de nieuwe lijst nu al ophalen en bewaren, zodat de melding meteen zichtbaar is
+            // wanneer je de app opent (en niet pas na de vraag aan de server).
+            ververs(applicationContext)
+            WidgetData.bijwerken(applicationContext)
+        }
+    }
+
+    companion object {
+        /** Haalt de open meldingen en die van vandaag op en zet ze in het geheugen van de gsm en de widget. */
+        suspend fun ververs(context: android.content.Context) {
+            val prefs = Prefs(context)
+            if (prefs.toegang != "Actief" || prefs.url.isBlank()) return
+            try {
+                val start = startVanVandaag()
+                val lijst = prefs.api().meldingen(alleenOpen = true, sinds = start)
+                    .filter { it.isOpen || it.tijd >= start }
+                val arr = org.json.JSONArray()
+                lijst.forEach { arr.put(it.naarJson()) }
+                prefs.meldingenCache = arr.toString()
+                WidgetData.bewaar(context, lijst.filter { it.isOpen }.sortedByDescending { it.tijd })
+            } catch (_: Exception) {
+            }
+        }
     }
 }
 

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Nfc
+import androidx.compose.material.icons.filled.Shower
 import androidx.compose.material.icons.filled.Wc
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -47,6 +48,7 @@ val qrAfdelingen = listOf(
     QrSoort.Sanitair to Icons.Filled.Wc,
     QrSoort.Bureau to Icons.Filled.Computer,
     QrSoort.Vergaderzaal to Icons.Filled.Groups,
+    QrSoort.Douche to Icons.Filled.Shower,
 )
 
 /** Pictogram van de afdeling (zelfde als in de balk bovenaan het QR-scherm). */

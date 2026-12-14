@@ -37,6 +37,12 @@ enum class QrSoort(
         listOf("Deur", "Bureau"),
         "Scan mij", "Bureau niet in orde? Laat het ons weten",
     ),
+    Douche(
+        "Douche", "Douches", 0xFF0E7490.toInt(),
+        listOf("Douche dames", "Douche heren"), "Welke douche? (bv. Douche heren productie)",
+        listOf("Ingang", "Deur"),
+        "Scan mij", "Papier op, zeep op of vuil? Laat het ons weten",
+    ),
     ;
 
     val kleur: Color get() = Color(kleurInt)
