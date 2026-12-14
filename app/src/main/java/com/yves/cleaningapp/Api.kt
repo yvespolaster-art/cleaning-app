@@ -80,6 +80,14 @@ fun Melding.naarJson(): JSONObject = JSONObject()
 
 private fun JSONObject.tekstVan(k: String): String = if (isNull(k)) "" else optString(k, "")
 
+fun locatieUitJson(o: JSONObject) = Locatie(
+    id = o.tekstVan("id"), gebouw = o.tekstVan("gebouw"), verdieping = o.tekstVan("verdieping"),
+    ruimte = o.tekstVan("ruimte"), plaats = o.tekstVan("plaats"), nummer = o.tekstVan("nummer"),
+    naam = o.tekstVan("naam"), soort = QrSoort.van(o.tekstVan("soort")),
+    keuzes = o.optJSONArray("keuzes")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+    kleur = o.optString("kleur", ""),
+)
+
 fun meldingUitJson(o: JSONObject) = Melding(
     id = o.optLong("id"), tijd = o.optLong("tijd"), locatieId = o.tekstVan("locatieId"),
     locatie = o.tekstVan("locatie"), soort = o.tekstVan("soort"), probleem = o.tekstVan("probleem"),
@@ -163,13 +171,7 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
 
     private fun melding(o: JSONObject) = meldingUitJson(o)
 
-    private fun locatie(o: JSONObject) = Locatie(
-        id = o.tekst("id"), gebouw = o.tekst("gebouw"), verdieping = o.tekst("verdieping"),
-        ruimte = o.tekst("ruimte"), plaats = o.tekst("plaats"), nummer = o.tekst("nummer"),
-        naam = o.tekst("naam"), soort = QrSoort.van(o.tekst("soort")),
-        keuzes = o.optJSONArray("keuzes")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
-        kleur = o.optString("kleur", ""),
-    )
+    private fun locatie(o: JSONObject) = locatieUitJson(o)
 
     private fun loginStatus(o: JSONObject) = LoginStatus(
         o.tekst("status"), o.tekst("rol"), o.tekst("naam"), o.tekst("voornaam"), o.tekst("email"),
@@ -249,9 +251,12 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         vraag(mapOf("action" to "oplossen", "id" to id.toString()))
     }
 
-    suspend fun locaties(): List<Locatie> {
+    suspend fun locaties(): List<Locatie> = locatiesRuw().first
+
+    /** QR-codes plus de ruwe tekst, om ze op de gsm te bewaren (sneller openen). */
+    suspend fun locatiesRuw(): Pair<List<Locatie>, String> {
         val arr = vraag(mapOf("action" to "locaties")).getJSONArray("data")
-        return (0 until arr.length()).map { locatie(arr.getJSONObject(it)) }
+        return (0 until arr.length()).map { locatie(arr.getJSONObject(it)) } to arr.toString()
     }
 
     suspend fun locatieOpslaan(

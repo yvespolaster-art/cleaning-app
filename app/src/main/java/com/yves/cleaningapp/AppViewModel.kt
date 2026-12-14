@@ -57,6 +57,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         HuidigeSite.naam = prefs.site
         // Meteen de laatst bekende meldingen tonen; de verse lijst komt erachteraan.
         toonMeldingen(leesCache())
+        locaties = leesLocatiesCache()
         // Nieuwe pushmelding terwijl de app open staat? Lijst meteen vernieuwen.
         viewModelScope.launch {
             Push.nieuw.collect { if (toegang == "Actief") stilVernieuwen() }
@@ -292,6 +293,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         zetToegang("Onbekend")
         openMeldingen = emptyList(); vandaag = emptyList(); archief = emptyList(); gebruikers = emptyList()
         prefs.meldingenCache = "[]"
+        prefs.locatiesCache = "[]"
+        locaties = emptyList()
     }
 
     /* ---------- Meldingen ---------- */
@@ -301,6 +304,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Bij het openen van het tabblad: niet opnieuw laden als dat net al gebeurde. */
     fun laadMeldingenAlsNodig() {
         if (System.currentTimeMillis() - laatstGeladen > 20_000) laadMeldingen()
+    }
+
+    /**
+     * App komt (terug) op het scherm: de lijst blijft staan, nieuwe meldingen die al via een pushmelding
+     * binnenkwamen meteen tonen, en daarna stil (zonder draaiend wieltje) bijwerken.
+     */
+    fun naarVoorgrond() {
+        if (toegang != "Actief") return
+        val bekend = (openMeldingen + vandaag).map { it.id }.toSet()
+        val hoogste = bekend.maxOrNull() ?: 0L
+        val nieuw = leesCache().filter { it.id !in bekend && it.id > hoogste }
+        if (nieuw.isNotEmpty()) toonMeldingen(openMeldingen + vandaag + nieuw)
+        if (System.currentTimeMillis() - laatstGeladen > 20_000) stilVernieuwen()
+    }
+
+    /** Elke minuut zolang de meldingen open staan: stil bijwerken; lukt het niet, dan blijft de lijst gewoon staan. */
+    fun verversStil() {
+        if (toegang == "Actief" && !bezig) stilVernieuwen()
     }
 
     private suspend fun vernieuwMeldingen() {
@@ -406,7 +427,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try { zetKleurenVanServer(prefs.api().kleuren()) } catch (_: Exception) { }
     }
 
-    fun laadLocaties() = doe { locaties = prefs.api().locaties() }
+    /** QR-scherm: de bewaarde lijst staat er al; vers ophalen gebeurt stil op de achtergrond. */
+    fun laadLocaties() {
+        if (locaties.isEmpty()) doe { haalLocaties() }
+        else viewModelScope.launch { try { haalLocaties() } catch (_: Exception) { } }
+    }
+
+    /** Vernieuwen-knop op het QR-scherm (met draaiend wieltje). */
+    fun vernieuwLocaties() = doe { haalLocaties() }
+
+    private suspend fun haalLocaties() {
+        val (lijst, ruw) = prefs.api().locatiesRuw()
+        locaties = lijst
+        prefs.locatiesCache = ruw
+    }
+
+    private fun leesLocatiesCache(): List<Locatie> = try {
+        val arr = org.json.JSONArray(prefs.locatiesCache)
+        (0 until arr.length()).map { locatieUitJson(arr.getJSONObject(it)) }
+    } catch (_: Exception) {
+        emptyList()
+    }
 
     /** Soort (afdeling) van de QR-code waar de melding vandaan komt, als we die kennen. */
     fun soortVan(m: Melding): QrSoort? = locaties.firstOrNull { it.id == m.locatieId }?.soort
@@ -421,7 +462,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun laadLocatiesStil() {
         if (locatiesGeladen) return
         locatiesGeladen = true
-        viewModelScope.launch { try { locaties = prefs.api().locaties() } catch (_: Exception) { locatiesGeladen = false } }
+        viewModelScope.launch { try { haalLocaties() } catch (_: Exception) { locatiesGeladen = false } }
     }
 
     /** QR-codes openen de scanpagina op Firebase Hosting (zonder Google-balk). */

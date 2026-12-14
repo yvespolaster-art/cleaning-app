@@ -100,7 +100,7 @@ fun LocatiesScreen(vm: AppViewModel) {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Kop("QR-codes", vm.bezig, vm::laadLocaties) }
+        item { Kop("QR-codes", vm.bezig, vm::vernieuwLocaties) }
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
