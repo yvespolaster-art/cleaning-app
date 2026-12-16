@@ -209,7 +209,8 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         vraagMetToken(mapOf("action" to "wachtwoordReset", "email" to email.trim()), "").optString("data", "")
 
     suspend fun status(sinds: Long = 0): LoginStatus = loginStatus(
-        vraag(mapOf("action" to "status", "met" to "meldingen", "since" to sinds.toString())).getJSONObject("data"),
+        // versie: het dashboard toont per gebruiker welke versie van de app op zijn gsm staat.
+        vraag(mapOf("action" to "status", "met" to "meldingen", "since" to sinds.toString(), "versie" to Updater.naam())).getJSONObject("data"),
     )
 
     suspend fun afmelden() {

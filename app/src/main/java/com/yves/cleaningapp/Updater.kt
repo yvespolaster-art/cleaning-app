@@ -45,6 +45,9 @@ object Updater {
         }
     }
 
+    /** Aangemeld voor updates (dan weet de app of er een nieuwe versie is). */
+    fun aangemeld(): Boolean = try { distributie.isTesterSignedIn } catch (e: Exception) { false }
+
     /** "Niet nu" op de aanmeldbalk: tot de volgende versie niet meer vragen. */
     fun nietNu(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(NIET_NU, huidigeVersie).apply()

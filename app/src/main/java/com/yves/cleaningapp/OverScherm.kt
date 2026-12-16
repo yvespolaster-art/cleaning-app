@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -24,6 +25,12 @@ import androidx.compose.ui.unit.sp
 data class Versie(val nummer: String, val datum: String, val wijzigingen: List<String>)
 
 val versies = listOf(
+    Versie(
+        "2.17", "16 december 2026", listOf(
+            "Over de app: groen bolletje bij Zoek naar updates als je de nieuwste versie hebt, oranje als er een update klaarstaat",
+            "Het dashboard ziet welke versie van de app je gebruikt",
+        ),
+    ),
     Versie(
         "2.6", "10 december 2026", listOf(
             "Archief: knop Tijdspanne naast Deze maand, Vorige maand en Alles toont de tabel Oplostijd",
@@ -204,8 +211,19 @@ fun OverScherm(vm: AppViewModel, terug: () -> Unit) {
                     Text("Ontwikkeld door Yves Polaster", fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     Text("In samenwerking met Sodexo en Duracell", color = Grijs, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(12.dp))
+                    // Groen bolletje = nieuwste versie, oranje = er staat een update klaar (wens van Yves).
+                    val staat = vm.updateStaat
+                    val kleur = when (staat) { "ok" -> Groen; "update" -> Oranje; else -> null }
                     OutlinedButton(onClick = { vm.zoekUpdate(handmatig = true) }, shape = RoundedCornerShape(10.dp)) {
+                        if (kleur != null) {
+                            Box(Modifier.size(12.dp).clip(CircleShape).background(kleur))
+                            Spacer(Modifier.width(8.dp))
+                        }
                         Text("Zoek naar updates")
+                    }
+                    when (staat) {
+                        "ok" -> Text("Versie ${Updater.naam()} · in orde", color = Groen, fontSize = 13.sp)
+                        "update" -> Text("Er staat een update klaar · tik op de knop", color = Oranje, fontSize = 13.sp)
                     }
                     PrivacyLink(vm)
                 }

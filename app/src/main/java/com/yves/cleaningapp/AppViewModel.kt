@@ -44,6 +44,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // Updates
     var update by mutableStateOf<Updater.Update?>(null)
         private set
+    /** Voor het bolletje bij "Zoek naar updates": "ok" (groen), "update" (oranje) of null (nog niet bekend). */
+    var updateStaat by mutableStateOf<String?>(null)
+        private set
     var updateBezig by mutableStateOf(false)
         private set
 
@@ -132,7 +135,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /* ---------- Opstarten, login ---------- */
 
     fun opstart() {
-        viewModelScope.launch { update = Updater.zoek(context) }
+        zoekUpdate(handmatig = false)
         if (!Auth.ingelogd) {
             zetToegang("Onbekend")
             return
@@ -664,6 +667,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun zoekUpdate(handmatig: Boolean) {
         viewModelScope.launch {
             update = Updater.zoek(context, handmatig)
+            updateStaat = when {
+                update?.aanmelden == true -> null
+                update != null -> "update"
+                Updater.aangemeld() -> "ok"
+                else -> null
+            }
             if (handmatig && update == null) bericht = "Je hebt de nieuwste versie (${Updater.naam()})"
         }
     }
