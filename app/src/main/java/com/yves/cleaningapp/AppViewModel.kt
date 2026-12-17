@@ -615,7 +615,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openDashboard(kopieer: Boolean) = doe {
-        val url = prefs.api().dashboard()
+        // Eén dashboard voor alles (automaten, koffie, meldingen, registraties, QR-codes)
+        val url = "https://sodexo-meldingen.web.app/dashboard/"
         if (kopieer) {
             val cm = context.getSystemService(android.content.ClipboardManager::class.java)
             cm.setPrimaryClip(android.content.ClipData.newPlainText("Dashboard", url))
