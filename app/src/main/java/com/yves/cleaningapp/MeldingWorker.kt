@@ -60,7 +60,7 @@ object Notificaties {
         val nm = context.getSystemService(NotificationManager::class.java)
         runCatching { nm.deleteNotificationChannel(OUD_KANAAL) }
         nm.createNotificationChannel(
-            NotificationChannel(KANAAL, "Nieuwe meldingen", NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel(KANAAL, Taal.context(context).getString(R.string.kanaal_naam), NotificationManager.IMPORTANCE_HIGH).apply {
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 450, 200, 450)
                 enableLights(true)
@@ -75,9 +75,12 @@ object Notificaties {
         )
     }
 
+    /** Melding op de gsm van deze gebruiker, in de taal van de app. De meldingen zelf blijven in de Sheet in het Nederlands. */
     fun toon(context: Context, nieuw: List<Melding>) {
-        val titel = if (nieuw.size == 1) nieuw[0].probleem.ifBlank { "Nieuwe melding" } else "${nieuw.size} nieuwe meldingen"
-        val tekst = nieuw.take(6).joinToString("\n") { "${it.probleem} – ${it.locatie}" }
+        val t = Taal.context(context)
+        val titel = if (nieuw.size == 1) Taal.probleem(nieuw[0].probleem).ifBlank { t.getString(R.string.nieuwe_melding) }
+        else t.getString(R.string.x_nieuwe_meldingen, nieuw.size)
+        val tekst = nieuw.take(6).joinToString("\n") { "${Taal.probleem(it.probleem)} – ${it.locatie}" }
         toon(context, titel, tekst, 1)
     }
 

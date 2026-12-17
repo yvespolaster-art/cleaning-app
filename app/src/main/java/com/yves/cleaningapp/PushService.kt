@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 class CleaningApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        Taal.init(this)
         Notificaties.maakKanaal(this)
     }
 }
@@ -28,7 +29,8 @@ class PushService : FirebaseMessagingService() {
 
     override fun onMessageReceived(bericht: RemoteMessage) {
         val data = bericht.data
-        val titel = data["titel"] ?: bericht.notification?.title ?: "Nieuwe melding"
+        // Titel en tekst komen van de server en blijven in het Nederlands; alleen de reservetitel volgt de taal van de app.
+        val titel = data["titel"] ?: bericht.notification?.title ?: Taal.s(R.string.nieuwe_melding)
         val tekst = data["tekst"] ?: bericht.notification?.body ?: ""
         val id = data["id"]?.toLongOrNull() ?: 0L
         Push.nieuw.tryEmit(id)   // staat de app open? dan vernieuwt de lijst meteen

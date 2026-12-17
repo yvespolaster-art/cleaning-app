@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -94,8 +95,10 @@ fun LocatiesScreen(vm: AppViewModel) {
     val gesorteerd = vm.locaties.filter { it.soort == soort }
         .sortedWith(compareBy({ it.gebouw }, { it.verdieping }, { it.naam }))
     val gekozen = gesorteerd.find { it.id == gekozenId } ?: gesorteerd.firstOrNull()
+    val overige = stringResource(R.string.overige)
+    val kuisploegTitel = stringResource(R.string.kuisploeg_nfc_titel)
     val groepen = gesorteerd.groupBy { l ->
-        listOf(l.gebouw, l.verdieping).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Overige" }
+        listOf(l.gebouw, l.verdieping).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { overige }
     }
 
     LazyColumn(
@@ -103,7 +106,7 @@ fun LocatiesScreen(vm: AppViewModel) {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Kop("QR-codes", vm.bezig, vm::vernieuwLocaties) }
+        item { Kop(stringResource(R.string.qr_codes), vm.bezig, vm::vernieuwLocaties) }
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -115,6 +118,7 @@ fun LocatiesScreen(vm: AppViewModel) {
                 ) {
                     afdelingen.forEach { (afdeling, pictogram) ->
                         val geselecteerd = soort == afdeling
+                        val afdelingNaam = stringResource(afdeling.labelRes)
                         Surface(
                             modifier = Modifier.size(48.dp),
                             shape = RoundedCornerShape(8.dp),
@@ -124,7 +128,7 @@ fun LocatiesScreen(vm: AppViewModel) {
                         ) {
                             Box(
                                 Modifier.fillMaxSize()
-                                    .semantics { contentDescription = afdeling.label }
+                                    .semantics { contentDescription = afdelingNaam }
                                     .selectable(
                                         selected = geselecteerd,
                                         role = Role.Tab,
@@ -147,7 +151,7 @@ fun LocatiesScreen(vm: AppViewModel) {
         }
         item {
             Text(
-                "Vink QR-codes aan om ze samen als PDF te maken: 2 per A4-blad (formaat A6), met snijlijnen.",
+                stringResource(R.string.qr_pdf_uitleg),
                 fontSize = 12.sp, color = Grijs,
             )
         }
@@ -157,10 +161,10 @@ fun LocatiesScreen(vm: AppViewModel) {
                 val link = vm.scanLink(gekozen.id)
                 val beeld = remember(link) { QrPdf.qr(link, 480).asImageBitmap() }   // QR altijd zwart (om af te drukken)
                 Kaart(Modifier.border(2.dp, kleur, RoundedCornerShape(16.dp))) {
-                    Text(gekozen.soort.stickerTitel, color = kleur, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(gekozen.soort.stickerTitel, color = kleur, fontWeight = FontWeight.Bold, fontSize = 13.sp)   // zoals op de sticker (Nederlands)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(
-                            beeld, contentDescription = "QR-code voor ${gekozen.naam}",
+                            beeld, contentDescription = stringResource(R.string.qr_cd, gekozen.naam),
                             modifier = Modifier.size(110.dp), filterQuality = FilterQuality.None,
                         )
                         Spacer(Modifier.width(14.dp))
@@ -174,7 +178,7 @@ fun LocatiesScreen(vm: AppViewModel) {
                             ) {
                                 Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Download PDF")
+                                Text(stringResource(R.string.download_pdf))
                             }
                             OutlinedButton(
                                 onClick = { nfc = gekozen.naam to link },
@@ -183,18 +187,18 @@ fun LocatiesScreen(vm: AppViewModel) {
                             ) {
                                 Icon(Icons.Filled.Nfc, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Op NFC-tag zetten", fontSize = 13.sp)
+                                Text(stringResource(R.string.nfc_zetten), fontSize = 13.sp)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 OutlinedButton(
                                     onClick = { bewerk = gekozen }, shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp),
-                                ) { Text("Wijzigen", fontSize = 13.sp) }
+                                ) { Text(stringResource(R.string.wijzigen), fontSize = 13.sp) }
                                 OutlinedButton(
                                     onClick = { verwijder = gekozen }, shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp),
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Rood),
-                                ) { Text("Verwijderen", fontSize = 13.sp) }
+                                ) { Text(stringResource(R.string.verwijderen), fontSize = 13.sp) }
                             }
                         }
                     }
@@ -206,8 +210,8 @@ fun LocatiesScreen(vm: AppViewModel) {
             item {
                 Text(
                     if (soort == QrSoort.Registratie)
-                        "Nog geen Registratie-QR's. Maak er één per sanitair blok: de kuisploeg scant hem na het kuisen en vinkt aan wat ze gedaan hebben."
-                    else "Nog geen QR-codes bij ${soort.label}. Tik op '+ QR toevoegen' om te beginnen.",
+                        stringResource(R.string.geen_reg_qr)
+                    else stringResource(R.string.geen_qr_soort, stringResource(soort.labelRes)),
                     color = Grijs, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(24.dp),
                 )
             }
@@ -232,9 +236,9 @@ fun LocatiesScreen(vm: AppViewModel) {
                                 )
                                 Column(Modifier.weight(1f)) {
                                     Text(l.naam, fontSize = 15.sp)
-                                    if (l.keuzes.isNotEmpty()) Text("Eigen keuzes", fontSize = 12.sp, color = kleur, fontWeight = FontWeight.SemiBold)
+                                    if (l.keuzes.isNotEmpty()) Text(stringResource(R.string.eigen_keuzes), fontSize = 12.sp, color = kleur, fontWeight = FontWeight.SemiBold)
                                 }
-                                if (isGekozen) Text("Getoond", color = Teal, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                if (isGekozen) Text(stringResource(R.string.getoond), color = Teal, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 else Text("QR ›", color = Grijs, fontSize = 13.sp)
                             }
                             if (i < lijst.lastIndex) HorizontalDivider(color = Color(0xFFEEF0F2))
@@ -249,7 +253,7 @@ fun LocatiesScreen(vm: AppViewModel) {
                 OutlinedButton(
                     onClick = { keuzesVoor = soort }, modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(12.dp),
-                ) { Text("Keuzes bij het scannen aanpassen", fontSize = 13.sp) }
+                ) { Text(stringResource(R.string.keuzes_aanpassen), fontSize = 13.sp) }
             }
         }
 
@@ -259,7 +263,7 @@ fun LocatiesScreen(vm: AppViewModel) {
                     onClick = { nieuw = true }, modifier = Modifier.weight(1f).height(50.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = kleur, contentColor = Color.White),
                     shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 6.dp),
-                ) { Text("+ QR toevoegen", fontSize = 13.sp) }
+                ) { Text(stringResource(R.string.qr_toevoegen_knop), fontSize = 13.sp) }
                 val keuze = gesorteerd.filter { it.id in aangevinkt }
                 OutlinedButton(
                     onClick = { vm.qrPdf(keuze.ifEmpty { gesorteerd }, groot = false) },
@@ -270,7 +274,7 @@ fun LocatiesScreen(vm: AppViewModel) {
                     Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        if (keuze.isEmpty()) "Alle (PDF, 2 per blad)" else "${keuze.size} aangevinkt (PDF)",
+                        if (keuze.isEmpty()) stringResource(R.string.alle_pdf) else stringResource(R.string.aangevinkt_pdf, keuze.size),
                         fontSize = 12.sp, maxLines = 1,
                     )
                 }
@@ -284,18 +288,18 @@ fun LocatiesScreen(vm: AppViewModel) {
             ) {
                 Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Overzichts-QR voor de kuisploeg (PDF)", fontSize = 13.sp)
+                Text(stringResource(R.string.overzicht_qr_pdf), fontSize = 13.sp)
             }
             OutlinedButton(
-                onClick = { nfc = "Pagina voor de kuisploeg (alle meldingen)" to vm.overzichtLink() },
+                onClick = { nfc = kuisploegTitel to vm.overzichtLink() },
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(48.dp), shape = RoundedCornerShape(12.dp),
             ) {
                 Icon(Icons.Filled.Nfc, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Kuisploeg-pagina op NFC-tag zetten", fontSize = 13.sp)
+                Text(stringResource(R.string.kuisploeg_nfc), fontSize = 13.sp)
             }
             Text(
-                "Eén QR-code voor de kuisploeg: scannen toont alle meldingen op één pagina, zonder app. Ze vullen hun naam in en vinken af wat opgelost is.",
+                stringResource(R.string.kuisploeg_uitleg),
                 fontSize = 12.sp, color = Grijs, modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -306,14 +310,14 @@ fun LocatiesScreen(vm: AppViewModel) {
     verwijder?.let { l ->
         AlertDialog(
             onDismissRequest = { verwijder = null },
-            title = { Text("QR-code verwijderen?") },
-            text = { Text("\"${l.naam}\" wordt verwijderd. De sticker die er hangt werkt daarna niet meer. Oude meldingen blijven in het archief.") },
+            title = { Text(stringResource(R.string.qr_verwijderen_vraag)) },
+            text = { Text(stringResource(R.string.qr_verwijderen_tekst, l.naam)) },
             confirmButton = {
                 TextButton(onClick = { vm.locatieVerwijderen(l); verwijder = null; gekozenId = null }) {
-                    Text("Verwijderen", color = Rood, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.verwijderen), color = Rood, fontWeight = FontWeight.SemiBold)
                 }
             },
-            dismissButton = { TextButton(onClick = { verwijder = null }) { Text("Annuleren") } },
+            dismissButton = { TextButton(onClick = { verwijder = null }) { Text(stringResource(R.string.annuleren)) } },
         )
     }
 }
@@ -363,26 +367,26 @@ private fun LocatieFormulier(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onAnnuleer) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Terug") }
-            Text(if (bestaand == null) "QR-code toevoegen" else "QR-code wijzigen", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            IconButton(onClick = onAnnuleer) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.terug)) }
+            Text(stringResource(if (bestaand == null) R.string.qr_toevoegen_titel else R.string.qr_wijzigen_titel), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Surface(shape = RoundedCornerShape(999.dp), color = kleur) {
             Text(
-                soort.stickerTitel.takeIf { soort == QrSoort.Registratie } ?: soort.label,
+                soort.stickerTitel.takeIf { soort == QrSoort.Registratie } ?: stringResource(soort.labelRes),
                 color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
         OutlinedTextField(
-            gebouw, { gebouw = it }, label = { Text("Gebouw / hal (niet verplicht)") }, singleLine = true,
+            gebouw, { gebouw = it }, label = { Text(stringResource(R.string.gebouw)) }, singleLine = true,
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
         )
         OutlinedTextField(
-            verdieping, { verdieping = it }, label = { Text("Verdieping") }, singleLine = true,
+            verdieping, { verdieping = it }, label = { Text(stringResource(R.string.verdieping)) }, singleLine = true,
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
         )
 
-        if (ruimtes.isNotEmpty()) Text("Ruimte", fontWeight = FontWeight.SemiBold)
+        if (ruimtes.isNotEmpty()) Text(stringResource(R.string.ruimte), fontWeight = FontWeight.SemiBold)
         if (ruimtes.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ruimtes.forEach { r ->
                 FilterChip(selected = !ruimteAnders && ruimte == r, onClick = { ruimte = r; ruimteAnders = false }, label = { Text(r) })
@@ -390,34 +394,35 @@ private fun LocatieFormulier(
             FilterChip(
                 selected = ruimteAnders,
                 onClick = { if (!ruimteAnders) { ruimteAnders = true; ruimte = "" } },
-                label = { Text("Andere") },
+                label = { Text(stringResource(R.string.andere)) },
             )
         }
         if (ruimteAnders) {
             OutlinedTextField(
-                ruimte, { ruimte = it }, label = { Text(soort.ruimteLabel) }, singleLine = true,
+                ruimte, { ruimte = it }, label = { Text(stringResource(soort.ruimteLabelRes)) }, singleLine = true,
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
             )
         }
 
         OutlinedTextField(
-            nummer, { nummer = it }, label = { Text("Nummer of extra info (niet verplicht)") }, singleLine = true,
+            nummer, { nummer = it }, label = { Text(stringResource(R.string.nummer_info)) }, singleLine = true,
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
         )
 
         Kaart {
-            Text("Naam van de QR-code (zo komt het op de sticker)", fontSize = 12.sp, color = Grijs)
+            Text(stringResource(R.string.qr_naam_uitleg), fontSize = 12.sp, color = Grijs)
             OutlinedTextField(
                 naam, { eigenNaam = it.take(100) },
                 singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                placeholder = { Text("Bv. WC heren bij de kantine") },
+                placeholder = { Text(stringResource(R.string.qr_naam_vb)) },
                 supportingText = {
-                    Text(if (eigenNaam == null) "Wordt automatisch gemaakt. Tik erin om zelf een naam te kiezen." else "Eigen naam")
+                    Text(stringResource(if (eigenNaam == null) R.string.naam_auto else R.string.eigen_naam))
                 },
             )
             if (eigenNaam != null) {
-                TextButton(onClick = { eigenNaam = null }) { Text("Terug naar automatische naam") }
+                TextButton(onClick = { eigenNaam = null }) { Text(stringResource(R.string.auto_naam_terug)) }
             }
+            if (Taal.actief() != Taal.NL) Text(stringResource(R.string.sticker_nl), fontSize = 12.sp, color = Grijs)
             Text(soort.stickerTitel, fontSize = 12.sp, color = kleur, fontWeight = FontWeight.SemiBold)
             Text(soort.stickerTekst, fontSize = 12.sp, color = Grijs)
         }
@@ -431,44 +436,44 @@ private fun LocatieFormulier(
                 ) {
                     Checkbox(checked = metRegistratie, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = rood))
                     Spacer(Modifier.width(8.dp))
-                    Text("Maak ook meteen een Registratie-QR (rood) voor deze ruimte", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(stringResource(R.string.ook_reg_qr), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
                 if (metRegistratie) {
                     if (regBestaat) {
-                        Text("Er is al een Registratie-QR voor ${ruimte.ifBlank { "deze ruimte" }} – er komt geen tweede bij.", color = Grijs, fontSize = 12.sp)
+                        Text(stringResource(R.string.reg_bestaat, ruimte.ifBlank { stringResource(R.string.deze_ruimte) }), color = Grijs, fontSize = 12.sp)
                     } else {
-                        Text("Wordt mee gemaakt:", color = Grijs, fontSize = 12.sp)
+                        Text(stringResource(R.string.wordt_mee_gemaakt), color = Grijs, fontSize = 12.sp)
                         Text(maakNaam(gebouw, verdieping, ruimte, "", "").ifBlank { "…" }, fontWeight = FontWeight.SemiBold, color = rood, fontSize = 14.sp)
                     }
                 }
             }
         }
 
-        Text("Kleur op het scherm", fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.kleur_scherm), fontWeight = FontWeight.SemiBold)
         Kaart {
             Row(Modifier.fillMaxWidth().clickable { eigenKleur = null }, verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = eigenKleur == null, onClick = { eigenKleur = null })
                 Box(Modifier.size(16.dp).background(Color(vm.qrKleuren.getValue(soort)), CircleShape))
                 Spacer(Modifier.width(8.dp))
-                Text("Zoals de afdeling (alle ${soort.label} tegelijk)", fontSize = 14.sp)
+                Text(stringResource(R.string.zoals_afdeling, stringResource(soort.labelRes)), fontSize = 14.sp)
             }
             Row(Modifier.fillMaxWidth().clickable { if (eigenKleur == null) eigenKleur = KLEURPALET.first().second }, verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = eigenKleur != null, onClick = { if (eigenKleur == null) eigenKleur = KLEURPALET.first().second })
-                Text("Eigen kleur voor deze QR (apart)", fontSize = 14.sp)
+                Text(stringResource(R.string.eigen_kleur_qr), fontSize = 14.sp)
             }
             if (eigenKleur != null) KleurVakjes(eigenKleur!!) { eigenKleur = it }
-            Text("Alleen voor de meldingen op het scherm. De QR-code en de sticker blijven zwart.", color = Grijs, fontSize = 12.sp)
+            Text(stringResource(R.string.kleur_uitleg), color = Grijs, fontSize = 12.sp)
         }
 
         if (soort != QrSoort.Registratie) {
-            Text("Keuzes bij het scannen", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.keuzes_scannen), fontWeight = FontWeight.SemiBold)
             Kaart {
                 Row(Modifier.fillMaxWidth().clickable { eigen = false }, verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = !eigen, onClick = { eigen = false })
                     Column {
-                        Text("Zoals de afdeling (alle ${soort.label} tegelijk)", fontSize = 14.sp)
+                        Text(stringResource(R.string.zoals_afdeling, stringResource(soort.labelRes)), fontSize = 14.sp)
                         val afd = vm.keuzes[soort.code]?.filter { it != "Iets anders" }
-                        if (afd != null) Text(afd.joinToString(" · "), color = Grijs, fontSize = 12.sp)
+                        if (afd != null) Text(afd.joinToString(" · ") { Taal.probleem(it) }, color = Grijs, fontSize = 12.sp)
                     }
                 }
                 Row(Modifier.fillMaxWidth().clickable {
@@ -479,7 +484,7 @@ private fun LocatieFormulier(
                         if (!eigen && eigenLijst.isEmpty()) eigenLijst.addAll(vm.keuzes[soort.code]?.filter { it != "Iets anders" } ?: emptyList())
                         eigen = true
                     })
-                    Text("Eigen keuzes voor deze QR (apart)", fontSize = 14.sp)
+                    Text(stringResource(R.string.eigen_keuzes_qr), fontSize = 14.sp)
                 }
             }
             if (eigen) KeuzeLijst(eigenLijst, kleur)
@@ -490,12 +495,12 @@ private fun LocatieFormulier(
             OutlinedButton(
                 onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie && kanKoppelen, false, eigenNaam ?: "") },
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
-            ) { Text("Opslaan") }
+            ) { Text(stringResource(R.string.opslaan)) }
             Button(
                 onClick = { onOpslaan(gebouw.trim(), verdieping.trim(), ruimte.trim(), plaats.trim(), nummer.trim(), keuzesVoorOpslaan(), eigenKleurHex(), metRegistratie && kanKoppelen, true, eigenNaam ?: "") },
                 colors = ButtonDefaults.buttonColors(containerColor = kleur, contentColor = Color.White),
                 enabled = ok, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(12.dp),
-            ) { Text("Opslaan & PDF") }
+            ) { Text(stringResource(R.string.opslaan_pdf)) }
         }
     }
 }
@@ -505,7 +510,8 @@ private fun LocatieFormulier(
 @Composable
 fun KleurVakjes(gekozen: Int, onKies: (Int) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        KLEURPALET.forEach { (naam, k) ->
+        KLEURPALET.forEach { (naamRes, k) ->
+            val naam = stringResource(naamRes)
             val aan = k == gekozen
             Column(
                 Modifier.width(64.dp).selectable(selected = aan, role = Role.RadioButton, onClick = { onKies(k) }),

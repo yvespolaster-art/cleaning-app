@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Talen van de app (Android 13+: Instellingen > Apps > Cleaning Melding > Taal). Nederlands is de standaard. -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="nl" />
+    <locale android:name="fr" />
+    <locale android:name="en" />
+</locale-config>

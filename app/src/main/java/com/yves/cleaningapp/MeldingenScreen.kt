@@ -16,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -53,14 +55,14 @@ fun MeldingenScreen(vm: AppViewModel) {
                         "${groet()}${if (vm.voornaam.isNotBlank()) ", ${vm.voornaam}" else ""} 👋",
                         fontSize = 15.sp, color = Teal, fontWeight = FontWeight.SemiBold,
                     )
-                    Text("Meldingen", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.tab_meldingen), fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     if (HuidigeSite.naam.isNotBlank()) {
                         Text("📍 " + HuidigeSite.naam, fontSize = 14.sp, color = Grijs, fontWeight = FontWeight.Medium)
                     }
                 }
                 if (vm.bezig) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                 else IconButton(onClick = { vm.laadMeldingen() }) {
-                    Icon(androidx.compose.material.icons.Icons.Filled.Refresh, contentDescription = "Vernieuwen")
+                    Icon(androidx.compose.material.icons.Icons.Filled.Refresh, contentDescription = stringResource(R.string.vernieuwen))
                 }
             }
         }
@@ -68,12 +70,12 @@ fun MeldingenScreen(vm: AppViewModel) {
         item {
             Kaart {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Vandaag", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.vandaag), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Gezicht(true)
-                    Text(" $blij tevreden", fontWeight = FontWeight.SemiBold)
+                    Text(" " + pluralStringResource(R.plurals.aantal_tevreden, blij, blij), fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.width(14.dp))
                     Gezicht(false)
-                    Text(" $problemen problemen", fontWeight = FontWeight.SemiBold)
+                    Text(" " + pluralStringResource(R.plurals.aantal_problemen, problemen, problemen), fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -88,7 +90,7 @@ fun MeldingenScreen(vm: AppViewModel) {
                             fontSize = 12.sp, color = Grijs,
                         )
                     }
-                    Vuilbak("Dit compliment") { vm.meldingVerwijderen(m) }
+                    Vuilbak(stringResource(R.string.wis_compliment)) { vm.meldingVerwijderen(m) }
                 }
             }
         }
@@ -96,7 +98,7 @@ fun MeldingenScreen(vm: AppViewModel) {
         item {
             Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF17202A), modifier = Modifier.padding(top = 6.dp)) {
                 Text(
-                    "${vm.openMeldingen.size} open meldingen",
+                    pluralStringResource(R.plurals.open_meldingen, vm.openMeldingen.size, vm.openMeldingen.size),
                     color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                 )
@@ -106,7 +108,7 @@ fun MeldingenScreen(vm: AppViewModel) {
         if (vm.openMeldingen.isEmpty() && !vm.bezig) {
             item {
                 Text(
-                    "Niets open. Alles is in orde!", color = Grijs, textAlign = TextAlign.Center,
+                    stringResource(R.string.niets_open), color = Grijs, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
                 )
             }
@@ -123,7 +125,7 @@ fun MeldingenScreen(vm: AppViewModel) {
         if (opgelost.isNotEmpty()) {
             item {
                 Text(
-                    "Vandaag opgelost (${opgelost.size})", fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
+                    stringResource(R.string.vandaag_opgelost, opgelost.size), fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
                     modifier = Modifier.padding(top = 10.dp),
                 )
             }
@@ -133,11 +135,11 @@ fun MeldingenScreen(vm: AppViewModel) {
                         Icon(Icons.Filled.Check, contentDescription = null, tint = Color(0xFF22A06B), modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("${m.probleem.ifBlank { "Probleem" }} · ${m.locatie}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("${Taal.probleem(m.probleem).ifBlank { stringResource(R.string.probleem) }} · ${m.locatie}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                             Text(
                                 listOf(
-                                    m.opgelostDoor.ifBlank { "?" }.let { "door $it" },
-                                    if (m.opgelostOp > 0) "om ${tijdTekst(m.opgelostOp)}" else "",
+                                    stringResource(R.string.door_wie, m.opgelostDoor.ifBlank { "?" }),
+                                    if (m.opgelostOp > 0) stringResource(R.string.om_tijd, tijdTekst(m.opgelostOp)) else "",
                                 ).filter { it.isNotBlank() }.joinToString(" "),
                                 fontSize = 12.sp, color = Color(0xFF1B6B4A),
                             )
@@ -149,7 +151,7 @@ fun MeldingenScreen(vm: AppViewModel) {
 
         item {
             Text(
-                "Opgeloste meldingen gaan meteen naar het Archief.",
+                stringResource(R.string.naar_archief),
                 fontSize = 13.sp, color = Grijs, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
@@ -171,19 +173,20 @@ private fun OpenKaart(
         if (soort != null && kleur != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(soort.icoonVoorMelding(), contentDescription = null, tint = kleur, modifier = Modifier.size(18.dp))
-                Text(soort.label, color = kleur, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(soort.labelRes), color = kleur, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(m.probleem.ifBlank { "Probleem" }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Text(Taal.probleem(m.probleem).ifBlank { stringResource(R.string.probleem) }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
             Text(geledenTekst(m.tijd), fontSize = 12.sp, color = Grijs)
-            Vuilbak("Deze melding", onVerwijder)
+            Vuilbak(stringResource(R.string.wis_melding), onVerwijder)
         }
         Text(m.locatie, fontSize = 14.sp)
         if (HuidigeSite.meerdere && m.site.isNotBlank()) Text("📍 " + m.site, fontSize = 12.sp, color = Grijs)
         if (m.opmerking.isNotBlank()) Text("\"${m.opmerking}\"", fontSize = 13.sp, color = Grijs)
-        val wie = listOf(m.naam, if (m.internNr.isNotBlank()) "nr ${m.internNr}" else "").filter { it.isNotBlank() }
-        if (wie.isNotEmpty()) Text("Gemeld door " + wie.joinToString(" · "), fontSize = 13.sp, color = Grijs)
+        val nr = if (m.internNr.isNotBlank()) stringResource(R.string.intern_nr, m.internNr) else ""
+        val wie = listOf(m.naam, nr).filter { it.isNotBlank() }
+        if (wie.isNotEmpty()) Text(stringResource(R.string.gemeld_door, wie.joinToString(" · ")), fontSize = 13.sp, color = Grijs)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
             Button(
                 onClick = onOpgelost, shape = RoundedCornerShape(10.dp),
@@ -192,13 +195,13 @@ private fun OpenKaart(
             ) {
                 Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Opgelost")
+                Text(stringResource(R.string.opgelost))
             }
             if (m.telefoon.isNotBlank()) {
                 OutlinedButton(onClick = onBel, shape = RoundedCornerShape(10.dp)) {
                     Icon(Icons.Filled.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (m.naam.isNotBlank()) "Bel ${m.naam.substringBefore(' ')}" else "Bellen")
+                    Text(if (m.naam.isNotBlank()) stringResource(R.string.bel_naam, m.naam.substringBefore(' ')) else stringResource(R.string.bellen))
                 }
             }
         }

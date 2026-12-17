@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -59,14 +60,15 @@ fun CleaningTheme(content: @Composable () -> Unit) {
     )
 }
 
-private data class Tab(val label: String, val icoon: ImageVector)
+/** [sleutel] blijft Nederlands (zo kiest de app het scherm); [label] is de tekst in de gekozen taal. */
+private data class Tab(val sleutel: String, @androidx.annotation.StringRes val label: Int, val icoon: ImageVector)
 
 private val tabs = listOf(
-    Tab("Meldingen", Icons.AutoMirrored.Filled.List),
-    Tab("Archief", Icons.Outlined.Inventory2),
-    Tab("Registratie", Icons.Outlined.FactCheck),
-    Tab("QR", Icons.Outlined.QrCode2),
-    Tab("Instellingen", Icons.Outlined.Settings),
+    Tab("Meldingen", R.string.tab_meldingen, Icons.AutoMirrored.Filled.List),
+    Tab("Archief", R.string.tab_archief, Icons.Outlined.Inventory2),
+    Tab("Registratie", R.string.tab_registratie, Icons.Outlined.FactCheck),
+    Tab("QR", R.string.tab_qr, Icons.Outlined.QrCode2),
+    Tab("Instellingen", R.string.tab_instellingen, Icons.Outlined.Settings),
 )
 
 @Composable
@@ -82,7 +84,7 @@ fun App(vm: AppViewModel = viewModel()) {
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // Registratie-knop weg als de gebruiker ze niet mag zien, of als Registratie uit staat voor dit bedrijf (dashboard › Bedrijven)
-    val zichtbaar = tabs.filter { it.label != "Registratie" || (vm.magRegistraties && QrSoort.Registratie.zichtbaar()) }
+    val zichtbaar = tabs.filter { it.sleutel != "Registratie" || (vm.magRegistraties && QrSoort.Registratie.zichtbaar()) }
     if (tab > zichtbaar.lastIndex) tab = 0
     // Overzichts-QR gescand: meteen naar de open meldingen en vers ophalen
     var linkVerwerkt by rememberSaveable { mutableIntStateOf(0) }
@@ -105,7 +107,7 @@ fun App(vm: AppViewModel = viewModel()) {
                             selected = tab == i,
                             onClick = { tab = i },
                             icon = { Icon(t.icoon, contentDescription = null) },
-                            label = { Text(t.label, fontSize = 11.sp, maxLines = 1) },
+                            label = { Text(stringResource(t.label), fontSize = 11.sp, maxLines = 1) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Teal,
                                 selectedTextColor = Teal,
@@ -125,7 +127,7 @@ fun App(vm: AppViewModel = viewModel()) {
                 if (vm.toegang != "Actief") {
                     LoginScreen(vm)
                 } else {
-                    when (zichtbaar[tab].label) {
+                    when (zichtbaar[tab].sleutel) {
                         "Meldingen" -> MeldingenScreen(vm)
                         "Archief" -> ArchiefScreen(vm)
                         "Registratie" -> RegistratieScreen(vm)
@@ -146,15 +148,15 @@ private fun UpdateBalk(u: Updater.Update, bezig: Boolean, installeer: () -> Unit
     ) {
         Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = Teal)
         Spacer(Modifier.width(10.dp))
-        val tekst = if (u.aanmelden) "Zet automatische updates aan (één keer aanmelden met Google)"
-        else "Nieuwe versie ${Updater.naam(u.versie)} beschikbaar"
+        val tekst = if (u.aanmelden) stringResource(R.string.update_aanzetten_balk)
+        else stringResource(R.string.update_nieuw, Updater.naam(u.versie))
         Text(tekst, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         if (bezig) {
             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
         } else {
-            if (u.aanmelden) TextButton(onClick = nietNu) { Text("Niet nu") }
+            if (u.aanmelden) TextButton(onClick = nietNu) { Text(stringResource(R.string.niet_nu)) }
             Button(onClick = installeer, contentPadding = PaddingValues(horizontal = 14.dp)) {
-                Text(if (u.aanmelden) "Aanzetten" else "Installeren")
+                Text(stringResource(if (u.aanmelden) R.string.aanzetten else R.string.installeren))
             }
         }
     }
@@ -190,7 +192,7 @@ fun Kop(titel: String, bezig: Boolean = false, onVernieuw: (() -> Unit)? = null)
         if (bezig) {
             CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
         } else if (onVernieuw != null) {
-            IconButton(onClick = onVernieuw) { Icon(Icons.Filled.Refresh, contentDescription = "Vernieuwen") }
+            IconButton(onClick = onVernieuw) { Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.vernieuwen)) }
         }
     }
 }
@@ -222,7 +224,7 @@ fun SectieTitel(tekst: String) {
 fun Gezicht(blij: Boolean, grootte: Dp = 22.dp) {
     Icon(
         if (blij) Icons.Filled.SentimentSatisfied else Icons.Filled.SentimentDissatisfied,
-        contentDescription = if (blij) "Tevreden" else "Probleem",
+        contentDescription = stringResource(if (blij) R.string.gezicht_tevreden else R.string.gezicht_probleem),
         tint = if (blij) Groen else Oranje,
         modifier = Modifier.size(grootte),
     )
@@ -235,26 +237,26 @@ private val nl: Locale = Locale.forLanguageTag("nl-BE")
 fun tijdTekst(ms: Long): String {
     if (ms <= 0) return ""
     val vandaag = ms >= startVanVandaag()
-    return SimpleDateFormat(if (vandaag) "HH:mm" else "d MMM HH:mm", nl).format(Date(ms))
+    return SimpleDateFormat(if (vandaag) "HH:mm" else "d MMM HH:mm", Taal.locale()).format(Date(ms))
 }
 
-fun datumTekst(ms: Long): String = SimpleDateFormat("EEEE d MMMM", nl).format(Date(ms))
+fun datumTekst(ms: Long): String = SimpleDateFormat("EEEE d MMMM", Taal.locale()).format(Date(ms))
 
 fun geledenTekst(ms: Long): String {
     val min = (System.currentTimeMillis() - ms) / 60_000
     return when {
-        min < 1 -> "net nu"
-        min < 60 -> "$min min geleden"
-        min < 24 * 60 -> "${min / 60} u geleden"
-        else -> "${min / (24 * 60)} d geleden"
+        min < 1 -> Taal.s(R.string.net_nu)
+        min < 60 -> Taal.s(R.string.min_geleden, min.toInt())
+        min < 24 * 60 -> Taal.s(R.string.uur_geleden, (min / 60).toInt())
+        else -> Taal.s(R.string.dag_geleden, (min / (24 * 60)).toInt())
     }
 }
 
 fun groet(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-    in 5..11 -> "Goedemorgen"
-    in 12..17 -> "Goedendag"
-    in 18..22 -> "Goedenavond"
-    else -> "Goedenacht"
+    in 5..11 -> Taal.s(R.string.groet_morgen)
+    in 12..17 -> Taal.s(R.string.groet_dag)
+    in 18..22 -> Taal.s(R.string.groet_avond)
+    else -> Taal.s(R.string.groet_nacht)
 }
 
 /** "Cleaning" in donker en "Melding" in teal, zoals in het logo. */
@@ -266,24 +268,24 @@ fun Woordmerk(grootte: androidx.compose.ui.unit.TextUnit = 26.sp) {
     }
 }
 
-/** Vuilbakje met bevestiging. */
+/** Vuilbakje met bevestiging. [vraagTekst] = volledige zin, bv. "Deze melding wordt definitief verwijderd." */
 @Composable
-fun Vuilbak(wat: String, onBevestigd: () -> Unit) {
+fun Vuilbak(vraagTekst: String, onBevestigd: () -> Unit) {
     var vraag by remember { mutableStateOf(false) }
     IconButton(onClick = { vraag = true }, modifier = Modifier.size(40.dp)) {
-        Icon(Icons.Outlined.Delete, contentDescription = "Verwijderen", tint = Grijs)
+        Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.verwijderen), tint = Grijs)
     }
     if (vraag) {
         AlertDialog(
             onDismissRequest = { vraag = false },
-            title = { Text("Verwijderen?") },
-            text = { Text("$wat wordt definitief verwijderd.") },
+            title = { Text(stringResource(R.string.verwijderen_vraag)) },
+            text = { Text(vraagTekst) },
             confirmButton = {
                 TextButton(onClick = { vraag = false; onBevestigd() }) {
-                    Text("Verwijderen", color = Rood, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.verwijderen), color = Rood, fontWeight = FontWeight.SemiBold)
                 }
             },
-            dismissButton = { TextButton(onClick = { vraag = false }) { Text("Annuleren") } },
+            dismissButton = { TextButton(onClick = { vraag = false }) { Text(stringResource(R.string.annuleren)) } },
         )
     }
 }
@@ -325,9 +327,11 @@ fun weekNummer(ms: Long): Int = Calendar.getInstance(java.util.Locale.forLanguag
 }.get(Calendar.WEEK_OF_YEAR)
 
 /** Bv. "week 49 · 30 nov – 6 dec 2026" */
-fun weekTekst(maandag: Long): String {
-    val f = java.text.SimpleDateFormat("d MMM", java.util.Locale.forLanguageTag("nl-BE"))
+/** [nederlands] = true voor de PDF (blijft Nederlands), anders in de taal van de app. */
+fun weekTekst(maandag: Long, nederlands: Boolean = false): String {
+    val f = java.text.SimpleDateFormat("d MMM", if (nederlands) java.util.Locale.forLanguageTag("nl-BE") else Taal.locale())
     val zondag = maandag + 6L * 86_400_000L + 3_600_000L
     val jaar = Calendar.getInstance().apply { timeInMillis = zondag }.get(Calendar.YEAR)
-    return "week ${weekNummer(maandag)} · ${f.format(java.util.Date(maandag))} – ${f.format(java.util.Date(zondag))} $jaar"
+    if (nederlands) return "week ${weekNummer(maandag)} · ${f.format(java.util.Date(maandag))} – ${f.format(java.util.Date(zondag))} $jaar"
+    return Taal.s(R.string.week_tekst, weekNummer(maandag), f.format(java.util.Date(maandag)), f.format(java.util.Date(zondag)), jaar)
 }

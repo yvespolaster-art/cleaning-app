@@ -41,38 +41,38 @@ object Auth {
         val resultaat = try {
             CredentialManager.create(activity).getCredential(activity, verzoek)
         } catch (e: GetCredentialCancellationException) {
-            throw ApiFout("Inloggen geannuleerd")
+            throw ApiFout(Taal.s(R.string.fout_google_geannuleerd))
         } catch (e: NoCredentialException) {
-            throw ApiFout("Geen Google-account gevonden op deze gsm. Voeg er een toe via Instellingen → Accounts.")
+            throw ApiFout(Taal.s(R.string.fout_geen_google_account))
         }
         val cred = resultaat.credential
         if (cred !is CustomCredential || cred.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-            throw ApiFout("Onverwacht type login")
+            throw ApiFout(Taal.s(R.string.fout_onverwacht_login))
         }
         val google = GoogleIdTokenCredential.createFrom(cred.data)
         val firebaseCred = GoogleAuthProvider.getCredential(google.idToken, null)
         FirebaseAuth.getInstance().signInWithCredential(firebaseCred).await()
     }
 
-    /** Vertaalt Firebase-fouten naar duidelijke Nederlandse zinnen. */
+    /** Vertaalt Firebase-fouten naar duidelijke zinnen in de taal van de app. */
     private suspend fun <T> metFouten(blok: suspend () -> T): T = try {
         blok()
     } catch (e: FirebaseAuthWeakPasswordException) {
-        throw ApiFout("Wachtwoord te zwak: gebruik minstens 6 tekens.")
+        throw ApiFout(Taal.s(R.string.fout_ww_zwak))
     } catch (e: FirebaseAuthUserCollisionException) {
-        throw ApiFout("Er bestaat al een account met dit e-mailadres. Log in of kies 'Wachtwoord vergeten?'.")
+        throw ApiFout(Taal.s(R.string.fout_account_bestaat))
     } catch (e: FirebaseAuthInvalidUserException) {
-        throw ApiFout("Geen account gevonden met dit e-mailadres. Registreer je eerst.")
+        throw ApiFout(Taal.s(R.string.fout_geen_account))
     } catch (e: FirebaseAuthInvalidCredentialsException) {
-        throw ApiFout("E-mail of wachtwoord klopt niet.")
+        throw ApiFout(Taal.s(R.string.fout_login_klopt_niet))
     } catch (e: FirebaseNetworkException) {
-        throw ApiFout("Geen internet. Probeer opnieuw.")
+        throw ApiFout(Taal.s(R.string.fout_geen_internet))
     }
 
     /** Nieuw account met e-mail en wachtwoord; stuurt een bevestigingsmail. */
     suspend fun registreer(email: String, wachtwoord: String, voornaam: String, naam: String) = metFouten {
         val res = FirebaseAuth.getInstance().createUserWithEmailAndPassword(email.trim(), wachtwoord).await()
-        val gebruiker = res.user ?: throw ApiFout("Registreren mislukt")
+        val gebruiker = res.user ?: throw ApiFout(Taal.s(R.string.fout_registreren))
         gebruiker.updateProfile(
             UserProfileChangeRequest.Builder().setDisplayName("${voornaam.trim()} ${naam.trim()}".trim()).build(),
         ).await()
@@ -122,9 +122,9 @@ object Auth {
     /** Een geldig (vers) inlogbewijs voor de Google Sheet. */
     suspend fun idToken(): String {
         val gebruiker = FirebaseAuth.getInstance().currentUser
-            ?: throw ApiFout("Je bent niet ingelogd.", "NIET_INGELOGD")
+            ?: throw ApiFout(Taal.s(R.string.fout_niet_ingelogd), "NIET_INGELOGD")
         return gebruiker.getIdToken(false).await().token
-            ?: throw ApiFout("Je bent niet ingelogd.", "NIET_INGELOGD")
+            ?: throw ApiFout(Taal.s(R.string.fout_niet_ingelogd), "NIET_INGELOGD")
     }
 
     suspend fun uitloggen(context: Context) {

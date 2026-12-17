@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -42,6 +43,8 @@ fun LoginScreen(vm: AppViewModel) {
         Spacer(Modifier.height(16.dp))
         Image(painterResource(R.drawable.ic_logo_volledig), contentDescription = "Logo Cleaning Melding", modifier = Modifier.size(88.dp))
         Woordmerk()
+        // Taalkeuze ook vóór het aanmelden (Nederlands, Français, English, Volg telefoon)
+        TaalKeuze()
 
         when {
             vm.toegang == "Buiten" -> BuitenGebruik(vm)
@@ -72,7 +75,7 @@ private fun WachtwoordVeld(waarde: String, onWijzig: (String) -> Unit, label: St
             IconButton(onClick = { zichtbaar = !zichtbaar }) {
                 Icon(
                     if (zichtbaar) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                    contentDescription = if (zichtbaar) "Wachtwoord verbergen" else "Wachtwoord tonen",
+                    contentDescription = stringResource(if (zichtbaar) R.string.wachtwoord_verbergen else R.string.wachtwoord_tonen),
                 )
             }
         },
@@ -109,36 +112,36 @@ private fun Inloggen(vm: AppViewModel) {
         herhaal = ""
     }
 
-    Text(if (registreren) "Nieuwe gebruiker" else "Aanmelden", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    Text(stringResource(if (registreren) R.string.nieuwe_gebruiker else R.string.aanmelden), fontSize = 22.sp, fontWeight = FontWeight.Bold)
     if (registreren) {
         Text(
-            "Na het registreren gaat je aanvraag naar de beheerder van je site.",
+            stringResource(R.string.registreren_uitleg),
             color = Grijs, textAlign = TextAlign.Center, fontSize = 14.sp,
         )
         OutlinedTextField(
-            voornaam, { voornaam = it.take(40) }, label = { Text("Voornaam") }, singleLine = true, enabled = !vm.bezig,
+            voornaam, { voornaam = it.take(40) }, label = { Text(stringResource(R.string.voornaam)) }, singleLine = true, enabled = !vm.bezig,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
         )
         OutlinedTextField(
-            achternaam, { achternaam = it.take(60) }, label = { Text("Achternaam") }, singleLine = true, enabled = !vm.bezig,
+            achternaam, { achternaam = it.take(60) }, label = { Text(stringResource(R.string.achternaam)) }, singleLine = true, enabled = !vm.bezig,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
         )
     }
 
     OutlinedTextField(
-        email, { email = it }, label = { Text("E-mailadres") }, singleLine = true, enabled = !vm.bezig,
+        email, { email = it }, label = { Text(stringResource(R.string.email)) }, singleLine = true, enabled = !vm.bezig,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
     )
-    WachtwoordVeld(wachtwoord, { wachtwoord = it }, "Wachtwoord", if (registreren) "Minstens zes tekens" else null)
+    WachtwoordVeld(wachtwoord, { wachtwoord = it }, stringResource(R.string.wachtwoord), if (registreren) stringResource(R.string.wachtwoord_min) else null)
     if (registreren) {
-        WachtwoordVeld(herhaal, { herhaal = it }, "Herhaal wachtwoord")
+        WachtwoordVeld(herhaal, { herhaal = it }, stringResource(R.string.wachtwoord_herhaal))
         OutlinedTextField(
             siteCode, { siteCode = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(12) },
-            label = { Text("Uitbatingsnummer") }, singleLine = true, enabled = !vm.bezig,
-            supportingText = { Text("bv. 1460 Heist, 0438 Aarschot") },
+            label = { Text(stringResource(R.string.uitbatingsnummer)) }, singleLine = true, enabled = !vm.bezig,
+            supportingText = { Text(stringResource(R.string.uitbatingsnummer_vb)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
         )
@@ -147,15 +150,15 @@ private fun Inloggen(vm: AppViewModel) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = onthouden, onCheckedChange = { onthouden = it }, enabled = !vm.bezig)
         Column(Modifier.weight(1f)) {
-            Text("Onthoud mijn wachtwoord")
-            Text("Via de wachtwoordmanager van Android", fontSize = 12.sp, color = Grijs)
+            Text(stringResource(R.string.onthoud_ww))
+            Text(stringResource(R.string.onthoud_ww_uitleg), fontSize = 12.sp, color = Grijs)
         }
     }
 
     if (registreren) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = privacyGelezen, onCheckedChange = { privacyGelezen = it }, enabled = !vm.bezig)
-            Text("Ik heb de privacyverklaring gelezen", modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.privacy_gelezen), modifier = Modifier.weight(1f))
         }
         PrivacyLink(vm)
     }
@@ -171,73 +174,73 @@ private fun Inloggen(vm: AppViewModel) {
         shape = RoundedCornerShape(14.dp),
     ) {
         if (vm.bezig) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Color.White)
-        else Text(if (registreren) "Registreren" else "Aanmelden", fontSize = 16.sp)
+        else Text(stringResource(if (registreren) R.string.registreren else R.string.aanmelden), fontSize = 16.sp)
     }
     OutlinedButton(
         onClick = { wissel(!registreren) },
         enabled = !vm.bezig, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
     ) {
-        Text(if (registreren) "Terug naar aanmelden" else "Nieuwe gebruiker", fontSize = 16.sp)
+        Text(stringResource(if (registreren) R.string.terug_naar_aanmelden else R.string.nieuwe_gebruiker), fontSize = 16.sp)
     }
     if (!registreren) {
         TextButton(onClick = { vm.wachtwoordVergeten(email) }, enabled = !vm.bezig) {
-            Text("Wachtwoord vergeten?", fontSize = 13.sp, color = Teal)
+            Text(stringResource(R.string.wachtwoord_vergeten), fontSize = 13.sp, color = Teal)
         }
     }
 }
 
-/** Link naar de privacyverklaring (webpagina in NL/FR/EN). */
+/** Link naar de privacyverklaring (webpagina in NL/FR/EN), in de taal van de app. */
 @Composable
 fun PrivacyLink(vm: AppViewModel) {
     val uri = LocalUriHandler.current
     TextButton(onClick = { runCatching { uri.openUri(privacyUrl(vm)) } }) {
-        Text("Privacyverklaring lezen", fontSize = 13.sp, color = Teal)
+        Text(stringResource(R.string.privacy_lezen), fontSize = 13.sp, color = Teal)
     }
 }
 
-fun privacyUrl(vm: AppViewModel): String = vm.prefs.url.trim().substringBefore("?") + "?privacy=1&taal=nl"
+fun privacyUrl(vm: AppViewModel): String = vm.prefs.url.trim().substringBefore("?") + "?privacy=1&taal=" + Taal.actief()
 
 
 @Composable
 private fun MailBevestigen(vm: AppViewModel) {
     Icon(Icons.Filled.MarkEmailRead, contentDescription = null, tint = Teal, modifier = Modifier.size(44.dp))
-    Text("Bevestig je e-mailadres", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+    Text(stringResource(R.string.bevestig_mail_titel), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
     Text(
-        "We stuurden een mail naar ${Auth.email}. Klik op de link in die mail (kijk ook bij spam) en tik dan hieronder op 'Ik heb bevestigd'.",
+        stringResource(R.string.bevestig_mail_tekst, Auth.email),
         textAlign = TextAlign.Center, color = Grijs,
     )
     Button(onClick = { vm.ikHebBevestigd() }, enabled = !vm.bezig, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-        Text(if (vm.bezig) "Bezig…" else "Ik heb bevestigd")
+        Text(stringResource(if (vm.bezig) R.string.bezig else R.string.ik_heb_bevestigd))
     }
     OutlinedButton(onClick = { vm.stuurBevestigingOpnieuw() }, enabled = !vm.bezig, modifier = Modifier.fillMaxWidth()) {
-        Text("Mail opnieuw sturen")
+        Text(stringResource(R.string.mail_opnieuw))
     }
-    OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Terug naar aanmelden") }
+    OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(stringResource(R.string.terug_naar_aanmelden)) }
 }
 
 @Composable
 private fun Wachten(vm: AppViewModel) {
     Icon(Icons.Filled.HourglassTop, contentDescription = null, tint = Teal, modifier = Modifier.size(40.dp))
-    Text("Je aanvraag is verstuurd.", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-    Text("Wacht op bevestiging van de beheerder.", fontSize = 16.sp, textAlign = TextAlign.Center)
-    Text("Aangemeld als ${Auth.email}", textAlign = TextAlign.Center, color = Grijs, fontSize = 14.sp)
+    Text(stringResource(R.string.aanvraag_verstuurd), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+    Text(stringResource(R.string.wacht_beheerder), fontSize = 16.sp, textAlign = TextAlign.Center)
+    Text(stringResource(R.string.aangemeld_als, Auth.email), textAlign = TextAlign.Center, color = Grijs, fontSize = 14.sp)
     Button(onClick = { vm.controleerStatus() }, enabled = !vm.bezig, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-        Text(if (vm.bezig) "Bezig…" else "Opnieuw controleren")
+        Text(stringResource(if (vm.bezig) R.string.bezig else R.string.opnieuw_controleren))
     }
-    OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Terug naar aanmelden") }
+    OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(stringResource(R.string.terug_naar_aanmelden)) }
 }
 
 @Composable
 private fun BuitenGebruik(vm: AppViewModel) {
-    Text("Tijdelijk buiten gebruik", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Rood)
-    Text("De app is tijdelijk buiten gebruik. Probeer het later opnieuw.", textAlign = TextAlign.Center, color = Grijs)
-    Button(onClick = { vm.controleerStatus() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Opnieuw proberen") }
-    OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Afmelden") }
+    Text(stringResource(R.string.buiten_gebruik_titel), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Rood)
+    Text(stringResource(R.string.buiten_gebruik_tekst), textAlign = TextAlign.Center, color = Grijs)
+    Button(onClick = { vm.controleerStatus() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(stringResource(R.string.opnieuw_proberen)) }
+    OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(stringResource(R.string.afmelden)) }
 }
 
 @Composable
 private fun Geweigerd(vm: AppViewModel) {
-    Text("Je aanvraag werd geweigerd", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Rood)
-    Text("Neem contact op met de beheerder als dit een vergissing is.", textAlign = TextAlign.Center, color = Grijs)
-    OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Terug naar aanmelden") }
+    Text(stringResource(R.string.geweigerd_titel), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Rood)
+    Text(stringResource(R.string.geweigerd_tekst), textAlign = TextAlign.Center, color = Grijs)
+    OutlinedButton(onClick = { vm.uitloggen() }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(stringResource(R.string.terug_naar_aanmelden)) }
 }

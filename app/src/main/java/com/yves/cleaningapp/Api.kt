@@ -110,6 +110,12 @@ val REG_TAKEN = listOf(
     "sanitair" to "Sanitair/douche", "vloer" to "Vloer", "wekelijks" to "1x per week",
 )
 
+/** Zelfde taken, maar om op het scherm te tonen in de taal van de app (de PDF en de Sheet blijven Nederlands). */
+val REG_TAKEN_TEKST = mapOf(
+    "handpapier" to R.string.taak_handpapier, "zeep" to R.string.taak_zeep, "toiletpapier" to R.string.taak_toiletpapier,
+    "sanitair" to R.string.taak_sanitair, "vloer" to R.string.taak_vloer, "wekelijks" to R.string.taak_wekelijks,
+)
+
 data class LogItem(val tijd: Long, val email: String, val naam: String, val actie: String)
 
 class ApiFout(bericht: String, val code: String = "") : Exception(bericht)
@@ -125,7 +131,7 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
     }
 
     private suspend fun vraagMetToken(params: Map<String, String>, token: String): JSONObject = withContext(Dispatchers.IO) {
-        if (basisUrl.isBlank()) throw ApiFout("De link naar de Google Sheet (web-app) ontbreekt.")
+        if (basisUrl.isBlank()) throw ApiFout(Taal.s(R.string.fout_link_ontbreekt))
         val alle = params + ("token" to token)
         val query = alle.entries.joinToString("&") { "${enc(it.key)}=${enc(it.value)}" }
         val scheiding = if (basisUrl.contains("?")) "&" else "?"
@@ -137,14 +143,14 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         } finally {
             verbinding.disconnect()
         }
-        if (code !in 200..299) throw ApiFout("Google gaf een fout ($code). Probeer later opnieuw.")
+        if (code !in 200..299) throw ApiFout(Taal.s(R.string.fout_google_code, code), "HTTP")
         val json = try {
             JSONObject(tekst)
         } catch (e: Exception) {
-            throw ApiFout("Onverwacht antwoord. Klopt de web-app-link en staat de toegang op 'Iedereen'?")
+            throw ApiFout(Taal.s(R.string.fout_onverwacht_antwoord))
         }
         if (!json.optBoolean("ok")) {
-            throw ApiFout(json.optString("error", "Onbekende fout"), json.optString("code", ""))
+            throw ApiFout(json.optString("error", Taal.s(R.string.fout_onbekend)), json.optString("code", ""))
         }
         json
     }
@@ -166,7 +172,7 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
                 return c
             }
         }
-        throw ApiFout("Te veel doorverwijzingen")
+        throw ApiFout(Taal.s(R.string.fout_doorverwijzingen))
     }
 
     private fun JSONObject.tekst(k: String): String = if (isNull(k)) "" else optString(k, "")
@@ -201,7 +207,7 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
     suspend fun siteBestaat(code: String): Boolean? = try {
         vraagMetToken(mapOf("action" to "siteCheck", "code" to code), "").getJSONObject("data").optBoolean("geldig", false)
     } catch (e: ApiFout) {
-        if (e.message?.startsWith("Google gaf een fout") == true) throw e else null
+        if (e.code == "HTTP") throw e else null
     }
 
     /** Wachtwoord vergeten: het script mailt een Nederlandse link (afzender Sodexo). Geeft de tekst voor de gebruiker. */

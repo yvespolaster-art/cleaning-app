@@ -16,6 +16,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,16 +40,17 @@ fun KeuzesScherm(vm: AppViewModel, soort: QrSoort, terug: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = terug) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Terug") }
-            Text("Keuzes bij het scannen", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            IconButton(onClick = terug) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.terug)) }
+            Text(stringResource(R.string.keuzes_scannen), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Surface(shape = RoundedCornerShape(999.dp), color = soort.kleur) {
-            Text(soort.label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+            Text(stringResource(soort.labelRes), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
         }
         Text(
-            "Dit zijn de vakken die mensen zien na \"Er is een probleem\" bij alle QR-codes van ${soort.label}. " +
-                "\"Iets anders\" staat er altijd als laatste bij. QR-codes met eigen keuzes (in te stellen bij Wijzigen) houden hun eigen lijst.",
+            stringResource(R.string.keuzes_uitleg, stringResource(soort.labelRes)) +
+                if (Taal.actief() != Taal.NL) "\n" + stringResource(R.string.keuzes_data_nl) else "",
+                // tekst: keuzes_uitleg in strings.xml
             color = Grijs, fontSize = 13.sp,
         )
 
@@ -61,7 +63,7 @@ fun KeuzesScherm(vm: AppViewModel, soort: QrSoort, terug: () -> Unit) {
                 enabled = !vm.bezig && lijst.any { it.isNotBlank() },
                 modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = soort.kleur),
-            ) { Text("Opslaan") }
+            ) { Text(stringResource(R.string.opslaan)) }
         }
     }
 }
@@ -78,27 +80,27 @@ fun KeuzeLijst(lijst: SnapshotStateList<String>, kleur: Color) {
                     shape = RoundedCornerShape(10.dp),
                 )
                 IconButton(onClick = { val x = lijst.removeAt(i); lijst.add(i - 1, x) }, enabled = i > 0) {
-                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Hoger")
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.hoger))
                 }
                 IconButton(onClick = { val x = lijst.removeAt(i); lijst.add(i + 1, x) }, enabled = i < lijst.lastIndex) {
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Lager")
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.lager))
                 }
                 IconButton(onClick = { lijst.removeAt(i) }) {
-                    Icon(Icons.Outlined.Delete, contentDescription = "Verwijderen", tint = Rood)
+                    Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.verwijderen), tint = Rood)
                 }
             }
         }
-        Text("Iets anders (altijd)", color = Grijs, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+        Text(stringResource(R.string.iets_anders_altijd), color = Grijs, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
-            nieuw, { nieuw = it.take(40) }, label = { Text("Nieuwe keuze (bv. Koffiemachine vuil)") },
+            nieuw, { nieuw = it.take(40) }, label = { Text(stringResource(R.string.nieuwe_keuze)) },
             singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
         )
         Button(
             onClick = { if (nieuw.isNotBlank()) { lijst.add(nieuw.trim()); nieuw = "" } },
             enabled = nieuw.isNotBlank() && lijst.size < 9, shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = kleur),
-        ) { Text("Toevoegen") }
+        ) { Text(stringResource(R.string.toevoegen)) }
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,23 +70,33 @@ fun InstellingenScreen(vm: AppViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Kop("Instellingen", vm.bezig) { if (beheerder) vm.laadGebruikers() }
+        Kop(stringResource(R.string.tab_instellingen), vm.bezig) { if (beheerder) vm.laadGebruikers() }
 
-        SectieTitel("Mijn gegevens")
+        // Taal van de app: Nederlands (standaard), Français, English of Volg telefoon
+        SectieTitel(stringResource(R.string.taal_titel))
+        Kaart {
+            TaalKeuze(Modifier.fillMaxWidth())
+            Text(stringResource(R.string.taal_meldingen_nl), color = Grijs, fontSize = 12.sp)
+        }
+
+        SectieTitel(stringResource(R.string.mijn_gegevens))
         Kaart {
             OutlinedTextField(
-                voornaam, { voornaam = it }, label = { Text("Voornaam") }, singleLine = true,
+                voornaam, { voornaam = it }, label = { Text(stringResource(R.string.voornaam) + " *") }, singleLine = true,
+                // Naam is verplicht: rood met uitleg zolang het vak leeg is
+                isError = voornaam.isBlank(),
+                supportingText = if (voornaam.isBlank()) ({ Text(stringResource(R.string.fout_naam_verplicht)) }) else null,
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
             )
             OutlinedTextField(
-                achternaam, { achternaam = it }, label = { Text("Naam") }, singleLine = true,
+                achternaam, { achternaam = it }, label = { Text(stringResource(R.string.naam_achternaam)) }, singleLine = true,
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
             )
             Text(Auth.email, color = Grijs, fontSize = 13.sp)
             // Op welke site zit je? bv. Duracell Heist · 1460
-            Text(if (HuidigeSite.sites.size > 1) "Jouw sites" else "Jouw site", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(stringResource(if (HuidigeSite.sites.size > 1) R.string.jouw_sites else R.string.jouw_site), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             if (HuidigeSite.sites.isEmpty()) {
-                Text(HuidigeSite.naam.ifBlank { "Nog geen site gekoppeld" }, color = Grijs, fontSize = 14.sp)
+                Text(HuidigeSite.naam.ifBlank { stringResource(R.string.geen_site) }, color = Grijs, fontSize = 14.sp)
             }
             HuidigeSite.sites.forEach { (code, naam) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -100,48 +111,48 @@ fun InstellingenScreen(vm: AppViewModel) {
                 Button(
                     onClick = { vm.profielOpslaan(voornaam, achternaam) },
                     enabled = voornaam.isNotBlank() && !vm.bezig, shape = RoundedCornerShape(10.dp),
-                ) { Text("Opslaan") }
+                ) { Text(stringResource(R.string.opslaan)) }
                 OutlinedButton(
                     onClick = { uitloggen = true }, shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Rood),
-                ) { Text("Uitloggen") }
+                ) { Text(stringResource(R.string.uitloggen)) }
             }
         }
 
         if (beheerder) {
-        SectieTitel("Toegangsaanvragen")
-        if (wachtend.isEmpty()) Text("Geen nieuwe aanvragen.", color = Grijs, fontSize = 14.sp)
+        SectieTitel(stringResource(R.string.toegangsaanvragen))
+        if (wachtend.isEmpty()) Text(stringResource(R.string.geen_aanvragen), color = Grijs, fontSize = 14.sp)
         wachtend.forEach { g ->
             Kaart {
                 Text(g.naam, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                Text("${g.email} · aangevraagd ${tijdTekst(g.aangevraagd)}", color = Grijs, fontSize = 13.sp)
+                Text(stringResource(R.string.aangevraagd, g.email, tijdTekst(g.aangevraagd)), color = Grijs, fontSize = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { vm.gebruikerZetten(g, "Actief") }, shape = RoundedCornerShape(10.dp)) { Text("Toestaan") }
+                    Button(onClick = { vm.gebruikerZetten(g, "Actief") }, shape = RoundedCornerShape(10.dp)) { Text(stringResource(R.string.toestaan)) }
                     OutlinedButton(
                         onClick = { vm.gebruikerZetten(g, "Geweigerd") }, shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Rood),
-                    ) { Text("Weigeren") }
+                    ) { Text(stringResource(R.string.weigeren)) }
                 }
             }
         }
 
-        SectieTitel("Gebruikers met toegang (${actief.size})")
+        SectieTitel(stringResource(R.string.gebruikers_toegang, actief.size))
         Kaart {
-            if (actief.isEmpty()) Text("Nog niemand.", color = Grijs)
+            if (actief.isEmpty()) Text(stringResource(R.string.nog_niemand), color = Grijs)
             actief.forEach { g ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(g.naam + if (g.rol == "Beheerder") " (beheerder)" else "", fontSize = 15.sp)
+                        Text(if (g.rol == "Beheerder") stringResource(R.string.naam_beheerder, g.naam) else g.naam, fontSize = 15.sp)
                         Text(
-                            g.email + if (g.laatstGezien > 0) " · actief ${tijdTekst(g.laatstGezien)}" else "",
+                            if (g.laatstGezien > 0) stringResource(R.string.actief_tijd, g.email, tijdTekst(g.laatstGezien)) else g.email,
                             color = Grijs, fontSize = 12.sp,
                         )
                     }
-                    if (g.rol != "Beheerder") Vuilbak("${g.naam} (toegang tot de app)") { vm.gebruikerZetten(g, "Verwijderd") }
+                    if (g.rol != "Beheerder") Vuilbak(stringResource(R.string.wis_gebruiker, g.naam)) { vm.gebruikerZetten(g, "Verwijderd") }
                 }
                 if (g.rol != "Beheerder") {
                     Row(Modifier.padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Mag registraties zien", fontSize = 13.sp, color = Grijs, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.mag_registraties), fontSize = 13.sp, color = Grijs, modifier = Modifier.weight(1f))
                         Switch(checked = g.registraties, onCheckedChange = { vm.gebruikerRegistraties(g, it) })
                     }
                 }
@@ -150,22 +161,22 @@ fun InstellingenScreen(vm: AppViewModel) {
 
         }
 
-        if (vm.rol == "Beheerder") SectieTitel("Logboek")
+        if (vm.rol == "Beheerder") SectieTitel(stringResource(R.string.logboek))
         if (vm.rol == "Beheerder") Kaart(Modifier.clickable { toonLogboek = true }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.History, contentDescription = null, tint = Teal)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Wie logt in en uit", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Overzicht van alle logins, uitlogs en toegangen", color = Grijs, fontSize = 12.sp)
+                    Text(stringResource(R.string.wie_logt), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.wie_logt_uitleg), color = Grijs, fontSize = 12.sp)
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Grijs)
             }
         }
 
-        SectieTitel("QR-code instellingen")
+        SectieTitel(stringResource(R.string.qr_instellingen))
         Kaart {
-            Text("Tik op een afdeling om de keuzes te veranderen die mensen zien na het scannen.", color = Grijs, fontSize = 12.sp)
+            Text(stringResource(R.string.qr_instellingen_uitleg), color = Grijs, fontSize = 12.sp)
             if (beheerder) {
                 Row(
                     Modifier.fillMaxWidth().clickable { toonKleuren = true }.padding(vertical = 12.dp),
@@ -176,7 +187,7 @@ fun InstellingenScreen(vm: AppViewModel) {
                             Box(Modifier.size(14.dp).background(Color(vm.qrKleuren.getValue(s)), androidx.compose.foundation.shape.CircleShape))
                         }
                     }
-                    Text("Kleur per afdeling", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.kleur_per_afdeling), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Grijs)
                 }
                 HorizontalDivider()
@@ -188,53 +199,53 @@ fun InstellingenScreen(vm: AppViewModel) {
                 ) {
                     Box(Modifier.size(12.dp).background(Color(vm.qrKleuren.getValue(s)), androidx.compose.foundation.shape.CircleShape))
                     Spacer(Modifier.width(12.dp))
-                    Text(s.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Text("Keuzes", color = Grijs, fontSize = 13.sp)
+                    Text(stringResource(s.labelRes), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.keuzes), color = Grijs, fontSize = 13.sp)
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Grijs)
                 }
             }
         }
 
-        SectieTitel("Online dashboard")
+        SectieTitel(stringResource(R.string.online_dashboard))
         Kaart {
-            Text("Bekijk op je pc alle binnenkomende meldingen en wie wat waar gekuist heeft (Registratie Sodexo).", fontSize = 14.sp)
-            Text("Inloggen met je account van de app. Wie er inlogt, staat in het logboek.", color = Grijs, fontSize = 12.sp)
+            Text(stringResource(R.string.dashboard_uitleg), fontSize = 14.sp)
+            Text(stringResource(R.string.dashboard_login), color = Grijs, fontSize = 12.sp)
             if (vm.rol == "Beheerder") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Registraties tonen op het dashboard", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Uit = niemand ziet de registraties op het dashboard (in de app blijven ze)", color = Grijs, fontSize = 12.sp)
+                        Text(stringResource(R.string.dash_reg_tonen), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.dash_reg_uitleg), color = Grijs, fontSize = 12.sp)
                     }
                     Switch(checked = vm.dashRegistraties, onCheckedChange = { vm.zetDashRegistraties(it) })
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { vm.openDashboard(kopieer = false) }, enabled = !vm.bezig, shape = RoundedCornerShape(10.dp)) {
-                    Text("Dashboard openen")
+                    Text(stringResource(R.string.dashboard_openen))
                 }
                 OutlinedButton(onClick = { vm.openDashboard(kopieer = true) }, enabled = !vm.bezig, shape = RoundedCornerShape(10.dp)) {
-                    Text("Link kopiëren")
+                    Text(stringResource(R.string.link_kopieren))
                 }
             }
         }
 
-        SectieTitel("Meldingen")
+        SectieTitel(stringResource(R.string.sectie_notificaties))
         Kaart {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Pushmelding bij elke nieuwe melding", Modifier.weight(1f))
+                Text(stringResource(R.string.push_bij_melding), Modifier.weight(1f))
                 Switch(checked = meldingenAan, onCheckedChange = { meldingenAan = it; vm.prefs.meldingenAan = it })
             }
-            Text("Je krijgt meteen een melding op je gsm zodra iemand iets meldt (probleem of 😊) of toegang vraagt.", color = Grijs, fontSize = 12.sp)
+            Text(stringResource(R.string.push_uitleg), color = Grijs, fontSize = 12.sp)
             val pm = context.getSystemService(android.os.PowerManager::class.java)
             val batterijVrij = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
             HorizontalDivider()
             if (batterijVrij) {
-                Text("✓ Batterijbesparing staat uit voor deze app: meldingen komen meteen binnen.", color = Teal, fontSize = 13.sp)
+                Text(stringResource(R.string.batterij_ok), color = Teal, fontSize = 13.sp)
             } else {
-                Text("Meldingen komen soms te laat?", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(stringResource(R.string.batterij_te_laat), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 Text(
-                    "De gsm houdt de app in slaap om batterij te sparen. Zet de batterij voor Cleaning Melding op " +
-                        "'Onbeperkt' (of 'Niet optimaliseren'), dan komen meldingen meteen binnen.",
+                    stringResource(R.string.batterij_uitleg),
+                    // tekst: batterij_uitleg in strings.xml
                     color = Grijs, fontSize = 12.sp,
                 )
                 OutlinedButton(
@@ -249,28 +260,28 @@ fun InstellingenScreen(vm: AppViewModel) {
                         } catch (_: Exception) { }
                     },
                     shape = RoundedCornerShape(10.dp),
-                ) { Text("Batterij-instelling openen") }
+                ) { Text(stringResource(R.string.batterij_openen)) }
             }
         }
 
         SectieTitel("Google Sheet")
         Kaart {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { vm.testVerbinding() }, shape = RoundedCornerShape(10.dp)) { Text("Verbinding testen") }
+                OutlinedButton(onClick = { vm.testVerbinding() }, shape = RoundedCornerShape(10.dp)) { Text(stringResource(R.string.verbinding_testen)) }
                 if (vm.sheetUrl.isNotBlank()) {
-                    OutlinedButton(onClick = { openLink(context, vm.sheetUrl) }, shape = RoundedCornerShape(10.dp)) { Text("Open Sheet") }
+                    OutlinedButton(onClick = { openLink(context, vm.sheetUrl) }, shape = RoundedCornerShape(10.dp)) { Text(stringResource(R.string.open_sheet)) }
                 }
             }
         }
 
-        SectieTitel("App")
+        SectieTitel(stringResource(R.string.sectie_app))
         Kaart(Modifier.clickable { toonOver = true }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Info, contentDescription = null, tint = Teal)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Over de app", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Versie ${Updater.naam()} · makers · wat is er nieuw", color = Grijs, fontSize = 12.sp)
+                    Text(stringResource(R.string.over_de_app), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.over_app_sub, Updater.naam()), color = Grijs, fontSize = 12.sp)
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Grijs)
             }
@@ -281,10 +292,10 @@ fun InstellingenScreen(vm: AppViewModel) {
     if (uitloggen) {
         AlertDialog(
             onDismissRequest = { uitloggen = false },
-            title = { Text("Uitloggen?") },
-            text = { Text("Je kan daarna opnieuw inloggen met Google.") },
-            confirmButton = { TextButton(onClick = { uitloggen = false; vm.uitloggen() }) { Text("Uitloggen", color = Rood) } },
-            dismissButton = { TextButton(onClick = { uitloggen = false }) { Text("Annuleren") } },
+            title = { Text(stringResource(R.string.uitloggen_vraag)) },
+            text = { Text(stringResource(R.string.uitloggen_tekst)) },
+            confirmButton = { TextButton(onClick = { uitloggen = false; vm.uitloggen() }) { Text(stringResource(R.string.uitloggen), color = Rood) } },
+            dismissButton = { TextButton(onClick = { uitloggen = false }) { Text(stringResource(R.string.annuleren)) } },
         )
     }
 }
@@ -302,14 +313,14 @@ private fun LogboekScherm(vm: AppViewModel, terug: () -> Unit) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = terug) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Terug") }
-                Text("Logboek", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = terug) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.terug)) }
+                Text(stringResource(R.string.logboek), fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (vm.bezig) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                else TextButton(onClick = { wissen = true }, enabled = vm.logboek.isNotEmpty()) { Text("Wissen", color = Rood) }
+                else TextButton(onClick = { wissen = true }, enabled = vm.logboek.isNotEmpty()) { Text(stringResource(R.string.wissen), color = Rood) }
             }
         }
         if (vm.logboek.isEmpty() && !vm.bezig) {
-            item { Text("Nog niets in het logboek.", color = Grijs, modifier = Modifier.padding(16.dp)) }
+            item { Text(stringResource(R.string.logboek_leeg), color = Grijs, modifier = Modifier.padding(16.dp)) }
         }
         items(vm.logboek) { l ->
             Kaart {
@@ -325,7 +336,7 @@ private fun LogboekScherm(vm: AppViewModel, terug: () -> Unit) {
                         Text("${l.naam.ifBlank { l.email }} · ${l.actie}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Text("${l.email} · ${tijdTekst(l.tijd)}", fontSize = 12.sp, color = Grijs)
                     }
-                    Vuilbak("Deze regel uit het logboek") { vm.logboekRegelVerwijderen(l) }
+                    Vuilbak(stringResource(R.string.wis_logregel)) { vm.logboekRegelVerwijderen(l) }
                 }
             }
         }
@@ -334,10 +345,10 @@ private fun LogboekScherm(vm: AppViewModel, terug: () -> Unit) {
     if (wissen) {
         AlertDialog(
             onDismissRequest = { wissen = false },
-            title = { Text("Logboek wissen?") },
-            text = { Text("Alle regels in het logboek worden definitief verwijderd.") },
-            confirmButton = { TextButton(onClick = { wissen = false; vm.logboekWissen() }) { Text("Wissen", color = Rood) } },
-            dismissButton = { TextButton(onClick = { wissen = false }) { Text("Annuleren") } },
+            title = { Text(stringResource(R.string.logboek_wissen_vraag)) },
+            text = { Text(stringResource(R.string.logboek_wissen_tekst)) },
+            confirmButton = { TextButton(onClick = { wissen = false; vm.logboekWissen() }) { Text(stringResource(R.string.wissen), color = Rood) } },
+            dismissButton = { TextButton(onClick = { wissen = false }) { Text(stringResource(R.string.annuleren)) } },
         )
     }
 }

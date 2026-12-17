@@ -78,14 +78,14 @@ object Updater {
 
     private fun foutTekst(e: Exception): String =
         when ((e as? FirebaseAppDistributionException)?.errorCode) {
-            FirebaseAppDistributionException.Status.NETWORK_FAILURE -> "Geen internet. Probeer later opnieuw."
-            FirebaseAppDistributionException.Status.AUTHENTICATION_CANCELED -> "Aanmelden geannuleerd."
+            FirebaseAppDistributionException.Status.NETWORK_FAILURE -> Taal.s(R.string.upd_fout_internet)
+            FirebaseAppDistributionException.Status.AUTHENTICATION_CANCELED -> Taal.s(R.string.upd_fout_geannuleerd)
             FirebaseAppDistributionException.Status.AUTHENTICATION_FAILURE ->
-                "Aanmelden lukt niet. Vraag Yves om je uit te nodigen voor updates."
+                Taal.s(R.string.upd_fout_auth)
             FirebaseAppDistributionException.Status.INSTALLATION_CANCELED ->
-                "Installatie geannuleerd. Tik opnieuw op Installeren."
+                Taal.s(R.string.upd_fout_install)
             FirebaseAppDistributionException.Status.API_DISABLED ->
-                "Updates staan nog niet aan in Firebase (Firebase App Testers API)."
-            else -> "Updaten lukt niet. Probeer later opnieuw."
+                Taal.s(R.string.upd_fout_api)
+            else -> Taal.s(R.string.upd_fout_algemeen)
         }
 }

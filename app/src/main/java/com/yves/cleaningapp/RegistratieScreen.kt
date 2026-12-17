@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -29,7 +30,7 @@ private val Rood2 = Color(0xFFC62828)
 @Composable
 fun RegistratieScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.laadRegistraties() }
-    val dagF = remember { SimpleDateFormat("EEEE d MMMM", Locale.forLanguageTag("nl-BE")) }
+    val dagF = remember { SimpleDateFormat("EEEE d MMMM", Taal.locale()) }
     val uurF = remember { SimpleDateFormat("HH:mm", Locale.forLanguageTag("nl-BE")) }
     val perDag = vm.registraties.groupBy { dagF.format(Date(it.tijd)) }
 
@@ -38,23 +39,23 @@ fun RegistratieScreen(vm: AppViewModel) {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Kop("Registratie Sodexo", vm.bezig, vm::laadRegistraties) }
+        item { Kop(stringResource(R.string.registratie_titel), vm.bezig, vm::laadRegistraties) }
 
         item {
             Surface(shape = RoundedCornerShape(14.dp), color = Color.White, shadowElevation = 1.dp) {
                 Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { vm.regWeekVerschuiven(-1) }) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Vorige week")
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.vorige_week))
                     }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            if (vm.regIsDezeWeek) "Deze week" else "Archief",
+                            stringResource(if (vm.regIsDezeWeek) R.string.deze_week else R.string.tab_archief),
                             fontSize = 12.sp, color = if (vm.regIsDezeWeek) Rood2 else Grijs, fontWeight = FontWeight.SemiBold,
                         )
                         Text(weekTekst(vm.regWeek).replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                     }
                     IconButton(onClick = { vm.regWeekVerschuiven(1) }, enabled = !vm.regIsDezeWeek) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Volgende week")
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.volgende_week))
                     }
                 }
             }
@@ -69,12 +70,12 @@ fun RegistratieScreen(vm: AppViewModel) {
                 ) {
                     Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("PDF van deze week")
+                    Text(stringResource(R.string.pdf_deze_week))
                 }
                 if (!vm.regIsDezeWeek) {
                     OutlinedButton(
                         onClick = { vm.regWeekVerschuiven(0) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.height(48.dp),
-                    ) { Text("Deze week") }
+                    ) { Text(stringResource(R.string.deze_week)) }
                 }
             }
         }
@@ -82,8 +83,8 @@ fun RegistratieScreen(vm: AppViewModel) {
         if (vm.registraties.isEmpty() && !vm.bezig) {
             item {
                 Text(
-                    if (vm.regIsDezeWeek) "Nog geen registraties deze week.\nZe komen binnen zodra de kuisploeg een rode Registratie-QR scant."
-                    else "Geen registraties in deze week.",
+                    if (vm.regIsDezeWeek) stringResource(R.string.nog_geen_reg)
+                    else stringResource(R.string.geen_reg_week),
                     color = Grijs, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(24.dp),
                 )
             }
@@ -98,10 +99,11 @@ fun RegistratieScreen(vm: AppViewModel) {
                             Text("${uurF.format(Date(r.tijd))} · ${r.naam}", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                             Text(r.locatie, fontSize = 13.sp, color = Grijs)
                         }
-                        Vuilbak("Deze registratie") { vm.registratieVerwijderen(r) }
+                        Vuilbak(stringResource(R.string.wis_registratie)) { vm.registratieVerwijderen(r) }
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        REG_TAKEN.filter { it.first in r.taken }.forEach { (_, label) ->
+                        REG_TAKEN.filter { it.first in r.taken }.forEach { (sleutel, nl) ->
+                            val label = REG_TAKEN_TEKST[sleutel]?.let { stringResource(it) } ?: nl
                             Text(
                                 "✓ $label", fontSize = 12.sp, color = Color(0xFF0F766E), fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.background(Color(0xFFF0FDFA), RoundedCornerShape(999.dp))
@@ -115,7 +117,7 @@ fun RegistratieScreen(vm: AppViewModel) {
 
         item {
             Text(
-                "Oudere weken blijven bewaard in het archief: blader terug met ◀.",
+                stringResource(R.string.oudere_weken),
                 fontSize = 13.sp, color = Grijs, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )

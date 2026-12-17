@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -36,19 +37,19 @@ object NfcSchrijver {
         if (ndef != null) {
             ndef.use {
                 it.connect()
-                if (!it.isWritable) throw Exception("Deze tag is vergrendeld en kan niet meer beschreven worden.")
+                if (!it.isWritable) throw Exception(Taal.s(R.string.nfc_fout_vergrendeld))
                 if (bericht.byteArrayLength > it.maxSize) {
-                    throw Exception("De link past niet op deze tag (${it.maxSize} bytes). Gebruik een NTAG215 of NTAG216.")
+                    throw Exception(Taal.s(R.string.nfc_fout_te_klein, it.maxSize))
                 }
                 it.writeNdefMessage(bericht)
                 if (vergrendelen) {
-                    if (!it.canMakeReadOnly()) throw Exception("Link staat erop, maar deze tag kan niet vergrendeld worden.")
+                    if (!it.canMakeReadOnly()) throw Exception(Taal.s(R.string.nfc_fout_niet_vergrendelbaar))
                     it.makeReadOnly()
                 }
             }
             return
         }
-        val leeg = NdefFormatable.get(tag) ?: throw Exception("Deze tag wordt niet ondersteund. Gebruik een NTAG213, 215 of 216.")
+        val leeg = NdefFormatable.get(tag) ?: throw Exception(Taal.s(R.string.nfc_fout_niet_ondersteund))
         leeg.use {
             it.connect()
             if (vergrendelen) it.formatReadOnly(bericht) else it.format(bericht)
@@ -93,7 +94,7 @@ fun NfcDialoog(titel: String, link: String, onSluit: () -> Unit) {
                 val resultaat = try {
                     NfcSchrijver.schrijf(tag, link, huidigVergrendelen); null
                 } catch (e: Exception) {
-                    e.message ?: "Schrijven mislukt. Houd de tag stil tegen je gsm en probeer opnieuw."
+                    e.message ?: Taal.s(R.string.nfc_fout_schrijven)
                 }
                 activity.runOnUiThread {
                     if (resultaat == null) { gelukt = true; fout = null } else fout = resultaat
@@ -111,34 +112,34 @@ fun NfcDialoog(titel: String, link: String, onSluit: () -> Unit) {
                 tint = if (gelukt) Color(0xFF22A06B) else Teal, modifier = Modifier.size(40.dp),
             )
         },
-        title = { Text(if (gelukt) "Op de NFC-tag gezet" else "Op NFC-tag zetten", textAlign = TextAlign.Center) },
+        title = { Text(stringResource(if (gelukt) R.string.nfc_gezet else R.string.nfc_zetten), textAlign = TextAlign.Center) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(titel, fontWeight = FontWeight.SemiBold)
                 when {
-                    adapter == null -> Text("Deze gsm heeft geen NFC.", color = Rood)
+                    adapter == null -> Text(stringResource(R.string.nfc_geen), color = Rood)
                     gelukt -> Text(
-                        "Klaar! Wie zijn gsm tegen deze tag houdt, opent dezelfde pagina als met de QR-code." +
-                            if (vergrendelen) " De tag is vergrendeld." else "",
+                        stringResource(R.string.nfc_klaar) +
+                            if (vergrendelen) " " + stringResource(R.string.nfc_is_vergrendeld) else "",
                     )
                     !aan -> {
-                        Text("NFC staat uit op je gsm. Zet het aan en kom dan terug.")
+                        Text(stringResource(R.string.nfc_uit))
                         OutlinedButton(onClick = {
                             try { context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) } catch (_: Exception) { }
-                        }) { Text("NFC aanzetten") }
+                        }) { Text(stringResource(R.string.nfc_aanzetten)) }
                     }
                     else -> {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(10.dp))
-                            Text("Houd de NFC-tag nu tegen de achterkant van je gsm…")
+                            Text(stringResource(R.string.nfc_houd))
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = vergrendelen, onCheckedChange = { vergrendelen = it })
-                            Text("Tag vergrendelen, zodat niemand de link kan veranderen", fontSize = 13.sp)
+                            Text(stringResource(R.string.nfc_vergrendelen), fontSize = 13.sp)
                         }
                         if (vergrendelen) {
-                            Text("Let op: een vergrendelde tag kan je zelf ook nooit meer wijzigen.", fontSize = 12.sp, color = Grijs)
+                            Text(stringResource(R.string.nfc_let_op), fontSize = 12.sp, color = Grijs)
                         }
                     }
                 }
@@ -147,9 +148,9 @@ fun NfcDialoog(titel: String, link: String, onSluit: () -> Unit) {
         },
         confirmButton = {
             if (gelukt) {
-                TextButton(onClick = { gelukt = false; fout = null }) { Text("Nog een tag") }
+                TextButton(onClick = { gelukt = false; fout = null }) { Text(stringResource(R.string.nfc_nog_een)) }
             }
         },
-        dismissButton = { TextButton(onClick = onSluit) { Text(if (gelukt) "Sluiten" else "Annuleren") } },
+        dismissButton = { TextButton(onClick = onSluit) { Text(stringResource(if (gelukt) R.string.sluiten else R.string.annuleren)) } },
     )
 }

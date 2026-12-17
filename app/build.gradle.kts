@@ -87,4 +87,6 @@ dependencies {
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation("androidx.fragment:fragment-ktx:1.8.5")
+    // Taalkeuze per app (Nederlands, Frans, Engels): AppCompatDelegate.setApplicationLocales, ook op Android 10-12.
+    implementation("androidx.appcompat:appcompat:1.7.0")
 }

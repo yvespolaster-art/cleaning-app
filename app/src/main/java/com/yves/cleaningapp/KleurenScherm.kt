@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,30 +31,30 @@ fun KleurenScherm(vm: AppViewModel, terug: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = terug) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Terug") }
-            Text("Kleur per afdeling", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            IconButton(onClick = terug) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.terug)) }
+            Text(stringResource(R.string.kleur_per_afdeling), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Text(
-            "Voor de meldingen op het scherm, voor iedereen. De QR-codes en stickers blijven zwart. " +
-                "Een eigen kleur voor één QR-code kies je bij Wijzigen.",
+            stringResource(R.string.kleuren_uitleg),
+            // tekst: kleuren_uitleg in strings.xml
             color = Grijs, fontSize = 12.sp,
         )
         Kaart {
             QrSoort.entries.forEachIndexed { i, s ->
                 if (i > 0) HorizontalDivider()
                 val k = vm.qrKleuren.getValue(s)
-                val naam = KLEURPALET.firstOrNull { it.second == k }?.first ?: "Eigen kleur"
+                val naam = stringResource(KLEURPALET.firstOrNull { it.second == k }?.first ?: R.string.eigen_kleur)
                 Row(
                     Modifier.fillMaxWidth().clickable { open = if (open == s) null else s }.padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(22.dp).background(Color(k), CircleShape))
                     Spacer(Modifier.width(12.dp))
-                    Text(s.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(stringResource(s.labelRes), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Text(naam, color = Grijs, fontSize = 13.sp)
                     Icon(
                         if (open == s) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                        contentDescription = if (open == s) "Dichtklappen" else "Kleuren tonen", tint = Grijs,
+                        contentDescription = stringResource(if (open == s) R.string.dichtklappen else R.string.kleuren_tonen), tint = Grijs,
                     )
                 }
                 if (open == s) {

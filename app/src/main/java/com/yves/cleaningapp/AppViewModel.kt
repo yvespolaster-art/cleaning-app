@@ -112,12 +112,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // Hoofdknop of bedrijf uit (dashboard van de beheerder): scherm "Tijdelijk buiten gebruik"
                 if (e.code == "BUITEN_GEBRUIK") zetToegang("Buiten")
-                fout = if (e.code == "BUITEN_GEBRUIK") null else e.message
+                fout = if (e.code == "BUITEN_GEBRUIK") null else Taal.fout(e)
             } catch (e: Exception) {
                 fout = when (e) {
                     is java.net.UnknownHostException, is java.net.SocketTimeoutException ->
-                        "Geen internet of Google reageert niet. Probeer opnieuw."
-                    else -> e.message ?: "Er ging iets mis"
+                        Taal.s(R.string.fout_google_reageert)
+                    else -> e.message ?: Taal.s(R.string.fout_algemeen)
                 }
             } finally {
                 bezig = false
@@ -200,7 +200,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         bewaarProfiel(s)
         zetToegang(s.status)
         verwerkMeegestuurd(s)
-        if (s.status == "Actief") bericht = "Welkom, ${voornaam.ifBlank { s.naam }}!"
+        if (s.status == "Actief") bericht = Taal.s(R.string.welkom, voornaam.ifBlank { s.naam })
     }
 
     /** De server stuurde de meldingen mee? Dan meteen tonen, anders apart ophalen (oude server). */
@@ -213,8 +213,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loginMetWachtwoord(activity: Activity, email: String, wachtwoord: String, onthouden: Boolean) = doe {
-        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) throw ApiFout("Vul een geldig e-mailadres in.")
-        if (wachtwoord.isEmpty()) throw ApiFout("Vul je wachtwoord in.")
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) throw ApiFout(Taal.s(R.string.fout_email_ongeldig))
+        if (wachtwoord.isEmpty()) throw ApiFout(Taal.s(R.string.fout_ww_leeg))
         prefs.onthouden = onthouden
         Auth.loginMetWachtwoord(email, wachtwoord)
         naInloggen()
@@ -228,22 +228,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         siteCode: String, privacyGelezen: Boolean, onthouden: Boolean,
     ) = doe {
         val code = siteCode.trim().uppercase()
-        if (voornaam.isBlank() || achternaam.isBlank()) throw ApiFout("Vul je voornaam en achternaam in.")
-        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) throw ApiFout("Vul een geldig e-mailadres in.")
-        if (wachtwoord.length < 6) throw ApiFout("Kies een wachtwoord met minstens zes tekens.")
-        if (wachtwoord != herhaal) throw ApiFout("De twee wachtwoorden zijn niet gelijk.")
+        if (voornaam.isBlank() || achternaam.isBlank()) throw ApiFout(Taal.s(R.string.fout_naam_leeg))
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) throw ApiFout(Taal.s(R.string.fout_email_ongeldig))
+        if (wachtwoord.length < 6) throw ApiFout(Taal.s(R.string.fout_ww_kort))
+        if (wachtwoord != herhaal) throw ApiFout(Taal.s(R.string.fout_ww_niet_gelijk))
         if (!Regex("^[A-Z0-9]{2,12}$").matches(code)) {
-            throw ApiFout("Vul je uitbatingsnummer in (bv. 1460 voor Heist of 0438 voor Aarschot).")
+            throw ApiFout(Taal.s(R.string.fout_site_leeg))
         }
-        if (!privacyGelezen) throw ApiFout("Vink eerst aan dat je de privacyverklaring gelezen hebt.")
+        if (!privacyGelezen) throw ApiFout(Taal.s(R.string.fout_privacy))
         // Eerst nakijken of het uitbatingsnummer bestaat, zodat er geen account zonder geldige site ontstaat.
-        if (prefs.api().siteBestaat(code) == false) throw ApiFout("Onbekend uitbatingsnummer. Vraag het na bij je beheerder.")
+        if (prefs.api().siteBestaat(code) == false) throw ApiFout(Taal.s(R.string.fout_site_onbekend))
         prefs.onthouden = onthouden
         prefs.aangevraagdeSite = code   // gaat mee met de eerste aanmelding bij de Sheet (na het bevestigen van de mail)
         Auth.registreer(email, wachtwoord, voornaam, achternaam)   // naam komt zo in de kolom Naam van de Sheet
         if (onthouden) Auth.onthoud(activity, email, wachtwoord)
         bevestigMail = true
-        bericht = "Bevestigingsmail verstuurd naar ${email.trim()}"
+        bericht = Taal.s(R.string.bevestigingsmail_verstuurd, email.trim())
     }
 
     /** Opgeslagen e-mail en wachtwoord uit de wachtwoordmanager invullen (zonder meteen aan te melden). */
@@ -252,31 +252,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun ikHebBevestigd() = doe {
-        if (!Auth.isBevestigd()) throw ApiFout("Je e-mailadres is nog niet bevestigd. Klik eerst op de link in de mail.")
+        if (!Auth.isBevestigd()) throw ApiFout(Taal.s(R.string.fout_nog_niet_bevestigd))
         naInloggen()
     }
 
     fun stuurBevestigingOpnieuw() = doe {
         Auth.stuurBevestigingOpnieuw()
-        bericht = "Nieuwe bevestigingsmail verstuurd"
+        bericht = Taal.s(R.string.bevestigingsmail_opnieuw)
     }
 
     fun wachtwoordVergeten(email: String) = doe {
-        if (!email.contains("@")) throw ApiFout("Vul eerst je e-mailadres in")
+        if (!email.contains("@")) throw ApiFout(Taal.s(R.string.fout_email_eerst))
         bericht = try {
             // Nederlandse mail via het script (afzender Sodexo). Lukt dat niet (oud script, geen verbinding
             // met Google), dan toch de standaardmail van Firebase.
-            prefs.api().wachtwoordReset(email).ifBlank { "Je krijgt een mail om een nieuw wachtwoord te kiezen" }
+            // De mail zelf blijft Nederlands (script). Antwoord van het script alleen tonen als de app in het Nederlands staat.
+            prefs.api().wachtwoordReset(email).takeIf { it.isNotBlank() && Taal.actief() == Taal.NL } ?: Taal.s(R.string.reset_mail)
         } catch (e: ApiFout) {
             val tekst = e.message ?: ""
+            // Deze teksten komen van het script (altijd Nederlands), daarom hier in het Nederlands vergelijken.
             if (tekst.startsWith("Er zijn nu te veel") || tekst.startsWith("Vul een geldig") || tekst.startsWith("Tijdelijk buiten gebruik")) throw e
             Auth.wachtwoordVergeten(email)
-            "Je krijgt een mail om een nieuw wachtwoord te kiezen"
+            Taal.s(R.string.reset_mail)
         }
     }
 
     fun opgeslagenLogin(activity: Activity) = doe {
-        val l = Auth.opgeslagenLogin(activity) ?: throw ApiFout("Geen opgeslagen wachtwoord gevonden")
+        val l = Auth.opgeslagenLogin(activity) ?: throw ApiFout(Taal.s(R.string.fout_geen_opgeslagen))
         opgeslagenEmail = l.first
         opgeslagenWachtwoord = l.second
         Auth.loginMetWachtwoord(l.first, l.second)
@@ -284,9 +286,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun profielOpslaan(vn: String, naam: String) = doe {
+        // Naam blijft verplicht (zoals op de QR-pagina's), met een foutmelding in de taal van de app
+        if (vn.isBlank()) throw ApiFout(Taal.s(R.string.fout_naam_verplicht))
         val s = prefs.api().profiel(vn, naam)
         bewaarProfiel(s)
-        bericht = "Je naam is opgeslagen"
+        bericht = Taal.s(R.string.naam_opgeslagen)
     }
 
     fun uitloggen() {
@@ -350,7 +354,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (it.id == m.id) it.copy(status = "Opgelost", opgelostDoor = door, opgelostOp = System.currentTimeMillis()) else it
             }
             toonMeldingen(vandaag + openMeldingen, bewaren = true)
-            if (door.isNotBlank()) bericht = "Opgelost door $door"
+            if (door.isNotBlank()) bericht = Taal.s(R.string.opgelost_door, door)
         }
     }
 
@@ -366,7 +370,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             }
             toonMeldingen(vandaag + openMeldingen, bewaren = true)
-            bericht = "Melding verwijderd"
+            bericht = Taal.s(R.string.melding_verwijderd)
         }
     }
 
@@ -386,7 +390,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun logboekWissen() = doe {
         prefs.api().logboekWissen()
         logboek = emptyList()
-        bericht = "Logboek gewist"
+        bericht = Taal.s(R.string.logboek_gewist)
     }
 
     fun laadArchief(sinds: Long) = doe {
@@ -394,11 +398,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun exportArchief(lijst: List<Melding>) = doe {
-        if (lijst.isEmpty()) throw ApiFout("Er zijn geen meldingen om te exporteren")
+        if (lijst.isEmpty()) throw ApiFout(Taal.s(R.string.fout_geen_export))
         val uri = withContext(Dispatchers.IO) {
             QrPdf.bewaar(context, QrPdf.archief(lijst, "Archief cleaning – Duracell"), "Archief cleaning")
         }
-        bericht = "PDF opgeslagen in Downloads"
+        bericht = Taal.s(R.string.pdf_opgeslagen)
         QrPdf.open(context, uri)
     }
 
@@ -418,7 +422,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 prefs.qrKleurOpslaan(soort, oud); qrKleuren = qrKleuren + (soort to oud); throw e
             }
-            bericht = "${soort.label} is nu ${KLEURPALET.firstOrNull { it.second == kleur }?.first?.lowercase() ?: "in een nieuwe kleur"}"
+            val kleurNaam = KLEURPALET.firstOrNull { it.second == kleur }?.let { Taal.s(it.first).lowercase(Taal.locale()) }
+            bericht = Taal.s(R.string.kleur_gewijzigd, Taal.s(soort.labelRes), kleurNaam ?: Taal.s(R.string.kleur_nieuw))
         }
     }
 
@@ -489,9 +494,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         locaties = prefs.api().locaties()
         klaar()
         bericht = when {
-            id != null -> "QR-code gewijzigd"
-            metReg -> "QR-code toegevoegd + Registratie-QR erbij"
-            else -> "QR-code toegevoegd"
+            id != null -> Taal.s(R.string.qr_gewijzigd)
+            metReg -> Taal.s(R.string.qr_toegevoegd_reg)
+            else -> Taal.s(R.string.qr_toegevoegd)
         }
         if (metPdf) maakQrPdf(listOf(l), groot = true)
     }
@@ -499,13 +504,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun locatieVerwijderen(l: Locatie) = doe {
         prefs.api().locatieVerwijderen(l.id)
         locaties = locaties - l
-        bericht = "QR-code verwijderd"
+        bericht = Taal.s(R.string.qr_verwijderd)
     }
 
     fun qrPdf(lijst: List<Locatie>, groot: Boolean) = doe { maakQrPdf(lijst, groot) }
 
     private suspend fun maakQrPdf(lijst: List<Locatie>, groot: Boolean) {
-        if (lijst.isEmpty()) throw ApiFout("Er zijn nog geen QR-codes")
+        if (lijst.isEmpty()) throw ApiFout(Taal.s(R.string.fout_geen_qr))
         val items = lijst.map { Triple(it.naam, scanLink(it.id), it.soort) }
         val uri = withContext(Dispatchers.IO) {
             val sodexoLogo = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.sodexo_logo)
@@ -514,7 +519,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (lijst.size == 1) "QR ${lijst[0].naam}" else "QR ${lijst[0].soort.label}",
             )
         }
-        bericht = "PDF opgeslagen in Downloads"
+        bericht = Taal.s(R.string.pdf_opgeslagen)
         QrPdf.open(context, uri)
     }
 
@@ -529,7 +534,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val sodexoLogo = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.sodexo_logo)
             QrPdf.bewaar(context, QrPdf.overzichtSticker(overzichtLink(), sodexoLogo), "QR Overzicht meldingen")
         }
-        bericht = "PDF opgeslagen in Downloads"
+        bericht = Taal.s(R.string.pdf_opgeslagen)
         QrPdf.open(context, uri)
     }
 
@@ -561,19 +566,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 laadRegistraties(); throw e
             }
-            bericht = "Registratie verwijderd"
+            bericht = Taal.s(R.string.registratie_verwijderd)
         }
     }
 
     fun registratiesPdf() = doe {
         val lijst = registraties.sortedBy { it.tijd }
-        if (lijst.isEmpty()) throw ApiFout("Er zijn geen registraties in deze week")
-        val titel = "Registratie Sodexo – ${weekTekst(regWeek)}"
+        if (lijst.isEmpty()) throw ApiFout(Taal.s(R.string.fout_geen_registraties))
+        val titel = "Registratie Sodexo – ${weekTekst(regWeek, nederlands = true)}"   // PDF blijft Nederlands
         val uri = withContext(Dispatchers.IO) {
             val logo = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.sodexo_logo)
             QrPdf.bewaar(context, QrPdf.registraties(lijst, titel, logo), "Registratie week ${weekNummer(regWeek)}")
         }
-        bericht = "PDF opgeslagen in Downloads"
+        bericht = Taal.s(R.string.pdf_opgeslagen)
         QrPdf.open(context, uri)
     }
 
@@ -587,7 +592,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun keuzesOpslaan(soort: QrSoort, lijst: List<String>, klaar: () -> Unit) = doe {
         keuzes = prefs.api().keuzesOpslaan(soort, lijst)
         klaar()
-        bericht = "Keuzes voor ${soort.label} opgeslagen. Ze staan meteen op de scanpagina."
+        bericht = Taal.s(R.string.keuzes_opgeslagen, Taal.s(soort.labelRes))
     }
 
     /* ---------- Online dashboard ---------- */
@@ -605,7 +610,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 dashRegistraties = !aan; throw e
             }
-            bericht = if (aan) "Registraties staan op het dashboard" else "Registraties staan niet meer op het dashboard"
+            bericht = Taal.s(if (aan) R.string.dash_reg_aan else R.string.dash_reg_uit)
         }
     }
 
@@ -614,7 +619,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (kopieer) {
             val cm = context.getSystemService(android.content.ClipboardManager::class.java)
             cm.setPrimaryClip(android.content.ClipData.newPlainText("Dashboard", url))
-            bericht = "Link gekopieerd. Plak hem in de browser op je pc."
+            bericht = Taal.s(R.string.link_gekopieerd)
         } else {
             context.startActivity(
                 android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
@@ -635,7 +640,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 gebruikers = prefs.api().gebruikers(); throw e
             }
-            bericht = if (aan) "${g.naam} kan de registraties zien" else "${g.naam} kan de registraties niet meer zien"
+            bericht = Taal.s(if (aan) R.string.gebruiker_reg_aan else R.string.gebruiker_reg_uit, g.naam)
         }
     }
 
@@ -643,9 +648,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.api().gebruikerZetten(g.id, status)
         gebruikers = prefs.api().gebruikers()
         bericht = when (status) {
-            "Actief" -> "${g.naam} heeft nu toegang"
-            "Geweigerd" -> "Aanvraag van ${g.naam} geweigerd"
-            else -> "${g.naam} verwijderd"
+            "Actief" -> Taal.s(R.string.gebruiker_toegang, g.naam)
+            "Geweigerd" -> Taal.s(R.string.gebruiker_geweigerd, g.naam)
+            else -> Taal.s(R.string.gebruiker_verwijderd, g.naam)
         }
     }
 
@@ -655,7 +660,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = prefs.api().ping()
         prefs.sheetUrl = s
         sheetUrl = s
-        bericht = "Verbinding met de Google Sheet is in orde"
+        bericht = Taal.s(R.string.verbinding_ok)
     }
 
     fun zetUrl(url: String) {
@@ -673,7 +678,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 Updater.aangemeld() -> "ok"
                 else -> null
             }
-            if (handmatig && update == null) bericht = "Je hebt de nieuwste versie (${Updater.naam()})"
+            if (handmatig && update == null) bericht = Taal.s(R.string.nieuwste_versie, Updater.naam())
         }
     }
 
@@ -689,7 +694,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     bericht = fout
                 } else {
                     update = Updater.zoek(context)
-                    if (update == null) bericht = "Updates staan aan. Je hebt de nieuwste versie."
+                    if (update == null) bericht = Taal.s(R.string.updates_aan)
                 }
             } else {
                 val fout = Updater.installeer()

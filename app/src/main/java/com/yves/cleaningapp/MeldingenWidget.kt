@@ -146,23 +146,23 @@ private fun WidgetInhoud(lijst: List<WidgetMelding>, ingelogd: Boolean) {
     ) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (lijst.isEmpty()) "Cleaning" else "Cleaning · ${lijst.size} open",
+                if (lijst.isEmpty()) "Cleaning" else Taal.s(R.string.widget_titel_open, lijst.size),
                 style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 16.sp, color = donker),
                 modifier = GlanceModifier.defaultWeight().clickable(actionStartActivity<MainActivity>()),
             )
             Image(
-                ImageProvider(R.drawable.ic_widget_vernieuwen), contentDescription = "Vernieuwen",
+                ImageProvider(R.drawable.ic_widget_vernieuwen), contentDescription = Taal.s(R.string.vernieuwen),
                 modifier = GlanceModifier.size(28.dp).padding(2.dp).clickable(actionRunCallback<VernieuwActie>()),
             )
         }
         Spacer(GlanceModifier.height(8.dp))
         when {
             !ingelogd -> Text(
-                "Open de app om in te loggen.",
+                Taal.s(R.string.widget_inloggen),
                 style = TextStyle(fontSize = 14.sp, color = grijs),
                 modifier = GlanceModifier.clickable(actionStartActivity<MainActivity>()),
             )
-            lijst.isEmpty() -> Text("Niets open. Alles is in orde 👍", style = TextStyle(fontSize = 14.sp, color = teal))
+            lijst.isEmpty() -> Text(Taal.s(R.string.widget_leeg), style = TextStyle(fontSize = 14.sp, color = teal))
             else -> LazyColumn(GlanceModifier.fillMaxSize()) {
                 items(lijst, itemId = { it.id }) { m -> WidgetRij(m) }
             }
@@ -178,13 +178,13 @@ private fun WidgetRij(m: WidgetMelding) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(GlanceModifier.defaultWeight()) {
-                Text(m.probleem.ifBlank { "Probleem" }, style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = donker), maxLines = 1)
+                Text(Taal.probleem(m.probleem).ifBlank { Taal.s(R.string.probleem) }, style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 14.sp, color = donker), maxLines = 1)
                 Text("${m.locatie} · ${geledenTekst(m.tijd)}", style = TextStyle(fontSize = 12.sp, color = grijs), maxLines = 2)
             }
             Spacer(GlanceModifier.width(6.dp))
             Box(contentAlignment = Alignment.Center) {
                 Image(
-                    ImageProvider(R.drawable.ic_widget_vinkje), contentDescription = "Opgelost",
+                    ImageProvider(R.drawable.ic_widget_vinkje), contentDescription = Taal.s(R.string.opgelost),
                     modifier = GlanceModifier.size(34.dp).clickable(
                         actionRunCallback<OplossenActie>(actionParametersOf(MeldingIdSleutel to m.id)),
                     ),
@@ -192,7 +192,7 @@ private fun WidgetRij(m: WidgetMelding) {
             }
             Spacer(GlanceModifier.width(6.dp))
             Image(
-                ImageProvider(R.drawable.ic_widget_vraag), contentDescription = "Details in de app",
+                ImageProvider(R.drawable.ic_widget_vraag), contentDescription = Taal.s(R.string.widget_details),
                 modifier = GlanceModifier.size(34.dp).clickable(actionStartActivity<MainActivity>()),
             )
         }
