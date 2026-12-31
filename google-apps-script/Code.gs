@@ -237,7 +237,7 @@ function doPost(e) {
   try {
     var b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var toegelaten = { verstuurMelding: verstuurMelding, verstuurRegistratie: verstuurRegistratie,
-      overzichtData: overzichtData, oplossenWeb: oplossenWeb, fbDashboard: fbDashboard,
+      overzichtData: overzichtData, oplossenWeb: oplossenWeb, fbDashboard: fbDashboard, fbVoorraad: fbVoorraad,
       // Wachtwoord vergeten (dashboard): Nederlandse mail als Sodexo, met limieten
       wachtwoordReset: wachtwoordReset,
       // Hoofdknop, bedrijven aan/uit en mailtekst (dashboard, alleen de hoofdbeheerder)
@@ -281,6 +281,8 @@ function api_(p) {
       case 'meldingVerwijderen':
         magItem_(br, meldingen_(false, 0), p.id);
         return json_({ ok: true, data: meldingVerwijderen_(p.id) });
+      case 'voorraad':
+        return json_({ ok: true, data: appVoorraad_(p, gebruiker, br) });
       case 'locaties':
         return json_({ ok: true, data: binnen_(br, locaties_()) });
       case 'locatieOpslaan':
@@ -1667,6 +1669,186 @@ function dashQrVerwijderen(idToken, id) {
   return dashQrs_(bereik_(g));
 }
 
+/* ---------- Magazijn met bestellijst (per site) ----------
+ * Tabbladen: Voorraad (producten met aantal en minimum), VoorraadLog (elke boeking) en Bestellijst (enkel wat iemand zelf toevoegde).
+ * Wat onder het minimum zakt, staat vanzelf op de bestellijst; dat wordt berekend en niet bewaard.
+ * Een leeg aantal = nog niet geteld. Elke boeking heeft een eigen kenmerk (ref), zodat opnieuw proberen nooit dubbel boekt. */
+var TAB_VOORRAAD = 'Voorraad', TAB_VOORRAADLOG = 'VoorraadLog', TAB_BESTELLIJST = 'Bestellijst';
+var KOP_VOORRAAD = ['ID', 'Site', 'Naam', 'Soort', 'Eenheid', 'Minimum', 'Aantal', 'Aangemaakt', 'Weg'];
+var KOP_VOORRAADLOG = ['ID', 'Tijd', 'Site', 'ProductID', 'Product', 'Actie', 'Verschil', 'Aantal', 'Waarvoor', 'Naam'];
+var KOP_BESTELLIJST = ['ID', 'Site', 'Tekst', 'Aantal', 'Tijd', 'Naam'];
+var VOORRAAD_SOORTEN = ['papier', 'zeep', 'handdoek', 'zak', 'reiniger', 'ander'];
+var VOORRAAD_STANDAARD = [['Wc-papier', 'papier', 'rollen', 24], ['Zeep', 'zeep', 'flessen', 6], ['Handdoekrollen', 'handdoek', 'rollen', 10],
+  ['Vuilzakken', 'zak', 'rollen', 5], ['Allesreiniger', 'reiniger', 'bidons', 2], ['Ontkalker', 'reiniger', 'flessen', 2]];
+var VOORRAAD_MAX = 200;
+
+function voorraadStand_(aantal, minimum) {
+  if (aantal === null) return 'tellen';
+  if (aantal < minimum) return 'weinig';
+  return aantal <= minimum * 1.25 && minimum > 0 ? 'bijna' : 'orde';
+}
+function voorraadGetal_(v, max) {
+  var n = Number(String(v == null ? '' : v).replace(',', '.'));
+  if (String(v == null ? '' : v).trim() === '' || !isFinite(n) || n < 0 || n > (max || 100000)) throw new Error('Vul een juist aantal in.');
+  return Math.round(n * 100) / 100;
+}
+function voorraadLijst_(site) {
+  return rijen_(TAB_VOORRAAD).rijen.map(function (r, i) {
+    var aantal = r[6] === '' ? null : Number(r[6]), minimum = Number(r[5]) || 0;
+    return { rij: i + 2, id: String(r[0]), site: String(r[1]), naam: String(r[2]), soort: String(r[3]), eenheid: String(r[4]),
+      minimum: minimum, aantal: aantal, stand: voorraadStand_(aantal, minimum), weg: r[8] !== '' };
+  }).filter(function (p) { return p.id && p.site === site && !p.weg; });
+}
+/** Alles wat het scherm Magazijn nodig heeft. */
+function voorraad_(site, beheer) {
+  var producten = voorraadLijst_(site).sort(function (a, b) { return a.rij - b.rij; });
+  var bestel = producten.filter(function (p) { return p.stand === 'weinig'; }).map(function (p) {
+    return { id: p.id, product: true, tekst: p.naam, aantal: Math.round((p.minimum * 2 - p.aantal) * 100) / 100, eenheid: p.eenheid, nu: p.aantal, minimum: p.minimum };
+  }).concat(rijen_(TAB_BESTELLIJST).rijen.filter(function (r) { return r[0] !== '' && String(r[1]) === site; }).map(function (r) {
+    return { id: String(r[0]), product: false, tekst: String(r[2]), aantal: r[3] === '' ? null : Number(r[3]), eenheid: '', nu: null, minimum: null, naam: String(r[5]) };
+  }));
+  producten.forEach(function (p) { delete p.rij; delete p.weg; delete p.site; });
+  return { site: site, siteNaam: siteNaam_(site), beheer: !!beheer, producten: producten, bestellijst: bestel };
+}
+
+/** Eén actie op het magazijn van één site. wie = { naam, beheer }. Geeft altijd de nieuwe stand terug. */
+function voorraadActie_(wat, p, site, wie) {
+  moetAan_(site, 'c.voorraad');
+  p = p || {};
+  var melden = null;
+  if (wat !== 'lezen') metSlot_(function () {
+    if (['product', 'productWeg', 'standaard'].indexOf(wat) >= 0 && !wie.beheer) throw fout_('Alleen de beheerder kan producten toevoegen of wijzigen.', 'GEEN_BEHEERDER');
+    var lijst = voorraadLijst_(site), sh = tab_(TAB_VOORRAAD);
+    var zoek = function (id) {
+      var x = lijst.filter(function (y) { return y.id === String(id); })[0];
+      if (!x) throw new Error('Dit product bestaat niet meer.');
+      return x;
+    };
+    var ref = /^[A-Za-z0-9-]{8,40}$/.test(String(p.ref || '')) ? String(p.ref) : Utilities.getUuid();
+    var boek = function (x, actie, na) {
+      var log = tab_(TAB_VOORRAADLOG);
+      if (rijen_(TAB_VOORRAADLOG).rijen.some(function (r) { return String(r[0]) === ref; })) return;   // al geboekt
+      log.appendRow([ref, new Date(), tekst_(site), x.id, tekst_(x.naam), actie, x.aantal === null ? '' : Math.round((na - x.aantal) * 100) / 100, na,
+        tekst_(schoon_(p.waarvoor).slice(0, 100)), tekst_(wie.naam)]);
+      sh.getRange(x.rij, 7).setValue(na);
+      if (voorraadStand_(na, x.minimum) === 'weinig' && x.stand !== 'weinig') melden = { naam: x.naam, na: na, eenheid: x.eenheid, minimum: x.minimum };
+    };
+    var x, n;
+    if (wat === 'erbij' || wat === 'eraf' || wat === 'tellen') {
+      x = zoek(p.id);
+      n = voorraadGetal_(p.aantal);
+      if (wat !== 'tellen' && !n) throw new Error('Vul een juist aantal in.');
+      if (wat === 'tellen') boek(x, 'geteld', n);
+      else if (wat === 'erbij') boek(x, 'erbij', Math.round(((x.aantal || 0) + n) * 100) / 100);
+      else {
+        if (x.aantal === null) throw new Error('Tel dit product eerst.');
+        // Een herhaalde poging van dezelfde boeking mag niet op "te weinig" stranden
+        if (n > x.aantal && !rijen_(TAB_VOORRAADLOG).rijen.some(function (r) { return String(r[0]) === ref; })) {
+          throw new Error('Er zijn er nog maar ' + String(x.aantal).replace('.', ',') + '. Klopt dat niet? Kies dan Tellen.');
+        }
+        boek(x, 'eraf', Math.round((x.aantal - n) * 100) / 100);
+      }
+    } else if (wat === 'geleverd') {
+      if (String(p.product) === '1') { x = zoek(p.id); n = voorraadGetal_(p.aantal); if (n) boek(x, 'levering', Math.round(((x.aantal || 0) + n) * 100) / 100); }
+      else voorraadBestelWeg_(site, p.id);
+    } else if (wat === 'bestelWeg') voorraadBestelWeg_(site, p.id);
+    else if (wat === 'bestelErbij') {
+      var tekst = schoon_(p.tekst).slice(0, 100);
+      if (!tekst) throw new Error('Vul in wat je wil bestellen.');
+      var b = rijen_(TAB_BESTELLIJST).rijen;
+      if (b.some(function (r) { return String(r[0]) === ref; })) return;
+      if (b.filter(function (r) { return String(r[1]) === site; }).length >= VOORRAAD_MAX) throw new Error('De bestellijst is vol.');
+      tab_(TAB_BESTELLIJST).appendRow([ref, tekst_(site), tekst_(tekst), schoon_(p.aantal) === '' ? '' : voorraadGetal_(p.aantal), new Date(), tekst_(wie.naam)]);
+    } else if (wat === 'product') {
+      var naam = schoon_(p.naam).slice(0, 60), eenheid = schoon_(p.eenheid).slice(0, 20) || 'stuks', minimum = voorraadGetal_(p.minimum || 0);
+      var soort = VOORRAAD_SOORTEN.indexOf(p.soort) >= 0 ? p.soort : 'ander';
+      if (!naam) throw new Error('Vul een naam in.');
+      if (lijst.some(function (y) { return y.id !== String(p.id || '') && y.naam.toLowerCase() === naam.toLowerCase(); })) throw new Error('Dit product staat al in de lijst.');
+      if (p.id) { x = zoek(p.id); sh.getRange(x.rij, 3, 1, 4).setValues([[tekst_(naam), soort, tekst_(eenheid), minimum]]); }
+      else {
+        if (lijst.length >= VOORRAAD_MAX) throw new Error('De lijst is vol.');
+        sh.appendRow(['V' + Utilities.getUuid().replace(/-/g, '').slice(0, 9), tekst_(site), tekst_(naam), soort, tekst_(eenheid), minimum, '', new Date(), '']);
+      }
+    } else if (wat === 'productWeg') sh.getRange(zoek(p.id).rij, 9).setValue(new Date());   // het logboek en het verbruik blijven
+    else if (wat === 'standaard') {
+      if (lijst.length) return;
+      VOORRAAD_STANDAARD.forEach(function (s) {
+        sh.appendRow(['V' + Utilities.getUuid().replace(/-/g, '').slice(0, 9), tekst_(site), s[0], s[1], s[2], s[3], '', new Date(), '']);
+      });
+    } else throw new Error('Onbekende actie');
+  });
+  if (melden) {
+    try {
+      stuurPush_('Bijna op: ' + melden.naam, 'Nog ' + String(melden.na).replace('.', ',') + ' ' + melden.eenheid + ', minimum ' + String(melden.minimum).replace('.', ',') +
+        '. Staat op de bestellijst.', 0, 'site', site);
+    } catch (e) { console.log(e); }
+  }
+  return voorraad_(site, wie.beheer);
+}
+function voorraadBestelWeg_(site, id) {
+  var t = rijen_(TAB_BESTELLIJST);
+  for (var i = 0; i < t.rijen.length; i++) {
+    if (String(t.rijen[i][0]) === String(id) && String(t.rijen[i][1]) === site) { t.sh.deleteRow(i + 2); return; }
+  }
+}
+
+/** Verbruik per product en per maand (de laatste [maanden] maanden, oudste eerst).
+ *  Verbruik = wat eraf geboekt werd, plus wat bij het tellen minder bleek te zijn. */
+function voorraadVerbruik_(site, maanden) {
+  moetAan_(site, 'c.verbruik');
+  maanden = Math.min(12, Math.max(1, Math.round(Number(maanden) || 6)));
+  var kop = [], d = new Date();
+  d.setDate(1);
+  for (var i = maanden - 1; i >= 0; i--) kop.push(maandSleutel_(new Date(d.getFullYear(), d.getMonth() - i, 15).getTime()));
+  var eenheid = {}, per = {};
+  rijen_(TAB_VOORRAAD).rijen.forEach(function (r) { eenheid[String(r[0])] = { naam: String(r[2]), eenheid: String(r[4]) }; });
+  rijen_(TAB_VOORRAADLOG).rijen.forEach(function (r) {
+    if (String(r[2]) !== site || !(Number(r[6]) < 0)) return;
+    var k = kop.indexOf(maandSleutel_(ms_(r[1])));
+    if (k < 0) return;
+    var id = String(r[3]), x = per[id] || (per[id] = { naam: (eenheid[id] || {}).naam || String(r[4]), eenheid: (eenheid[id] || {}).eenheid || '', maanden: kop.map(function () { return 0; }) });
+    x.maanden[k] = Math.round((x.maanden[k] - Number(r[6])) * 100) / 100;
+  });
+  return { maanden: kop, producten: Object.keys(per).map(function (id) { return per[id]; }).sort(function (a, b) { return a.naam.localeCompare(b.naam); }) };
+}
+
+/** Laatste boekingen van een site (nieuwste eerst). */
+function voorraadLog_(site) {
+  moetAan_(site, 'c.voorraad');
+  return rijen_(TAB_VOORRAADLOG).rijen.filter(function (r) { return String(r[2]) === site; }).slice(-100).reverse().map(function (r) {
+    return { tijd: ms_(r[1]), product: String(r[4]), actie: String(r[5]), verschil: r[6] === '' ? null : Number(r[6]), aantal: Number(r[7]), waarvoor: String(r[8]), naam: String(r[9]) };
+  });
+}
+
+/** Magazijn vanuit de app. */
+function appVoorraad_(p, gebruiker, br) {
+  var sites = aanBereik_(br, 'c.voorraad') || [standaardSite_()];
+  if (!sites.length) throw fout_(NIET_ACTIEF, 'NIET_ACTIEF');
+  var site = String(p.site || '').trim() || sites[0];
+  if (sites.indexOf(site) < 0) throw new Error('Dit hoort niet bij jouw site.');
+  var uit = p.wat === 'log' ? { log: voorraadLog_(site) } :
+    voorraadActie_(p.wat || 'lezen', p, site, { naam: gebruiker.naam, beheer: gebruiker.beheerder || gebruiker.bedrijfsadmin });
+  uit.sites = sites.map(function (c) { return { code: c, naam: siteNaam_(c) }; });
+  return uit;
+}
+
+/** Magazijn vanuit het gemeenschappelijke dashboard. Lezen: wie het onderdeel "voorraad" mag zien. Boeken: beheerders. */
+function fbVoorraad(idToken, site, wat, p) {
+  var r = fbRechten_(idToken);
+  site = String(site || '').trim();
+  if (!site) throw new Error('Kies een site.');
+  if (r.sites && r.sites.indexOf(site) < 0) throw new Error('Je hebt geen toegang tot deze site.');
+  if (!r.superadmin) {
+    if (buitenGebruik_(site)) throw new Error(BUITEN_GEBRUIK);
+    moetAan_(site, 'c.dashboard');
+  }
+  if (r.onderdelen.indexOf('voorraad') < 0) throw new Error('Je hebt geen toegang tot het magazijn.');
+  if (wat === 'verbruik') return voorraadVerbruik_(site, p && p.maanden);
+  if (wat === 'log') return voorraadLog_(site);
+  if (wat && wat !== 'lezen' && !r.admin) throw new Error('Alleen een beheerder kan dit wijzigen.');
+  return voorraadActie_(wat || 'lezen', p, site, { naam: r.email, beheer: r.admin });
+}
+
 /* ---------- Bedrijven, sites en uitnodigingen (meerdere bedrijven) ----------
  *
  * - Jij (BEHEERDERS) bent superadmin: je ziet alles en maakt bedrijven, sites en uitnodigingen.
@@ -2012,7 +2194,8 @@ function tab_(naam) {
     var kop = naam === TAB_MELDINGEN ? KOP_MELDINGEN : naam === TAB_LOCATIES ? KOP_LOCATIES :
       naam === TAB_LOGBOEK ? KOP_LOGBOEK : naam === TAB_REGISTRATIES ? KOP_REGISTRATIES :
       naam === TAB_STATISTIEK ? KOP_STATISTIEK : naam === TAB_BEDRIJVEN ? KOP_BEDRIJVEN :
-      naam === TAB_SITES ? KOP_SITES : naam === TAB_UITNODIGINGEN ? KOP_UITNODIGINGEN : KOP_GEBRUIKERS;
+      naam === TAB_VOORRAAD ? KOP_VOORRAAD : naam === TAB_VOORRAADLOG ? KOP_VOORRAADLOG :
+      naam === TAB_BESTELLIJST ? KOP_BESTELLIJST : naam === TAB_SITES ? KOP_SITES : naam === TAB_UITNODIGINGEN ? KOP_UITNODIGINGEN : KOP_GEBRUIKERS;
     sh.getRange(1, 1, 1, kop.length).setValues([kop]).setFontWeight('bold');
     sh.setFrozenRows(1);
   }
@@ -2153,6 +2336,16 @@ function opruimen() {
     });
     if (r.registratiesWeg) herschrijf_(g.sh, regHouden, KOP_REGISTRATIES.length);
 
+    // Boekingen in het magazijn: na 3 maanden zonder naam, na 24 maanden weg
+    var v = rijen_(TAB_VOORRAADLOG), vWeg = 0, vNaam = 0;
+    var vHouden = v.rijen.filter(function (rij) {
+      var tijd = ms_(rij[1]);
+      if (tijd && tijd < grensReg) { vWeg++; return false; }
+      if (tijd && tijd < grensPersoon && rij[9]) { rij[9] = ''; vNaam++; }
+      return true;
+    });
+    if (vWeg || vNaam) herschrijf_(v.sh, vHouden, KOP_VOORRAADLOG.length);
+
     // 3. Logboek: na 6 maanden weg
     var grensLog = maandenGeleden_(BEWAAR.logboekMaanden);
     var l = rijen_(TAB_LOGBOEK);
@@ -2235,7 +2428,7 @@ var PRIVACY_HTML = "<!DOCTYPE html>\n<html lang=\"nl\">\n<head>\n<base target=\"
  * Hoofdbeheerder = heistMembers/{uid}.superadmin == true: ziet alles. */
 var DASH_FB_PROJECT = 'colastock-dadcc';
 var DASH_FB_KEY = 'AIzaSyBwXxi89XcNFYSscIPpGq4eSGUYDKYXnNo';
-var DASH_FB_ONDERDELEN = ['meldingen', 'registraties', 'drank', 'snoep'];
+var DASH_FB_ONDERDELEN = ['meldingen', 'registraties', 'voorraad', 'drank', 'snoep'];
 
 function fbWie_(idToken) {
   idToken = String(idToken || '');
