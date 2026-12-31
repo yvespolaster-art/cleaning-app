@@ -388,7 +388,7 @@
     </plurals>
     <string name="niet_actief">Not active</string>
     <string name="fout_max_qr">This site has reached the maximum number of QR codes in its plan. Existing QR codes keep working.</string>
-    <string name="tab_magazijn">Stockroom</string>
+    <string name="tab_magazijn">Supplies</string>
     <string name="mag_voorraad">Stock</string>
     <string name="mag_bestellijst">Order list (%1$d)</string>
     <string name="mag_erbij">+ Add</string>
@@ -398,11 +398,11 @@
     <string name="mag_leeg">There are no products yet. Ask your manager to add them.</string>
     <string name="mag_leeg_beheer">There are no products yet. Start with the standard list: toilet paper, soap, towel rolls, bin bags and cleaning products. You can change everything.</string>
     <string name="mag_standaard">Start with the standard list</string>
-    <string name="mag_niet_geladen">The stockroom could not be loaded. Tap refresh at the top.</string>
+    <string name="mag_niet_geladen">The supplies could not be loaded. Tap refresh at the top.</string>
     <string name="mag_product_nieuw">Add product</string>
     <string name="mag_product_wijzig">Edit product</string>
     <string name="mag_product_weg">Delete product</string>
-    <string name="mag_wis_product">%1$s disappears from the stockroom. Past usage is kept.</string>
+    <string name="mag_wis_product">%1$s disappears from the supplies. Past usage is kept.</string>
     <string name="mag_minimum_x">Minimum %1$s</string>
     <string name="mag_minimum">Minimum</string>
     <string name="mag_naam">Name</string>

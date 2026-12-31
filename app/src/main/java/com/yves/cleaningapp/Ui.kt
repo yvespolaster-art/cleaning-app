@@ -118,7 +118,8 @@ fun App(vm: AppViewModel = viewModel()) {
                             selected = tab == i,
                             onClick = { tab = i; archiefOpen = false },
                             icon = { Icon(t.icoon, contentDescription = null) },
-                            label = { Text(stringResource(t.label), fontSize = 11.sp, maxLines = 1) },
+                            // Vijf knoppen: het woord groeit hier niet mee met grote letters, anders valt het einde weg.
+                            label = { Text(stringResource(t.label), fontSize = (11f / androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)).sp, letterSpacing = 0.sp, maxLines = 1) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Teal,
                                 selectedTextColor = Teal,
