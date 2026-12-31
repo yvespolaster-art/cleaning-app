@@ -340,7 +340,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun vernieuwMeldingen() {
         laatstGeladen = System.currentTimeMillis()
-        toonMeldingen(prefs.api().meldingen(alleenOpen = true, sinds = startVanVandaag()), bewaren = true)
+        // Via de status: die zegt meteen ook welke onderdelen intussen aan of uit gezet zijn.
+        val s = prefs.api().status(startVanVandaag())
+        if (s.status == "Actief") bewaarProfiel(s)
+        toonMeldingen(s.meldingen ?: prefs.api().meldingen(alleenOpen = true, sinds = startVanVandaag()), bewaren = true)
     }
 
     /** Verdwijnt meteen uit de lijst; het opslaan in de Sheet gebeurt op de achtergrond. */

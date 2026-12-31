@@ -95,6 +95,13 @@ fun App(vm: AppViewModel = viewModel()) {
     }
     // Zes knoppen passen niet onderaan (zeker niet met grote letters): het archief staat dan onder de meldingen.
     val zichtbaar = if (aan.size > 5) aan.filter { it.sleutel != "Archief" } else aan
+    // Verdwijnt of verschijnt er een knop, dan blijf je op je scherm; is dat scherm zelf weg, dan naar Meldingen.
+    val sleutels = zichtbaar.map { it.sleutel }
+    var vorige by remember { mutableStateOf(sleutels) }
+    if (vorige != sleutels) {
+        tab = sleutels.indexOf(vorige.getOrNull(tab)).coerceAtLeast(0)
+        vorige = sleutels
+    }
     if (tab > zichtbaar.lastIndex) tab = 0
     var archiefOpen by rememberSaveable { mutableStateOf(false) }
     // Overzichts-QR gescand: meteen naar de open meldingen en vers ophalen
