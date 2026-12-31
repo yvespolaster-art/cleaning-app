@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.FactCheck
+import androidx.compose.material.icons.outlined.Warehouse
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
@@ -67,6 +68,7 @@ private val tabs = listOf(
     Tab("Meldingen", R.string.tab_meldingen, Icons.AutoMirrored.Filled.List),
     Tab("Archief", R.string.tab_archief, Icons.Outlined.Inventory2),
     Tab("Registratie", R.string.tab_registratie, Icons.Outlined.FactCheck),
+    Tab("Magazijn", R.string.tab_magazijn, Icons.Outlined.Warehouse),
     Tab("QR", R.string.tab_qr, Icons.Outlined.QrCode2),
     Tab("Instellingen", R.string.tab_instellingen, Icons.Outlined.Settings),
 )
@@ -84,8 +86,17 @@ fun App(vm: AppViewModel = viewModel()) {
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // Registratie-knop weg als de gebruiker ze niet mag zien, of als Registratie uit staat voor dit bedrijf (dashboard › Bedrijven)
-    val zichtbaar = tabs.filter { it.sleutel != "Registratie" || (vm.magRegistraties && QrSoort.Registratie.zichtbaar()) }
+    val aan = tabs.filter {
+        when (it.sleutel) {
+            "Registratie" -> vm.magRegistraties && QrSoort.Registratie.zichtbaar()
+            "Magazijn" -> HuidigeSite.aan("c.voorraad")
+            else -> true
+        }
+    }
+    // Zes knoppen passen niet onderaan (zeker niet met grote letters): het archief staat dan onder de meldingen.
+    val zichtbaar = if (aan.size > 5) aan.filter { it.sleutel != "Archief" } else aan
     if (tab > zichtbaar.lastIndex) tab = 0
+    var archiefOpen by rememberSaveable { mutableStateOf(false) }
     // Overzichts-QR gescand: meteen naar de open meldingen en vers ophalen
     var linkVerwerkt by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(Link.naarMeldingen) {
@@ -105,7 +116,7 @@ fun App(vm: AppViewModel = viewModel()) {
                     zichtbaar.forEachIndexed { i, t ->
                         NavigationBarItem(
                             selected = tab == i,
-                            onClick = { tab = i },
+                            onClick = { tab = i; archiefOpen = false },
                             icon = { Icon(t.icoon, contentDescription = null) },
                             label = { Text(stringResource(t.label), fontSize = 11.sp, maxLines = 1) },
                             colors = NavigationBarItemDefaults.colors(
@@ -128,9 +139,13 @@ fun App(vm: AppViewModel = viewModel()) {
                     LoginScreen(vm)
                 } else {
                     when (zichtbaar[tab].sleutel) {
-                        "Meldingen" -> MeldingenScreen(vm)
+                        "Meldingen" -> if (archiefOpen && zichtbaar.size < aan.size) {
+                            androidx.activity.compose.BackHandler { archiefOpen = false }
+                            ArchiefScreen(vm)
+                        } else MeldingenScreen(vm, if (zichtbaar.size < aan.size) ({ archiefOpen = true }) else null)
                         "Archief" -> ArchiefScreen(vm)
                         "Registratie" -> RegistratieScreen(vm)
+                        "Magazijn" -> MagazijnScreen(vm)
                         "QR" -> LocatiesScreen(vm)
                         else -> InstellingenScreen(vm)
                     }
@@ -173,6 +188,9 @@ object HuidigeSite {
     var sites by mutableStateOf<List<Pair<String, String>>>(emptyList())
     /** Soorten QR-codes die voor dit bedrijf uit staan (in te stellen in het dashboard › Bedrijven). */
     var soortenUit by mutableStateOf<List<String>>(emptyList())
+    /** Onderdelen die uit staan (dashboard › Aan/uit). */
+    var uit by mutableStateOf<List<String>>(emptyList())
+    fun aan(onderdeel: String): Boolean = onderdeel !in uit
 }
 
 /** Staat deze soort QR-code aan voor het bedrijf van deze gebruiker? */

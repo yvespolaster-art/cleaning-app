@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.repeatOnLifecycle
 
 @Composable
-fun MeldingenScreen(vm: AppViewModel) {
+fun MeldingenScreen(vm: AppViewModel, naarArchief: (() -> Unit)? = null) {
     val context = LocalContext.current
     // Zolang dit scherm zichtbaar is: bij het openen en daarna elke minuut stil bijwerken (geen knop nodig).
     val levenscyclus = androidx.compose.ui.platform.LocalLifecycleOwner.current
@@ -150,7 +150,10 @@ fun MeldingenScreen(vm: AppViewModel) {
         }
 
         item {
-            Text(
+            if (naarArchief != null) OutlinedButton(
+                onClick = naarArchief, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp),
+            ) { Text(stringResource(R.string.tab_archief)) }
+            else Text(
                 stringResource(R.string.naar_archief),
                 fontSize = 13.sp, color = Grijs, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),

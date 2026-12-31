@@ -59,6 +59,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         HuidigeSite.naam = prefs.site
         HuidigeSite.soortenUit = prefs.soortenUit.split(',').filter { it.isNotBlank() }
+        HuidigeSite.uit = prefs.onderdelenUit.split(',').filter { it.isNotBlank() }
         // Meteen de laatst bekende meldingen tonen; de verse lijst komt erachteraan.
         toonMeldingen(leesCache())
         locaties = leesLocatiesCache()
@@ -113,6 +114,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // Hoofdknop of bedrijf uit (dashboard van de beheerder): scherm "Tijdelijk buiten gebruik"
                 if (e.code == "BUITEN_GEBRUIK") zetToegang("Buiten")
                 fout = if (e.code == "BUITEN_GEBRUIK") null else Taal.fout(e)
+                // Dit onderdeel werd intussen uitgezet: de knoppen meteen aanpassen
+                if (e.code == "NIET_ACTIEF") controleerStatus()
             } catch (e: Exception) {
                 fout = when (e) {
                     is java.net.UnknownHostException, is java.net.SocketTimeoutException ->
@@ -160,6 +163,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         HuidigeSite.meerdere = s.meerdereSites
         if (s.sites.isNotEmpty()) HuidigeSite.sites = s.sites
         s.soortenUit?.let { HuidigeSite.soortenUit = it; prefs.soortenUit = it.joinToString(",") }
+        s.uit?.let { HuidigeSite.uit = it; prefs.onderdelenUit = it.joinToString(",") }
         if (s.naam.isNotBlank()) prefs.naam = s.naam
         if (s.email.isNotBlank()) prefs.email = s.email
         val vn = s.voornaam.ifBlank { s.naam.substringBefore(' ') }
@@ -294,6 +298,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun uitloggen() {
+        magazijn = null
         bevestigMail = false
         viewModelScope.launch {
             try { prefs.api().afmelden() } catch (_: Exception) { }
@@ -371,6 +376,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             toonMeldingen(vandaag + openMeldingen, bewaren = true)
             bericht = Taal.s(R.string.melding_verwijderd)
+        }
+    }
+
+    /** Magazijn van de gekozen site; null = nog niet geladen. */
+    var magazijn by mutableStateOf<Magazijn?>(null)
+        private set
+
+    fun laadMagazijn(site: String = magazijn?.site ?: "") = doe { magazijn = prefs.api().voorraad("lezen", mapOf("site" to site)) }
+
+    /** Boeking of wijziging in het magazijn; [klaar] pas als het script ze bevestigd heeft. */
+    fun magazijnActie(wat: String, params: Map<String, String> = emptyMap(), klaar: () -> Unit = {}) {
+        if (bezig) return
+        doe {
+            magazijn = prefs.api().voorraad(wat, params + ("site" to (magazijn?.site ?: "")))
+            klaar()
         }
     }
 

@@ -127,7 +127,8 @@ class MeldingenWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val lijst = WidgetData.ververs(context)
         val ingelogd = Prefs(context).toegang == "Actief"
-        provideContent { WidgetInhoud(lijst, ingelogd) }
+        val aan = Prefs(context).aan("c.nfc")   // onderdeel "NFC-tags en widget"
+        provideContent { WidgetInhoud(if (aan) lijst else emptyList(), ingelogd, aan) }
     }
 }
 
@@ -140,7 +141,7 @@ private val grijs = ColorProvider(Color(0xFF56606B))
 private val teal = ColorProvider(Color(0xFF0B6E78))
 
 @Composable
-private fun WidgetInhoud(lijst: List<WidgetMelding>, ingelogd: Boolean) {
+private fun WidgetInhoud(lijst: List<WidgetMelding>, ingelogd: Boolean, aan: Boolean) {
     Column(
         GlanceModifier.fillMaxSize().background(Color(0xFFF5F6F7)).cornerRadius(18.dp).padding(12.dp),
     ) {
@@ -162,6 +163,7 @@ private fun WidgetInhoud(lijst: List<WidgetMelding>, ingelogd: Boolean) {
                 style = TextStyle(fontSize = 14.sp, color = grijs),
                 modifier = GlanceModifier.clickable(actionStartActivity<MainActivity>()),
             )
+            !aan -> Text(Taal.s(R.string.niet_actief), style = TextStyle(fontSize = 14.sp, color = grijs))
             lijst.isEmpty() -> Text(Taal.s(R.string.widget_leeg), style = TextStyle(fontSize = 14.sp, color = teal))
             else -> LazyColumn(GlanceModifier.fillMaxSize()) {
                 items(lijst, itemId = { it.id }) { m -> WidgetRij(m) }

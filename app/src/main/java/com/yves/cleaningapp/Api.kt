@@ -72,6 +72,8 @@ data class LoginStatus(
     val sites: List<Pair<String, String>> = emptyList(),
     /** Soorten QR-codes die voor je bedrijf uit staan (dashboard › Bedrijven); null bij een oude server. */
     val soortenUit: List<String>? = null,
+    /** Onderdelen die voor je site uit staan (dashboard › Aan/uit), bv. "c.push"; null bij een oude server. */
+    val uit: List<String>? = null,
 )
 
 fun Melding.naarJson(): JSONObject = JSONObject()
@@ -190,6 +192,7 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
             (0 until arr.length()).map { arr.getJSONObject(it).let { s -> s.optString("code") to s.optString("naam") } }
         } ?: emptyList(),
         o.optJSONArray("soortenUit")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } },
+        o.optJSONArray("uit")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } },
     )
 
     /** Inloggen; geeft meteen ook de open meldingen (en die sinds [sinds]) mee. [site] = uitbatingsnummer van een nieuwe aanvraag. */
@@ -285,6 +288,10 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         // true = er werd meteen ook een gekoppelde Registratie-QR gemaakt
         return locatie(d) to (d.optJSONObject("registratie") != null)
     }
+
+    /** Magazijn: [wat] = lezen, erbij, eraf, tellen, geleverd, ... Geeft altijd de nieuwe stand terug. */
+    suspend fun voorraad(wat: String, params: Map<String, String> = emptyMap()): Magazijn =
+        magazijnUitJson(vraag(params + mapOf("action" to "voorraad", "wat" to wat)).getJSONObject("data"))
 
     /** Registraties op het dashboard tonen: opvragen (aan = null) of zetten. */
     suspend fun dashRegistraties(aan: Boolean? = null): Boolean {

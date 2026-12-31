@@ -79,5 +79,12 @@ class Prefs(context: Context) {
         get() = tekst("soortenUit", "")
         set(v) = zet("soortenUit", v)
 
+    /** Onderdelen die voor deze site uit staan, met komma's (dashboard › Aan/uit). */
+    var onderdelenUit: String
+        get() = tekst("onderdelenUit", "")
+        set(v) = zet("onderdelenUit", v)
+
+    fun aan(onderdeel: String): Boolean = onderdeel !in onderdelenUit.split(',')
+
     fun api() = Api(url) { Auth.idToken() }
 }

@@ -26,12 +26,15 @@ class MeldingWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         val prefs = Prefs(applicationContext)
         if (!prefs.meldingenAan || prefs.toegang != "Actief" || prefs.url.isBlank()) return Result.success()
         return try {
-            val openLijst = prefs.api().meldingen(alleenOpen = true, sinds = 0)
+            // De status brengt de open meldingen mee en zegt meteen welke onderdelen uit staan
+            val status = prefs.api().status()
+            status.uit?.let { prefs.onderdelenUit = it.joinToString(",") }
+            val openLijst = status.meldingen?.filter { it.isOpen } ?: prefs.api().meldingen(alleenOpen = true, sinds = 0)
             WidgetData.bewaar(applicationContext, openLijst)
             WidgetData.bijwerken(applicationContext)
             val nieuw = openLijst.filter { it.id > prefs.laatstGezien }
             if (nieuw.isNotEmpty()) {
-                Notificaties.toon(applicationContext, nieuw)
+                if (prefs.aan("c.push")) Notificaties.toon(applicationContext, nieuw)
                 prefs.laatstGezien = nieuw.maxOf { it.id }
             }
             Result.success()

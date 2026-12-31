@@ -206,25 +206,27 @@ fun InstellingenScreen(vm: AppViewModel) {
             }
         }
 
-        SectieTitel(stringResource(R.string.online_dashboard))
-        Kaart {
-            Text(stringResource(R.string.dashboard_uitleg), fontSize = 14.sp)
-            Text(stringResource(R.string.dashboard_login), color = Grijs, fontSize = 12.sp)
-            if (vm.rol == "Beheerder") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.dash_reg_tonen), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text(stringResource(R.string.dash_reg_uitleg), color = Grijs, fontSize = 12.sp)
+        if (HuidigeSite.aan("c.dashboard")) {
+            SectieTitel(stringResource(R.string.online_dashboard))
+            Kaart {
+                Text(stringResource(R.string.dashboard_uitleg), fontSize = 14.sp)
+                Text(stringResource(R.string.dashboard_login), color = Grijs, fontSize = 12.sp)
+                if (vm.rol == "Beheerder") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.dash_reg_tonen), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.dash_reg_uitleg), color = Grijs, fontSize = 12.sp)
+                        }
+                        Switch(checked = vm.dashRegistraties, onCheckedChange = { vm.zetDashRegistraties(it) })
                     }
-                    Switch(checked = vm.dashRegistraties, onCheckedChange = { vm.zetDashRegistraties(it) })
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { vm.openDashboard(kopieer = false) }, enabled = !vm.bezig, shape = RoundedCornerShape(10.dp)) {
-                    Text(stringResource(R.string.dashboard_openen))
-                }
-                OutlinedButton(onClick = { vm.openDashboard(kopieer = true) }, enabled = !vm.bezig, shape = RoundedCornerShape(10.dp)) {
-                    Text(stringResource(R.string.link_kopieren))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { vm.openDashboard(kopieer = false) }, enabled = !vm.bezig, shape = RoundedCornerShape(10.dp)) {
+                        Text(stringResource(R.string.dashboard_openen))
+                    }
+                    OutlinedButton(onClick = { vm.openDashboard(kopieer = true) }, enabled = !vm.bezig, shape = RoundedCornerShape(10.dp)) {
+                        Text(stringResource(R.string.link_kopieren))
+                    }
                 }
             }
         }

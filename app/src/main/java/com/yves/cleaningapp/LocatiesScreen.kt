@@ -180,7 +180,7 @@ fun LocatiesScreen(vm: AppViewModel) {
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(R.string.download_pdf))
                             }
-                            OutlinedButton(
+                            if (HuidigeSite.aan("c.nfc")) OutlinedButton(
                                 onClick = { nfc = gekozen.naam to link },
                                 shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(),
                                 contentPadding = PaddingValues(horizontal = 8.dp),
@@ -281,7 +281,7 @@ fun LocatiesScreen(vm: AppViewModel) {
             }
         }
 
-        item {
+        if (HuidigeSite.aan("c.overzicht")) item {
             OutlinedButton(
                 onClick = { vm.overzichtPdf() }, modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(12.dp),
@@ -290,7 +290,7 @@ fun LocatiesScreen(vm: AppViewModel) {
                 Spacer(Modifier.width(4.dp))
                 Text(stringResource(R.string.overzicht_qr_pdf), fontSize = 13.sp)
             }
-            OutlinedButton(
+            if (HuidigeSite.aan("c.nfc")) OutlinedButton(
                 onClick = { nfc = kuisploegTitel to vm.overzichtLink() },
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(48.dp), shape = RoundedCornerShape(12.dp),
             ) {

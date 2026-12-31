@@ -146,6 +146,8 @@ object Taal {
             "NIET_GEVERIFIEERD" -> R.string.fout_niet_geverifieerd
             "ONBEKENDE_SITE" -> R.string.fout_site_onbekend
             "GEEN_BEHEERDER" -> R.string.fout_geen_beheerder
+            "NIET_ACTIEF" -> R.string.niet_actief
+            "MAX_QR" -> R.string.fout_max_qr
             else -> null
         }
         return if (id != null) s(id) else tekst
