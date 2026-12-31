@@ -1,0 +1,10 @@
+// gradle -I test/proef.gradle :app:assembleProef -PproefWie=klant -PproefWw=...   Schermtest tegen de testomgeving; geen echte versie.
+allprojects { p ->
+    p.plugins.withId("com.android.application") {
+        p.android.buildTypes { proef { initWith debug; matchingFallbacks = ["debug"]
+            buildConfigField "String", "PROEF_WIE", "\"${p.findProperty("proefWie")}\""
+            buildConfigField "String", "PROEF_WW", "\"${p.findProperty("proefWw")}\"" } }
+        p.android.sourceSets.proef.manifest.srcFile p.rootProject.file("test/proef/AndroidManifest.xml")
+        p.android.sourceSets.proef.java.srcDirs p.rootProject.file("test/proef/java")
+    }
+}

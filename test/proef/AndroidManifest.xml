@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Enkel voor de schermtest op de emulator (test/proef.gradle). Zit nooit in de echte app. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true">
+        <provider android:name=".ProefProvider" android:authorities="be.cleaning.meldingen.proef" android:exported="false" android:initOrder="1" />
+    </application>
+</manifest>
