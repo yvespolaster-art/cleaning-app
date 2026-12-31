@@ -54,7 +54,7 @@
   </main>
 <? } else { ?>
   <header>
-    <div class="taal" role="group" aria-label="Taal / Langue / Language">
+    <div class="taal"<? if (!talen) { ?> style="display:none"<? } ?> role="group" aria-label="Taal / Langue / Language">
       <button type="button" id="t-nl" lang="nl" onclick="zetTaal('nl')">NL</button>
       <button type="button" id="t-fr" lang="fr" onclick="zetTaal('fr')">FR</button>
       <button type="button" id="t-en" lang="en" onclick="zetTaal('en')">EN</button>
@@ -140,10 +140,12 @@
     var taal = '';
     try { taal = localStorage.getItem('taal') || ''; } catch (e) { }
     if (!TXT[taal]) taal = /^fr/i.test(navigator.language || '') ? 'fr' : (/^en/i.test(navigator.language || '') ? 'en' : 'nl');
+    var ALLEEN_NL = <?!= talen ? 'false' : 'true' ?>;
+    if (ALLEEN_NL) taal = 'nl';
     function T(k, x) { return (TXT[taal][k] || TXT.nl[k] || '').replace('{u}', x).replace('{n}', x).replace('{x}', x); }
     function zetTaal(t) {
       taal = t;
-      try { localStorage.setItem('taal', t); } catch (e) { }
+      if (!ALLEEN_NL) try { localStorage.setItem('taal', t); } catch (e) { }
       document.documentElement.lang = t;
       ['nl', 'fr', 'en'].forEach(function (x) { $('t-' + x).classList.toggle('aan', x === t); });
       var pl = document.getElementById('privacy-link'); if (pl) pl.href = pl.getAttribute('data-basis') + '&taal=' + t;

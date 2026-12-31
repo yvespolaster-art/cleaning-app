@@ -42,7 +42,7 @@ header { position: relative; }
 </head>
 <body>
 <header>
-  <div class="taal" role="group" aria-label="Taal / Langue / Language"><button type="button" id="t-nl" lang="nl" onclick="zetTaal('nl')">NL</button><button type="button" id="t-fr" lang="fr" onclick="zetTaal('fr')">FR</button><button type="button" id="t-en" lang="en" onclick="zetTaal('en')">EN</button></div>
+  <div class="taal"<? if (!talen) { ?> style="display:none"<? } ?> role="group" aria-label="Taal / Langue / Language"><button type="button" id="t-nl" lang="nl" onclick="zetTaal('nl')">NL</button><button type="button" id="t-fr" lang="fr" onclick="zetTaal('fr')">FR</button><button type="button" id="t-en" lang="en" onclick="zetTaal('en')">EN</button></div>
   <img src="<?= sodexoLogo ?>" alt="Sodexo"><h1 data-t="titel">Meldingen</h1><p class="sub" id="bijgewerkt">Laden…</p>
 </header>
 <main>
@@ -111,12 +111,14 @@ var FOUTEN = {
 var taal = "";
 try { taal = localStorage.getItem("kuisTaal") || ""; } catch (e) { }
 if (!TXT[taal]) { var nl_ = (navigator.language || "").toLowerCase(); taal = /^fr/.test(nl_) ? "fr" : /^en/.test(nl_) ? "en" : "nl"; }
+var ALLEEN_NL = <?!= talen ? "false" : "true" ?>;
+if (ALLEEN_NL) taal = "nl";
 function T(k, n, u, x) { return ((TXT[taal] && TXT[taal][k]) || TXT.nl[k] || "").replace("{n}", n == null ? "" : n).replace("{u}", u == null ? "" : u).replace("{x}", x == null ? "" : x); }
 function keuze(p) { return (KEUZES[taal] && KEUZES[taal][p]) || p; }
 var laatste = null;
 function zetTaal(t) {
   taal = t;
-  try { localStorage.setItem("kuisTaal", t); } catch (e) { }
+  if (!ALLEEN_NL) try { localStorage.setItem("kuisTaal", t); } catch (e) { }
   document.documentElement.lang = t;
   document.title = T("titel") + " – Cleaning";
   ["nl", "fr", "en"].forEach(function (x) { $("t-" + x).classList.toggle("aan", x === t); });
@@ -189,7 +191,7 @@ function oplossen(m, knop, kaart) {
       knop.disabled = false; knop.textContent = T("opgelost");
       var fm = String((e && e.message) || "").replace(/^Error:\s*/, ""); $("fout").textContent = fm ? ((FOUTEN[taal] && FOUTEN[taal][fm]) || fm) : T("mislukt");
     })
-    .oplossenWeb(m.id, naam);
+    .oplossenWeb(m.id, naam, <?!= JSON.stringify(site || "") ?>);
 }
 zetTaal(taal);
 laad();
