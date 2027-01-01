@@ -129,18 +129,15 @@
 
     <section id="s-pers" hidden>
       <div class="twee">
-        <label><span data-t="naam">Je naam *</span><input id="naam" maxlength="80" data-ph="verplicht_ph" placeholder="Verplicht" autocomplete="name" oninput="bijwerken()"></label>
+        <label><span data-t="naam">Je naam</span><input id="naam" maxlength="80" data-ph="nietverplicht" placeholder="Niet verplicht" autocomplete="name" oninput="bijwerken()"></label>
         <label><span data-t="nr">Intern nr</span><input id="nr" maxlength="30" data-ph="nietverplicht" placeholder="Niet verplicht" inputmode="numeric"></label>
       </div>
-      <p class="uitleg-naam" data-t="naam_uitleg">Je naam is verplicht, zodat we weten bij wie we terechtkunnen met vragen over je melding.</p>
-      <label><span data-t="tel">GSM of intern telefoonnr, zodat we je kunnen bellen</span>
-        <input id="tel" type="tel" maxlength="30" placeholder="Niet verplicht" data-ph="nietverplicht" autocomplete="tel">
-      </label>
+      <p class="uitleg-naam" data-t="naam_uitleg">Je naam is niet verplicht, maar zo weten we bij wie we terechtkunnen met vragen over je melding.</p>
     </section>
 
     <p class="fout" id="fout"></p>
     <button type="button" class="send" id="send" disabled onclick="verstuur()" data-t="versturen">Versturen</button>
-    <p class="klein" data-t="verplicht">Velden met * zijn verplicht · geen app of login nodig</p>
+    <p class="klein" data-t="verplicht">Geen app of login nodig</p>
   </main>
 
   <main id="klaar" class="klaar" hidden>
@@ -170,10 +167,10 @@
         hoe: 'Hoe vind je het hier?', inorde: 'Alles in orde', probleem: 'Er is een probleem',
         fijn: 'Fijn om te horen, bedankt!', positief: 'Iets positiefs kwijt? (niet verplicht)', ph_blij: 'Bv. altijd netjes, goed bezig!',
         wat: 'Wat is er aan de hand?', opmerking: 'Opmerking (niet verplicht)', ph_prob: 'Bv. ook de vuilbak zit vol',
-        naam_uitleg: 'Je naam is verplicht, zodat we weten bij wie we terechtkunnen met vragen over je melding.', privacy: 'Privacyverklaring',
-        naam: 'Je naam *', verplicht_ph: 'Verplicht', nr: 'Intern nr', nietverplicht: 'Niet verplicht',
+        naam_uitleg: 'Je naam is niet verplicht, maar zo weten we bij wie we terechtkunnen met vragen over je melding.', privacy: 'Privacyverklaring',
+        naam: 'Je naam', verplicht_ph: 'Verplicht', nr: 'Intern nr', nietverplicht: 'Niet verplicht',
         tel: 'GSM of intern telefoonnr, zodat we je kunnen bellen', versturen: 'Versturen',
-        verplicht: 'Velden met * zijn verplicht · geen app of login nodig',
+        verplicht: 'Geen app of login nodig',
         bedankt: 'Bedankt!', ontvangen: 'Je melding is goed ontvangen.', bezig: 'Je melding wordt verstuurd…',
         dubbel: 'Dit probleem is al gemeld en we zijn ermee bezig. Bedankt!',
         voet: 'Je melding gaat rechtstreeks naar het Sodexo cleaning-team',
@@ -188,10 +185,10 @@
         hoe: "Comment trouvez-vous l'endroit ?", inorde: 'Tout est en ordre', probleem: 'Il y a un problème',
         fijn: 'Ravi de l\'entendre, merci !', positief: 'Un mot positif ? (facultatif)', ph_blij: 'Ex. toujours propre, bon travail !',
         wat: 'Quel est le problème ?', opmerking: 'Remarque (facultatif)', ph_prob: 'Ex. la poubelle est aussi pleine',
-        naam_uitleg: 'Votre nom est obligatoire, pour que nous sachions à qui nous adresser en cas de question sur votre signalement.', privacy: 'Déclaration de confidentialité',
-        naam: 'Votre nom *', verplicht_ph: 'Obligatoire', nr: 'N° interne', nietverplicht: 'Facultatif',
+        naam_uitleg: 'Votre nom est facultatif, mais il nous permet de savoir à qui nous adresser en cas de question sur votre signalement.', privacy: 'Déclaration de confidentialité',
+        naam: 'Votre nom', verplicht_ph: 'Obligatoire', nr: 'N° interne', nietverplicht: 'Facultatif',
         tel: 'GSM ou n° de téléphone interne, pour pouvoir vous rappeler', versturen: 'Envoyer',
-        verplicht: 'Les champs marqués * sont obligatoires · pas d\'app ni de connexion nécessaire',
+        verplicht: 'Pas d\'app ni de connexion nécessaire',
         bedankt: 'Merci !', ontvangen: 'Votre signalement a bien été reçu.', bezig: 'Envoi de votre signalement…',
         dubbel: 'Ce problème a déjà été signalé et nous nous en occupons. Merci !',
         voet: "Votre signalement est envoyé directement à l'équipe de nettoyage Sodexo",
@@ -206,10 +203,10 @@
         hoe: 'How do you find it here?', inorde: 'All good', probleem: 'There is a problem',
         fijn: 'Glad to hear it, thank you!', positief: 'Anything positive to share? (optional)', ph_blij: 'E.g. always clean, great job!',
         wat: "What's wrong?", opmerking: 'Comment (optional)', ph_prob: 'E.g. the bin is full too',
-        naam_uitleg: 'Your name is required so we know whom to contact with questions about your report.', privacy: 'Privacy statement',
-        naam: 'Your name *', verplicht_ph: 'Required', nr: 'Staff no.', nietverplicht: 'Optional',
+        naam_uitleg: 'Your name is optional, but it tells us whom to contact with questions about your report.', privacy: 'Privacy statement',
+        naam: 'Your name', verplicht_ph: 'Required', nr: 'Staff no.', nietverplicht: 'Optional',
         tel: 'Mobile or internal phone no., so we can call you', versturen: 'Send',
-        verplicht: 'Fields marked * are required · no app or login needed',
+        verplicht: 'No app or login needed',
         bedankt: 'Thank you!', ontvangen: 'Your report has been received.', bezig: 'Sending your report…',
         dubbel: 'This problem has already been reported and we are on it. Thank you!',
         voet: 'Your report goes straight to the Sodexo cleaning team',
@@ -320,8 +317,7 @@
     }
 
     function bijwerken() {
-      var naamOk = $('naam') && $('naam').value.trim().length > 0;
-      $('send').disabled = !naamOk || !(soort === 'Blij' || (soort === 'Probleem' && probleem));
+      $('send').disabled = !(soort === 'Blij' || (soort === 'Probleem' && probleem));
       $('fout').textContent = '';
     }
 
@@ -356,7 +352,7 @@
           opmerking: soort === 'Blij' ? $('opm-blij').value : $('opm-prob').value,
           naam: $('naam').value,
           nr: $('nr').value,
-          tel: $('tel').value,
+          tel: '',
           taal: taal
         });
     }

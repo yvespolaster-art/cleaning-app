@@ -355,7 +355,7 @@
       google.script.run
         .withSuccessHandler(function (res) {
           UITN.klaar = true;
-          if (res && !res.al) setTimeout(function () { toast('Welkom! Je account is actief voor ' + res.waar + '. Je kan nu ook inloggen in de app.'); }, 800);
+          if (res && !res.al) setTimeout(function () { toast(res.wacht ? 'Bedankt! Je aanvraag voor ' + res.waar + ' is verstuurd. Je kan erin zodra de beheerder je goedkeurt.' : 'Welkom! Je account is actief voor ' + res.waar + '. Je kan nu ook inloggen in de app.'); }, 800);
           laad(true);
         })
         .withFailureHandler(function (e) { toonLogin(String((e && e.message) || e).replace(/^Error:\s*/, '')); })
