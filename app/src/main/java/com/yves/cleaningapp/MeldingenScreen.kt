@@ -69,13 +69,14 @@ fun MeldingenScreen(vm: AppViewModel, naarArchief: (() -> Unit)? = null) {
 
         item {
             Kaart {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.vandaag), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Gezicht(true)
-                    Text(" " + pluralStringResource(R.plurals.aantal_tevreden, blij, blij), fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.width(14.dp))
-                    Gezicht(false)
-                    Text(" " + pluralStringResource(R.plurals.aantal_problemen, problemen, problemen), fontWeight = FontWeight.SemiBold)
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                // Bij grote letters schuift een stuk naar de volgende lijn in plaats van af te breken.
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(stringResource(R.string.vandaag), fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) { Gezicht(true); Text(" " + pluralStringResource(R.plurals.aantal_tevreden, blij, blij), fontWeight = FontWeight.SemiBold) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Gezicht(false); Text(" " + pluralStringResource(R.plurals.aantal_problemen, problemen, problemen), fontWeight = FontWeight.SemiBold) }
                 }
             }
         }

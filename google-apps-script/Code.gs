@@ -281,6 +281,8 @@ function api_(p) {
       case 'meldingVerwijderen':
         magItem_(br, meldingen_(false, 0), p.id);
         return json_({ ok: true, data: meldingVerwijderen_(p.id) });
+      case 'upgrade':
+        return json_({ ok: true, data: upgradeVragen_(gebruiker, br, p.wens) });
       case 'voorraad':
         return json_({ ok: true, data: appVoorraad_(p, gebruiker, br) });
       case 'locaties':
@@ -444,7 +446,7 @@ function siteSchakelaars_() {
   try {
     m = {};
     fsLijst_('siteSchakelaars').forEach(function (d) {
-      m[d.id] = { uit: d.uit || [], totA: d.totA || null, totC: d.totC || null, maxQr: typeof d.maxQr === 'number' ? d.maxQr : -1 };
+      m[d.id] = { uit: d.uit || [], totA: d.totA || null, totC: d.totC || null, maxQr: typeof d.maxQr === 'number' ? d.maxQr : -1, pakC: d.pakC || '' };
     });
     siteSchakelaarsOnthouden_(m);
   } catch (e) {
@@ -489,6 +491,53 @@ function aanBereik_(br, sleutel) {
   var aan = alle.filter(function (c) { return onderdeelAan_(c, sleutel); });
   return aan.length === alle.length ? br : aan;
 }
+/** Pakket van deze site(s), om in de app te tonen; leeg als de sites verschillen. Zonder document: unlimited. */
+function pakketVan_(br) {
+  var m = siteSchakelaars_(), p = {};
+  (br || Object.keys(sitesData_().sites)).forEach(function (c) { p[m[c] ? m[c].pakC : 'unlimited'] = true; });
+  var k = Object.keys(p);
+  return k.length === 1 ? k[0] : '';
+}
+/** Welk hoger pakket is er al gevraagd? Blijft 14 dagen staan, of tot het pakket verandert. */
+function upgradeGevraagd_(br) {
+  var props = PropertiesService.getScriptProperties(), m = siteSchakelaars_();
+  for (var i = 0; i < (br || []).length; i++) {
+    var v = null;
+    try { v = JSON.parse(props.getProperty('UPGRADE_' + br[i]) || 'null'); } catch (e) { }
+    if (v && m[br[i]] && v.van === m[br[i]].pakC && Date.now() - v.op < 14 * 86400000) return v.wens;
+  }
+  return '';
+}
+
+/** Een bedrijfsadmin vraagt een hoger pakket: op het dashboard (Licentiebeheer) en één mail. Het pakket zelf verandert niet. */
+function upgradeVragen_(g, br, wens) {
+  if (!(g.bedrijfsadmin || g.beheerder) || g.superadmin || !br) throw fout_('Alleen een beheerder kan een upgrade aanvragen.', 'GEEN_BEHEERDER');
+  var rang = ['basic', 'pro', 'unlimited'], slot = LockService.getScriptLock();
+  if (['pro', 'unlimited'].indexOf(wens) < 0) throw new Error('Kies een pakket.');
+  if (!slot.tryLock(10000)) throw new Error('Even druk. Probeer opnieuw.');
+  try {
+    var al = upgradeGevraagd_(br);
+    if (al) return al;
+    var m = siteSchakelaars_(), sites = br.filter(function (c) { var i = m[c] ? rang.indexOf(m[c].pakC) : -1; return i >= 0 && i < rang.indexOf(wens); });
+    if (!sites.length) throw new Error('Je hebt dit pakket al.');
+    fsCommit_(sites.map(function (c) {
+      var v = fsVelden_({ site: c, app: 'c', wens: wens, uid: '', email: g.email });
+      v.at = { timestampValue: new Date().toISOString() };
+      return { update: { name: fsNaam_('upgradeAanvragen/' + c + '_c'), fields: v } };
+    }));
+    sites.forEach(function (c) {
+      PropertiesService.getScriptProperties().setProperty('UPGRADE_' + c, JSON.stringify({ van: m[c].pakC, wens: wens, op: Date.now() }));
+    });
+    var naam = wens === 'pro' ? 'Pro' : 'Unlimited', namen = sites.map(function (c) { return siteNaam_(c) + ' (' + c + ')'; });
+    try {
+      MailApp.sendEmail({ to: BEHEERDERS[0], name: 'YP Software Solutions', subject: 'Upgrade aangevraagd: ' + siteNaam_(sites[0]) + ' wil ' + naam,
+        body: naam + ' voor Cleaning Melding is aangevraagd voor:\n' + namen.join('\n') + '\n\nAangevraagd door: ' + g.naam + ', ' + g.email +
+          '\n\nEr is nog niets veranderd. Zet het pakket zelf om in Licentiebeheer op het dashboard.' });
+    } catch (e) { console.log(e); }   // de aanvraag staat al op het dashboard
+    return wens;
+  } finally { slot.releaseLock(); }
+}
+
 function onderdelenUit_(br) {
   return C_ONDERDELEN.filter(function (k) { var a = aanBereik_(br, k); return a && !a.length; });
 }
@@ -839,6 +888,8 @@ function metMeldingen_(s, p) {
     s.soortenUit = soortenUit_(br);
     // Onderdelen die voor (al) je sites uit staan: de app toont ze niet
     s.uit = onderdelenUit_(br);
+    s.pakket = pakketVan_(br);
+    if (g.superadmin) s.upgrade = ''; else { s.upgrade = upgradeGevraagd_(br); s.magUpgrade = !!(g.bedrijfsadmin || g.beheerder); }
     if (s.uit.indexOf('c.registraties') >= 0) s.registraties = false;
   }
   return s;
@@ -1842,6 +1893,7 @@ function fbVoorraad(idToken, site, wat, p) {
     if (buitenGebruik_(site)) throw new Error(BUITEN_GEBRUIK);
     moetAan_(site, 'c.dashboard');
   }
+  if (!r.admin) moetAan_(site, 'c.personen');   // zonder toegang per persoon: enkel admins
   if (r.onderdelen.indexOf('voorraad') < 0) throw new Error('Je hebt geen toegang tot het magazijn.');
   if (wat === 'verbruik') return voorraadVerbruik_(site, p && p.maanden);
   if (wat === 'log') return voorraadLog_(site);
@@ -2486,6 +2538,7 @@ function fbDashboard(idToken, site, week) {
   if (!r.superadmin && buitenGebruik_(site)) throw new Error(BUITEN_GEBRUIK);
   if (r.sites && r.sites.indexOf(site) < 0) throw new Error('Je hebt geen toegang tot deze site.');
   if (!r.superadmin) moetAan_(site, 'c.dashboard');
+  if (!r.admin) moetAan_(site, 'c.personen');
   var dag = /^\d{4}-\d{2}-\d{2}$/.test(String(week || '')) ? new Date(week + 'T12:00:00') : new Date();
   dag.setHours(0, 0, 0, 0);
   dag.setDate(dag.getDate() - (dag.getDay() + 6) % 7);   // maandag

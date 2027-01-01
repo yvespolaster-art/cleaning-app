@@ -199,6 +199,11 @@ object HuidigeSite {
     /** Onderdelen die uit staan (dashboard › Aan/uit). */
     var uit by mutableStateOf<List<String>>(emptyList())
     fun aan(onderdeel: String): Boolean = onderdeel !in uit
+    /** basic, pro of unlimited; leeg = niet tonen. */
+    var pakket by mutableStateOf("")
+    /** Al aangevraagd hoger pakket, of leeg. */
+    var upgrade by mutableStateOf("")
+    var magUpgrade by mutableStateOf(false)
 }
 
 /** Staat deze soort QR-code aan voor het bedrijf van deze gebruiker? */

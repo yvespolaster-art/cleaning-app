@@ -74,6 +74,11 @@ data class LoginStatus(
     val soortenUit: List<String>? = null,
     /** Onderdelen die voor je site uit staan (dashboard › Aan/uit), bv. "c.push"; null bij een oude server. */
     val uit: List<String>? = null,
+    /** basic, pro of unlimited; leeg = niet tonen, null bij een oude server. */
+    val pakket: String? = null,
+    /** Al aangevraagd hoger pakket, of leeg. */
+    val upgrade: String = "",
+    val magUpgrade: Boolean = false,
 )
 
 fun Melding.naarJson(): JSONObject = JSONObject()
@@ -193,6 +198,8 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         } ?: emptyList(),
         o.optJSONArray("soortenUit")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } },
         o.optJSONArray("uit")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } },
+        if (o.has("pakket")) o.tekst("pakket") else null,
+        o.tekst("upgrade"), o.optBoolean("magUpgrade", false),
     )
 
     /** Inloggen; geeft meteen ook de open meldingen (en die sinds [sinds]) mee. [site] = uitbatingsnummer van een nieuwe aanvraag. */
@@ -292,6 +299,9 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
     /** Magazijn: [wat] = lezen, erbij, eraf, tellen, geleverd, ... Geeft altijd de nieuwe stand terug. */
     suspend fun voorraad(wat: String, params: Map<String, String> = emptyMap()): Magazijn =
         magazijnUitJson(vraag(params + mapOf("action" to "voorraad", "wat" to wat)).getJSONObject("data"))
+
+    /** Vraagt een hoger pakket aan; geeft het aangevraagde pakket terug. */
+    suspend fun upgrade(wens: String): String = vraag(mapOf("action" to "upgrade", "wens" to wens)).optString("data")
 
     /** Registraties op het dashboard tonen: opvragen (aan = null) of zetten. */
     suspend fun dashRegistraties(aan: Boolean? = null): Boolean {

@@ -10,9 +10,9 @@ class ProefProvider : ContentProvider() {
     override fun onCreate(): Boolean {
         val c = context!!
         val auth = FirebaseAuth.getInstance()
-        auth.useEmulator("10.0.2.2", 9199)
+        auth.useEmulator("127.0.0.1", 9199)
         val prefs = Prefs(c)
-        prefs.url = "http://10.0.2.2:5055/script"
+        prefs.url = "http://127.0.0.1:5055/script"
         prefs.toegang = "Actief"
         prefs.meldingenAan = false
         if (auth.currentUser == null) auth.signInWithEmailAndPassword(BuildConfig.PROEF_WIE + "@voorbeeld.test", BuildConfig.PROEF_WW)

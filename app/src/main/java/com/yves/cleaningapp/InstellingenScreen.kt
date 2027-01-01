@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 fun InstellingenScreen(vm: AppViewModel) {
     var toonLogboek by remember { mutableStateOf(false) }
     var toonOver by remember { mutableStateOf(false) }
+    var toonPlan by remember { mutableStateOf(false) }
     var keuzesVoor by remember { mutableStateOf<QrSoort?>(null) }
     var toonKleuren by remember { mutableStateOf(false) }
     if (toonKleuren) {
@@ -44,6 +45,10 @@ fun InstellingenScreen(vm: AppViewModel) {
     }
     if (toonLogboek) {
         LogboekScherm(vm) { toonLogboek = false }
+        return
+    }
+    if (toonPlan) {
+        PlanScherm(vm) { toonPlan = false }
         return
     }
     if (toonOver) {
@@ -277,6 +282,13 @@ fun InstellingenScreen(vm: AppViewModel) {
         }
 
         SectieTitel(stringResource(R.string.sectie_app))
+        if (HuidigeSite.pakket in listOf("basic", "pro", "unlimited")) Kaart(Modifier.clickable { toonPlan = true }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.pakket), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(HuidigeSite.pakket.replaceFirstChar { it.uppercase() }, color = Teal, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Grijs)
+            }
+        }
         Kaart(Modifier.clickable { toonOver = true }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Info, contentDescription = null, tint = Teal)

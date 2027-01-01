@@ -59,6 +59,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         HuidigeSite.naam = prefs.site
         HuidigeSite.soortenUit = prefs.soortenUit.split(',').filter { it.isNotBlank() }
+        HuidigeSite.pakket = prefs.pakket
         HuidigeSite.uit = prefs.onderdelenUit.split(',').filter { it.isNotBlank() }
         // Meteen de laatst bekende meldingen tonen; de verse lijst komt erachteraan.
         toonMeldingen(leesCache())
@@ -163,6 +164,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         HuidigeSite.meerdere = s.meerdereSites
         if (s.sites.isNotEmpty()) HuidigeSite.sites = s.sites
         s.soortenUit?.let { HuidigeSite.soortenUit = it; prefs.soortenUit = it.joinToString(",") }
+        s.pakket?.let { HuidigeSite.pakket = it; prefs.pakket = it }
+        HuidigeSite.upgrade = s.upgrade
+        HuidigeSite.magUpgrade = s.magUpgrade
         s.uit?.let { HuidigeSite.uit = it; prefs.onderdelenUit = it.joinToString(",") }
         if (s.naam.isNotBlank()) prefs.naam = s.naam
         if (s.email.isNotBlank()) prefs.email = s.email
@@ -679,6 +683,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /* ---------- Instellingen ---------- */
+
+    fun vraagUpgrade(wens: String) = doe { HuidigeSite.upgrade = prefs.api().upgrade(wens) }
 
     fun testVerbinding() = doe {
         val s = prefs.api().ping()

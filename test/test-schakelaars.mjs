@@ -146,4 +146,16 @@ w.zet("T101", null); is("magazijn terug, alles bewaard", mag("lezen").data.produ
 const oudRij = w.bladen.get("VoorraadLog").d[1]; oudRij[1] = new Date(Date.now() - 120 * dag); w.vers().opruimen();
 is("na 3 maanden zonder naam", [w.bladen.get("VoorraadLog").d[1][9], w.bladen.get("VoorraadLog").d[2][9]], ["", "Ploeg"]);
 
+w.zet("T101", {uit: ["c.personen"]}); is("zonder toegang per persoon: admin wel, kijker niet", [dash("lezen").ok, dash("lezen", {}, "kijker").error], [true, "Niet actief."]);
+const commits = []; w.firestore = (pad, body, antw) => { if (pad.endsWith(":commit")) commits.push(...body.writes); return antw(200, []); };
+w.zet("T101", {uit: [], pakC: "basic"}); w.zet("T102", {uit: [], pakC: "basic"}); w.mails.length = 0;
+is("pakket in de app", [app("status").data.pakket, app("status").data.magUpgrade, app("status", "admin").data.magUpgrade], ["basic", false, true]);
+is("ploeg vraagt geen upgrade", app("upgrade", "ploeg", {wens: "pro"}).ok, false);
+is("onbekend pakket", app("upgrade", "admin", {wens: "goud"}).ok, false);
+is("admin vraagt upgrade", app("upgrade", "admin", {wens: "pro"}), {ok: true, data: "pro"});
+is("twee keer: één mail", [app("upgrade", "admin", {wens: "unlimited"}).data, w.mails.length, commits.length], ["pro", 1, 2]);
+is("staat als aangevraagd", app("status", "admin").data.upgrade, "pro");
+w.zet("T101", {uit: [], pakC: "pro"}); w.zet("T102", {uit: [], pakC: "pro"}); is("na het omzetten weg", app("status", "admin").data.upgrade, "");
+w.zet("T102", null); is("verschillend: niet tonen", app("status", "admin").data.pakket, "");
+
 console.log(ok + " geslaagd, " + nok + " mislukt"); process.exit(nok ? 1 : 0);

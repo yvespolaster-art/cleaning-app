@@ -79,6 +79,11 @@ class Prefs(context: Context) {
         get() = tekst("soortenUit", "")
         set(v) = zet("soortenUit", v)
 
+    /** Pakket van deze site, om in Instellingen te tonen. */
+    var pakket: String
+        get() = tekst("pakket", "")
+        set(v) = zet("pakket", v)
+
     /** Onderdelen die voor deze site uit staan, met komma's (dashboard › Aan/uit). */
     var onderdelenUit: String
         get() = tekst("onderdelenUit", "")
