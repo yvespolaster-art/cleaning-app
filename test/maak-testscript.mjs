@@ -8,6 +8,7 @@ if (!/test/.test(P)) throw new Error("Geen testproject: " + P);
 let t = readFileSync(join(import.meta.dirname, "..", "google-apps-script", "Code.gs"), "utf8");
 t = t.replace(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/g, webapp).replace(/AIza[\w-]{35}/g, K)
   .replace(/cleaning-melding-app|colastock-dadcc|sodexo-meldingen/g, P);
+if (process.env.SHEET) t = t.replace(/SpreadsheetApp\.getActive\(\)/g, `SpreadsheetApp.openById("${process.env.SHEET}")`);
 const over = t.match(/cleaning-melding-app|colastock-dadcc|sodexo-meldingen|AKfycb[\w-]+/g)?.filter(x => !webapp.includes(x));
 if (over?.length) throw new Error("Nog echte adressen: " + over);
 writeFileSync(uit, t); console.log("klaar", t.length, [...new Set(t.match(/AIza[\w-]+/g))].length + " sleutel");
