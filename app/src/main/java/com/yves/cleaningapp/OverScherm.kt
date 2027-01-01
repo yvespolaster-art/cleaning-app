@@ -28,7 +28,14 @@ data class Versie(val nummer: String, val datum: String, val wijzigingen: List<S
 val versies = listOf(
     Versie(
         // Nummer = deze build (GitHub-run). Bij de volgende versie vervangen door het vaste nummer.
-        Updater.naam(), "17 december 2026", listOf(
+        Updater.naam(), "1 januari 2027", listOf(
+            "Nieuw: Magazijn voor wc-papier, zeep, handdoekrollen, vuilzakken en kuisproducten, met bestellijst, per site",
+            "Plan: onder Instellingen zie je welk pakket je site heeft en welke functies erbij horen. Een beheerder kan er een upgrade aanvragen",
+            "Onderdelen kunnen per site aan of uit staan. Wat uit staat, zie je niet meer. De gegevens blijven bewaard",
+        ),
+    ),
+    Versie(
+        "2.18", "17 december 2026", listOf(
             "Taalkeuze bij Instellingen en op het aanmeldscherm: Nederlands, Français, English of Volg telefoon",
             "Meldingen en registraties komen altijd in het Nederlands binnen, welke taal je ook kiest",
         ),

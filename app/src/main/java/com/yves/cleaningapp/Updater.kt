@@ -19,9 +19,13 @@ object Updater {
 
     val huidigeVersie: Int get() = BuildConfig.VERSION_CODE
 
-    /** Versienummer zoals de gebruiker het ziet: build 73 = 2.0, 74 = 2.1, ... (ouder: 1.<build>). */
+    /** Versienummer zoals de gebruiker het ziet: build 95 = 3.0, 96 = 3.1, ... (73 t/m 94: 2.x, ouder: 1.<build>). */
     fun naam(build: Int = huidigeVersie): String =
-        if (build >= BuildConfig.VERSIE2_START) "2.${build - BuildConfig.VERSIE2_START}" else "1.$build"
+        when {
+            build >= BuildConfig.VERSIE3_START -> "3.${build - BuildConfig.VERSIE3_START}"
+            build >= BuildConfig.VERSIE2_START -> "2.${build - BuildConfig.VERSIE2_START}"
+            else -> "1.$build"
+        }
 
     private const val PREFS = "updates"
     private const val NIET_NU = "aanmelden_niet_nu_versie"

@@ -42,10 +42,10 @@ jobs:
             echo "::warning::Secret KEYSTORE_BASE64 ontbreekt. De APK krijgt een tijdelijke sleutel en updates via de app werken dan niet."
           fi
 
-      - name: Versienummer (build 73 = 2.0, zie app/build.gradle.kts)
+      - name: Versienummer (build 95 = 3.0, zie app/build.gradle.kts)
         run: |
           N=${{ github.run_number }}
-          if [ "$N" -ge 73 ]; then echo "VERSIE=2.$((N - 73))" >> "$GITHUB_ENV"; else echo "VERSIE=1.$N" >> "$GITHUB_ENV"; fi
+          if [ "$N" -ge 95 ]; then echo "VERSIE=3.$((N - 95))" >> "$GITHUB_ENV"; elif [ "$N" -ge 73 ]; then echo "VERSIE=2.$((N - 73))" >> "$GITHUB_ENV"; else echo "VERSIE=1.$N" >> "$GITHUB_ENV"; fi
 
       - name: APK bouwen
         env:
