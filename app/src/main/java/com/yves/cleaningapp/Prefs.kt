@@ -74,6 +74,11 @@ class Prefs(context: Context) {
         get() = tekst("cacheLocaties", "[]")
         set(v) = zet("cacheLocaties", v)
 
+    /** Laatst bekende stand van het magazijn (antwoord van het script), zodat het scherm meteen iets toont. */
+    var magazijnCache: String
+        get() = tekst("cacheMagazijn", "")
+        set(v) = zet("cacheMagazijn", v)
+
     /** Soorten QR-codes die uit staan voor dit bedrijf (komma's ertussen). */
     var soortenUit: String
         get() = tekst("soortenUit", "")

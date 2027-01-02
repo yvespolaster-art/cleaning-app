@@ -113,6 +113,10 @@ w.zet("T101", null); is("schakelaars weg: alles aan", /ALLEEN_NL = false/.test(p
 w.zet("T101", null); w.push.length = 0;
 const mag = (wat, p = {}, wie = "ploeg") => app("voorraad", wie, {wat, ...p}), P = n => mag("lezen").data.producten.find(p => p.naam === n);
 is("magazijn leeg", [mag("lezen").data.siteNaam, mag("lezen").data.producten.length, mag("lezen").data.beheer], ["Voorbeeld Bakkerij Gent", 0, false]);
+// Lezen moet vlot gaan: elk tabblad hoogstens één keer, en bedrijven/sites uit het kortetermijngeheugen
+const gelezen = []; for (const [n, b] of w.bladen) { const echt = b.getDataRange; b.getDataRange = () => { gelezen.push(n); return echt.call(b); }; }
+mag("lezen"); is("magazijn lezen: weinig tabbladen", gelezen.sort(), ["Bestellijst", "Gebruikers", "Voorraad"]);
+for (const b of w.bladen.values()) delete b.getDataRange;
 is("ploeg mag geen producten maken", mag("standaard").code, "GEEN_BEHEERDER");
 w.wie[T("admin")] = {uid: "admin", email: "admin@voorbeeld.test"};
 is("beheerder zet standaardlijst", mag("standaard", {site: "T101"}, "admin").data.producten.map(p => p.naam).join(), "Wc-papier,Zeep,Handdoekrollen,Vuilzakken,Allesreiniger,Ontkalker");

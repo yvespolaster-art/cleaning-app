@@ -254,7 +254,9 @@ function api_(p) {
   try {
     var ik = wieIsHet_(p.token);   // controleert de Firebase-login
     // Alleen lezen (app openen of vernieuwen): tabbladen maar één keer inlezen
-    if (p.action === 'status' || p.action === 'meldingen') LEES_MEMO_ = {};
+    var magazijnLezen = p.action === 'voorraad' && (p.wat || 'lezen') === 'lezen';
+    if (p.action === 'status' || p.action === 'meldingen' || magazijnLezen) LEES_MEMO_ = {};
+    if (magazijnLezen) SITES_KORT_ = true;
     if (p.action !== 'afmelden' && !isBeheerderMail_(ik.email)) appBuitenGebruik_(ik.email);
     switch (p.action) {
       case 'aanmelden':
@@ -1923,8 +1925,14 @@ function fbVoorraad(idToken, site, wat, p) {
  */
 
 var SITES_CACHE_ = null;
+/** Magazijn lezen: bedrijven en sites mogen uit het kortetermijngeheugen komen (hoogstens 5 minuten oud). */
+var SITES_KORT_ = false;
 function sitesData_() {
   if (SITES_CACHE_) return SITES_CACHE_;
+  if (SITES_KORT_) {
+    var c = CacheService.getScriptCache().get('sitesData');
+    if (c) return (SITES_CACHE_ = JSON.parse(c));
+  }
   var bedrijven = {};
   rijen_(TAB_BEDRIJVEN).rijen.forEach(function (r) {
     if (r[0] !== '') bedrijven[String(r[0])] = { id: String(r[0]), naam: String(r[1]).replace(/^'/, ''), sites: [] };
@@ -1938,9 +1946,10 @@ function sitesData_() {
     if (bedrijven[String(r[1])]) bedrijven[String(r[1])].sites.push(sites[code]);
   });
   SITES_CACHE_ = { bedrijven: bedrijven, sites: sites };
+  if (SITES_KORT_) { try { CacheService.getScriptCache().put('sitesData', JSON.stringify(SITES_CACHE_), 300); } catch (e) { console.log(e); } }
   return SITES_CACHE_;
 }
-function vergeetSites_() { SITES_CACHE_ = null; }
+function vergeetSites_() { SITES_CACHE_ = null; CacheService.getScriptCache().remove('sitesData'); }
 
 function siteInfo_(code) { return code ? sitesData_().sites[String(code).trim()] || null : null; }
 function standaardSite_() { return PropertiesService.getScriptProperties().getProperty('STANDAARD_SITE') || STANDAARD_SITE; }

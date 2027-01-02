@@ -112,9 +112,9 @@ fun MagazijnScreen(vm: AppViewModel) {
             LazyColumn(
                 Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item { Kop(stringResource(R.string.tab_magazijn), vm.bezig) { vm.laadMagazijn() } }
+                item { Kop(stringResource(R.string.tab_magazijn), vm.bezig || vm.magazijnLaadt) { vm.laadMagazijn() } }
                 if (m == null) {
-                    if (!vm.bezig) item { Leeg(stringResource(R.string.mag_niet_geladen)) }
+                    if (!vm.magazijnLaadt) item { Leeg(stringResource(R.string.mag_niet_geladen)) }
                     return@LazyColumn
                 }
                 if (m.sites.size > 1) item { SiteKeuze(m) { actie = ""; vm.laadMagazijn(it) } }

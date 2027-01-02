@@ -56,6 +56,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var fout by mutableStateOf<String?>(null)
     var bericht by mutableStateOf<String?>(null)
 
+    /** Magazijn van de gekozen site; null = nog niet geladen. */
+    var magazijn by mutableStateOf<Magazijn?>(null)
+        private set
+    /** Verse stand van het magazijn onderweg (de knoppen blijven bruikbaar). */
+    var magazijnLaadt by mutableStateOf(false)
+        private set
+    private var magazijnBeurt = 0
+
     init {
         HuidigeSite.naam = prefs.site
         HuidigeSite.soortenUit = prefs.soortenUit.split(',').filter { it.isNotBlank() }
@@ -64,6 +72,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Meteen de laatst bekende meldingen tonen; de verse lijst komt erachteraan.
         toonMeldingen(leesCache())
         locaties = leesLocatiesCache()
+        magazijn = leesMagazijnCache()
         // Nieuwe pushmelding terwijl de app open staat? Lijst meteen vernieuwen.
         viewModelScope.launch {
             Push.nieuw.collect { if (toegang == "Actief") stilVernieuwen() }
@@ -101,9 +110,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun doe(taak: suspend () -> Unit) {
+    /** [stil] = zonder [bezig]: de knoppen blijven bruikbaar terwijl er op de achtergrond geladen wordt. */
+    private fun doe(stil: Boolean = false, taak: suspend () -> Unit) {
         viewModelScope.launch {
-            bezig = true
+            if (!stil) bezig = true
             try {
                 taak()
             } catch (e: ApiFout) {
@@ -124,7 +134,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     else -> e.message ?: Taal.s(R.string.fout_algemeen)
                 }
             } finally {
-                bezig = false
+                if (!stil) bezig = false
             }
         }
     }
@@ -201,6 +211,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Meteen aanmelden bij de Sheet: die controleert zelf of het e-mailadres bevestigd is (1 stap minder). */
     private suspend fun naInloggen() {
+        vergeetMagazijn()   // misschien logt iemand anders in op deze gsm
         laatstGeladen = System.currentTimeMillis()
         val s = prefs.api().aanmelden(startVanVandaag(), prefs.aangevraagdeSite)
         prefs.aangevraagdeSite = ""   // aanvraag met uitbatingsnummer is ingediend
@@ -302,7 +313,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun uitloggen() {
-        magazijn = null
+        vergeetMagazijn()
         bevestigMail = false
         viewModelScope.launch {
             try { prefs.api().afmelden() } catch (_: Exception) { }
@@ -386,17 +397,56 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Magazijn van de gekozen site; null = nog niet geladen. */
-    var magazijn by mutableStateOf<Magazijn?>(null)
-        private set
+    private fun leesMagazijnCache(): Magazijn? = try {
+        prefs.magazijnCache.takeIf { it.isNotBlank() }?.let { magazijnUitJson(org.json.JSONObject(it)) }
+    } catch (_: Exception) {
+        null
+    }
 
-    fun laadMagazijn(site: String = magazijn?.site ?: "") = doe { magazijn = prefs.api().voorraad("lezen", mapOf("site" to site)) }
+    private fun toonMagazijn(o: org.json.JSONObject) {
+        magazijn = magazijnUitJson(o)
+        prefs.magazijnCache = o.toString()
+    }
+
+    private fun vergeetMagazijn() {
+        magazijnBeurt++
+        magazijnLaadt = false
+        magazijn = null
+        prefs.magazijnCache = ""
+    }
+
+    /**
+     * De laatst bekende lijst blijft staan terwijl de verse stand opgehaald wordt. [site] = zelf gekozen site;
+     * zonder keuze de site van de vorige keer, of de eigen site als die intussen niet meer mag.
+     */
+    fun laadMagazijn(site: String? = null) = doe(stil = true) {
+        val beurt = ++magazijnBeurt
+        magazijnLaadt = true
+        try {
+            val vorige = magazijn?.site ?: ""
+            val o = try {
+                prefs.api().voorraad("lezen", mapOf("site" to (site ?: vorige)))
+            } catch (e: ApiFout) {
+                if (site != null || vorige.isBlank() || e.code.isNotBlank()) throw e
+                prefs.api().voorraad("lezen")
+            }
+            if (beurt == magazijnBeurt) toonMagazijn(o)
+        } finally {
+            if (beurt == magazijnBeurt) magazijnLaadt = false
+        }
+    }
 
     /** Boeking of wijziging in het magazijn; [klaar] pas als het script ze bevestigd heeft. */
     fun magazijnActie(wat: String, params: Map<String, String> = emptyMap(), klaar: () -> Unit = {}) {
         if (bezig) return
         doe {
-            magazijn = prefs.api().voorraad(wat, params + ("site" to (magazijn?.site ?: "")))
+            // Een lijst die nu nog onderweg is, kan ouder zijn dan deze boeking: die niet meer tonen.
+            magazijnBeurt++
+            magazijnLaadt = false
+            val o = prefs.api().voorraad(wat, params + ("site" to (magazijn?.site ?: "")))
+            magazijnBeurt++
+            magazijnLaadt = false
+            toonMagazijn(o)
             klaar()
         }
     }

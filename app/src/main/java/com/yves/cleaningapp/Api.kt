@@ -296,9 +296,9 @@ class Api(private val basisUrl: String, private val tokenBron: suspend () -> Str
         return locatie(d) to (d.optJSONObject("registratie") != null)
     }
 
-    /** Magazijn: [wat] = lezen, erbij, eraf, tellen, geleverd, ... Geeft altijd de nieuwe stand terug. */
-    suspend fun voorraad(wat: String, params: Map<String, String> = emptyMap()): Magazijn =
-        magazijnUitJson(vraag(params + mapOf("action" to "voorraad", "wat" to wat)).getJSONObject("data"))
+    /** Magazijn: [wat] = lezen, erbij, eraf, tellen, geleverd, ... Geeft altijd de nieuwe stand terug (zie magazijnUitJson). */
+    suspend fun voorraad(wat: String, params: Map<String, String> = emptyMap()): JSONObject =
+        vraag(params + mapOf("action" to "voorraad", "wat" to wat)).getJSONObject("data")
 
     /** Vraagt een hoger pakket aan; geeft het aangevraagde pakket terug. */
     suspend fun upgrade(wens: String): String = vraag(mapOf("action" to "upgrade", "wens" to wens)).optString("data")
